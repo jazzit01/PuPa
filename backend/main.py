@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+from database import engine
+import models
 from routers import auth  # Import the new router file we just made
 
 # Initialize the App

@@ -1,0 +1,16 @@
+# System
+.DS_Store
+Thumbs.db
+
+# Python (Backend)
+__pycache__/
+*.py[cod]
+venv/
+.env
+
+# Node/React Native (Frontend)
+node_modules/
+npm-debug.log
+yarn-error.log
+android/app/build
+ios/Pods

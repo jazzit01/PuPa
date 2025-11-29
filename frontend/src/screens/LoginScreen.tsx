@@ -5,23 +5,24 @@ import {
 } from 'react-native';
 import axios from 'axios';
 
-// --- CONFIG ---
-// REPLACE THIS WITH YOUR LAPTOP IP!
+// ⚠️ REPLACE WITH YOUR LAPTOP IP
 const API_URL = 'http://10.67.94.150:8000'; 
 
-export default function LoginScreen() {
+interface Props {
+  onNavigate: (screen: 'login' | 'signup') => void;
+}
+
+export default function LoginScreen({ onNavigate }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
-    // 1. Basic Validation
     if (!email || !password) {
-      Alert.alert("Error", "Please fill in all fields");
+      Alert.alert("Hold up!", "Need your email and password to let you in.");
       return;
     }
 
-    // 2. Send Data to Python Backend
     try {
       setLoading(true);
       const response = await axios.post(`${API_URL}/auth/login`, {
@@ -29,14 +30,13 @@ export default function LoginScreen() {
         password: password
       });
 
-      // 3. Success!
       setLoading(false);
-      Alert.alert("Success", "Welcome back, " + email);
+      Alert.alert("We in! 🚀", "Welcome back.");
       console.log("Token:", response.data.access_token);
 
     } catch (error: any) {
       setLoading(false);
-      const errorMessage = error.response?.data?.detail || "Login failed. Check connection.";
+      const errorMessage = error.response?.data?.detail || "Ghosted by the server. Check connection.";
       Alert.alert("Login Failed", errorMessage);
     }
   };
@@ -49,14 +49,15 @@ export default function LoginScreen() {
       <View style={styles.formContainer}>
         {/* HEADER */}
         <Text style={styles.logo}>PuPa</Text>
-        <Text style={styles.subtitle}>Student Social Network</Text>
+        <Text style={styles.subtitle}>The Student Network</Text>
 
         {/* INPUTS */}
         <View style={styles.inputContainer}>
-          <Text style={styles.label}>Email Address</Text>
+          <Text style={styles.label}>Email</Text>
           <TextInput
             style={styles.input}
-            placeholder="student@college.edu"
+            placeholder="Campus email or username 📧"
+            placeholderTextColor="#999"
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -68,91 +69,43 @@ export default function LoginScreen() {
           <Text style={styles.label}>Password</Text>
           <TextInput
             style={styles.input}
-            placeholder="••••••••"
+            placeholder="Your password 🔒"
+            placeholderTextColor="#999"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
           />
         </View>
 
-        {/* BUTTON */}
+        {/* LOGIN BUTTON */}
         <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
           {loading ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.buttonText}>Sign In</Text>
+            <Text style={styles.buttonText}>Let's Go 🚀</Text>
           )}
         </TouchableOpacity>
 
-        <Text style={styles.footerText}>Don't have an account? Sign Up</Text>
+        {/* FOOTER */}
+        <TouchableOpacity onPress={() => onNavigate('signup')} style={{ marginTop: 20 }}>
+          <Text style={styles.footerText}>
+            New here? <Text style={{color: '#008080', fontWeight: 'bold'}}>Join the vibe</Text>
+          </Text>
+        </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-// --- STYLES (The "Modern Aesthetic") ---
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff', // White background (Clean)
-    justifyContent: 'center',
-    padding: 20,
-  },
-  formContainer: {
-    width: '100%',
-    maxWidth: 400, // Keeps it nice on Web/Tablets
-    alignSelf: 'center',
-  },
-  logo: {
-    fontSize: 40,
-    fontWeight: 'bold',
-    color: '#008080', // PuPa Teal
-    textAlign: 'center',
-    marginBottom: 5,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: 40,
-  },
-  inputContainer: {
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 14,
-    color: '#333',
-    marginBottom: 8,
-    fontWeight: '600',
-  },
-  input: {
-    backgroundColor: '#F5F5F5', // Soft gray input background
-    borderRadius: 12, // Rounded corners
-    padding: 15,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-  },
-  button: {
-    backgroundColor: '#008080', // PuPa Teal
-    padding: 18,
-    borderRadius: 30, // Fully rounded button
-    alignItems: 'center',
-    marginTop: 10,
-    shadowColor: '#008080',
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 4 },
-    shadowRadius: 10,
-    elevation: 5,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  footerText: {
-    marginTop: 20,
-    textAlign: 'center',
-    color: '#888',
-  },
+  container: { flex: 1, backgroundColor: '#fff', justifyContent: 'center', padding: 20 },
+  formContainer: { width: '100%', maxWidth: 400, alignSelf: 'center' },
+  logo: { fontSize: 40, fontWeight: 'bold', color: '#008080', textAlign: 'center', marginBottom: 5 },
+  subtitle: { fontSize: 16, color: '#666', textAlign: 'center', marginBottom: 40 },
+  inputContainer: { marginBottom: 20 },
+  label: { fontSize: 14, color: '#333', marginBottom: 8, fontWeight: '600' },
+  input: { backgroundColor: '#F5F5F5', borderRadius: 12, padding: 15, fontSize: 16, borderWidth: 1, borderColor: '#E0E0E0' },
+  button: { backgroundColor: '#008080', padding: 18, borderRadius: 30, alignItems: 'center', marginTop: 10, shadowColor: '#008080', shadowOpacity: 0.3, shadowOffset: { width: 0, height: 4 }, shadowRadius: 10, elevation: 5 },
+  buttonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
+  footerText: { textAlign: 'center', color: '#888', fontSize: 16 },
 });

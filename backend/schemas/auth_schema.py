@@ -1,42 +1,48 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, validator
 from typing import Optional, Literal
 from datetime import date
+import re
 
-# 1. The Shape of Data coming IN for Signup
 class UserSignup(BaseModel):
-    # --- Universal Fields (Everyone needs these) ---
+    # Universal
     email: EmailStr
-    password: str = Field(..., min_length=6)
+    # Rule: Min 8 chars, must contain at least 1 letter and 1 number
+    password: str = Field(..., min_length=8)
     
-    # NEW: Unique Handle (e.g., "ejaz_dev") - Alphanumeric, 3-30 chars
     username: str = Field(..., min_length=3, max_length=30, pattern="^[a-zA-Z0-9_]+$")
-    
     full_name: str
     
-    # NEW: Demographics
-    dob: date  # Format: YYYY-MM-DD
-    gender: Literal["Male", "Female", "Other", "Prefer not to say"]
+    # Update: Gender is now required from Frontend
+    gender: Literal["Male", "Female", "Other"]
+    dob: date = "2000-01-01" # Keep default for now or add date picker later
     
     # Logic Switch
-    user_type: Literal["normal", "business", "college"] 
+    user_type: Literal["normal", "partner", "college"] 
     
-    # --- Conditional Fields (Depend on user_type) ---
-    # Required if user_type is "normal"
+    # Specifics
     college_name: Optional[str] = None
+    partner_details: Optional[str] = None 
+    selected_plan: Optional[Literal["monthly", "yearly", "free_tier"]] = None 
     
-    # Required if user_type is "business"
-    business_details: Optional[str] = None 
-    selected_plan: Optional[Literal["monthly", "yearly"]] = None 
+    # Location
+    address: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
 
-# 2. The Shape of Data coming IN for Login
+    # Custom Validator for Alphanumeric Password
+    @validator('password')
+    def password_alphanumeric(cls, v):
+        if not re.search(r'[a-zA-Z]', v) or not re.search(r'\d', v):
+            raise ValueError('Password must contain both letters and numbers')
+        return v
+        
+# ... UserLogin and TokenResponse classes remain the same ...
 class UserLogin(BaseModel):
-    # Users can usually login with Email OR Username, but let's stick to Email for Sprint 1
     email: EmailStr
     password: str
 
-# 3. The Shape of Data going OUT (Response)
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str
     user_id: str
-    username: str  # Useful to send back to the frontend
+    username: str

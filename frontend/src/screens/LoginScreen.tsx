@@ -35,8 +35,13 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
       });
 
       setLoading(false);
+
+      const userInfo = {
+        user_id: response.data.user_id,
+        username: response.data.username
+      };
       // Login success -> Context saves token -> App switches to Home
-      login(response.data.access_token);
+      login(response.data.access_token, userInfo);
 
     } catch (error: any) {
       setLoading(false);

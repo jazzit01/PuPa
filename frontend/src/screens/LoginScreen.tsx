@@ -10,9 +10,10 @@ const API_URL = 'http://10.67.94.150:8000';
 
 interface Props {
   onNavigate: (screen: 'login' | 'signup') => void;
+  navigation?: any;
 }
 
-export default function LoginScreen({ onNavigate }: Props) {
+export default function LoginScreen({ onNavigate, navigation }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -32,6 +33,12 @@ export default function LoginScreen({ onNavigate }: Props) {
 
       setLoading(false);
       Alert.alert("We in! 🚀", "Welcome back.");
+      if (navigation) {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'Home' }],
+        });
+      }
       console.log("Token:", response.data.access_token);
 
     } catch (error: any) {

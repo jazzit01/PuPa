@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import axios from 'axios';
 import * as Location from 'expo-location';
+import DateTimePicker from '@react-native-community/datetimepicker'; 
 
 // ⚠️ REPLACE WITH YOUR LAPTOP IP
 const API_URL = 'http://10.67.94.150:8000'; 
@@ -26,19 +27,32 @@ export default function SignupScreen({ onNavigate }: Props) {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [dob, setDob] = useState(''); 
+  
+  // --- DATE PICKER LOGIC (Fixed) ---
+  const [dob, setDob] = useState(new Date()); // Must be Date Object to prevent crash
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [dobLabel, setDobLabel] = useState(''); // What the user sees
+
+  const onDateChange = (event: any, selectedDate?: Date) => {
+    setShowDatePicker(false);
+    if (selectedDate) {
+      setDob(selectedDate);
+      setDobLabel(selectedDate.toDateString()); // e.g. "Mon May 15 2000"
+    }
+  };
   
   // --- STUDENT FIELDS ---
   const [gender, setGender] = useState('Select Gender'); 
   const [collegeName, setCollegeName] = useState('Select College (Optional)');
   
-  // --- PARTNER SPECIFICS ---
+  // --- PARTNER FIELDS ---
   const [partnerCategory, setPartnerCategory] = useState('Select Category');
   const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'yearly' | 'free_tier'>('monthly');
   const [address, setAddress] = useState('');
   const [location, setLocation] = useState<{lat: number, long: number} | null>(null);
   const [locLoading, setLocLoading] = useState(false);
 
+  // Modal State
   const [modalVisible, setModalVisible] = useState(false);
   const [modalType, setModalType] = useState<'college' | 'category' | 'gender'>('college');
 
@@ -59,19 +73,25 @@ export default function SignupScreen({ onNavigate }: Props) {
     setLocLoading(false);
   };
 
-  // --- VALIDATION ---
+  // --- VALIDATION (Fixed Regex) ---
   const validatePassword = (pwd: string) => {
-    const regex = /^(?=.*[0-9])(?=.*[a-zA-Z])([a-zA-Z0-9]+){8,}$/;
+    // 1. At least 8 characters
+    // 2. Contains at least one Letter
+    // 3. Contains at least one Number
+    // 4. Symbols (@#$%) are ALLOWED
+    const regex = /^(?=.*[0-9])(?=.*[a-zA-Z]).{8,}$/;
     return regex.test(pwd);
   };
 
   const handleSignup = async () => {
-    if (!fullName || !username || !email || !password || !dob) {
-      Alert.alert("Missing Info", "Don't leave the good stuff blank!");
+    // 1. Client-Side Checks
+    if (!fullName || !username || !email || !password || !dobLabel) {
+      Alert.alert("Missing Info", "Please fill in all fields (including Birthday).");
       return;
     }
+    // 2. Check Password
     if (!validatePassword(password)) {
-      Alert.alert("Weak Password", "Make it tough: 8+ chars, letters & numbers 🔒");
+      Alert.alert("Weak Password", "Password must be 8+ characters and include both letters and numbers.");
       return;
     }
 
@@ -90,12 +110,15 @@ export default function SignupScreen({ onNavigate }: Props) {
         finalPlan = "free_tier";
       }
 
+      // Format Date for Backend
+      const formattedDOB = dob.toISOString().split('T')[0];
+
       const payload = {
         email,
         password,
         username,
         full_name: fullName,
-        dob: dob, 
+        dob: formattedDOB, 
         gender: isPartnerMode ? "Other" : (gender === 'Select Gender' ? "Prefer not to say" : gender),
         user_type: isPartnerMode ? "partner" : "normal",
         
@@ -110,13 +133,32 @@ export default function SignupScreen({ onNavigate }: Props) {
 
       await axios.post(`${API_URL}/auth/signup`, payload);
       setLoading(false);
-      Alert.alert("You're In! 🎉", "Account created. Login to start scrolling.");
+      Alert.alert("Success! 🎉", "Account created. Please login.");
       onNavigate('login');
 
     } catch (error: any) {
       setLoading(false);
-      const msg = error.response?.data?.detail || "Signup Failed";
-      Alert.alert("Error", Array.isArray(msg) ? msg[0].msg : msg);
+      
+      // --- ROBUST ERROR HANDLING (Fixes the crash) ---
+      let errorMessage = "Signup Failed";
+      const detail = error.response?.data?.detail;
+
+      if (detail) {
+        if (Array.isArray(detail)) {
+          // Case 1: Pydantic Validation Error (Array)
+          // It looks like: [{ msg: "Password too short", ... }]
+          errorMessage = detail[0]?.msg || "Invalid data provided";
+        } else if (typeof detail === 'string') {
+          // Case 2: Custom Server Error (String)
+          // It looks like: "Email already registered"
+          errorMessage = detail;
+        } else {
+          // Case 3: Unknown Object
+          errorMessage = JSON.stringify(detail);
+        }
+      }
+
+      Alert.alert("Oof...", errorMessage);
     }
   };
 
@@ -140,7 +182,7 @@ export default function SignupScreen({ onNavigate }: Props) {
         <View style={styles.formContainer}>
           
           <Text style={styles.logo}>PuPa</Text>
-          <Text style={styles.subtitle}>Create Account</Text>
+          <Text style={styles.subtitle}>Join the Community</Text>
 
           {/* TOGGLE */}
           <View style={styles.toggleContainer}>
@@ -155,19 +197,42 @@ export default function SignupScreen({ onNavigate }: Props) {
           {/* --- MAIN FORM --- */}
           <View style={styles.section}>
             <Text style={styles.label}>{isPartnerMode ? "Business Name" : "Full Name"}</Text>
-            <TextInput style={styles.input} placeholder={isPartnerMode ? "e.g. Campus Cafe" : "Full Name"} placeholderTextColor="#999" value={fullName} onChangeText={setFullName} />
+            <TextInput style={styles.input} placeholder={isPartnerMode ? "e.g. Campus Cafe" : "What do the homies call you?"} placeholderTextColor="#999" value={fullName} onChangeText={setFullName} />
             
             <Text style={styles.label}>Username</Text>
             <TextInput style={styles.input} placeholder="@unique_handle ✨" placeholderTextColor="#999" value={username} onChangeText={setUsername} autoCapitalize="none" />
             
             <Text style={styles.label}>Email</Text>
-            <TextInput style={styles.input} placeholder="name@example.com" placeholderTextColor="#999" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+            <TextInput style={styles.input} placeholder="Where the tea spills ☕" placeholderTextColor="#999" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
             
             <Text style={styles.label}>Password</Text>
-            <TextInput style={styles.input} placeholder="8+ chars (Keep it safe 🔒)" placeholderTextColor="#999" value={password} onChangeText={setPassword} secureTextEntry />
+            <TextInput 
+                style={styles.input} 
+                placeholder="8+ chars (Letters & Numbers) 🔒" 
+                placeholderTextColor="#999" 
+                value={password} 
+                onChangeText={setPassword} 
+                secureTextEntry={true} // ✅ Boolean Fix
+            />
             
+            {/* DATE PICKER BUTTON */}
             <Text style={styles.label}>Date of Birth</Text>
-            <TextInput style={styles.input} placeholder="YYYY-MM-DD 🎂" placeholderTextColor="#999" value={dob} onChangeText={setDob} />
+            <TouchableOpacity style={styles.input} onPress={() => setShowDatePicker(true)}>
+               <Text style={{color: dobLabel ? '#000' : '#999', paddingTop: 3}}>
+                 {dobLabel || "When did you drop? 🎂"}
+               </Text>
+            </TouchableOpacity>
+
+            {/* THE ACTUAL PICKER (Conditional Render) */}
+            {showDatePicker && (
+              <DateTimePicker
+                value={dob} // ✅ Must be Date Object
+                mode="date"
+                display="default"
+                onChange={onDateChange}
+                maximumDate={new Date()} 
+              />
+            )}
 
             {!isPartnerMode && (
               <>
@@ -189,7 +254,7 @@ export default function SignupScreen({ onNavigate }: Props) {
           {/* --- PARTNER SPECIFICS --- */}
           {isPartnerMode && (
             <View style={styles.specialSection}>
-              <Text style={styles.sectionTitle}>Business Details</Text>
+              <Text style={styles.sectionTitle}>The Hotspot Details</Text>
               
               <Text style={styles.label}>Category</Text>
               <TouchableOpacity style={styles.dropdown} onPress={() => openDropdown('category')}>
@@ -204,7 +269,7 @@ export default function SignupScreen({ onNavigate }: Props) {
                   {locLoading ? <ActivityIndicator color="#008080" /> : <Text style={{fontSize: 20}}>📍</Text>}
                 </TouchableOpacity>
               </View>
-              {location && <Text style={styles.smallNote}>✅ GPS Secured</Text>}
+              {location && <Text style={styles.smallNote}>✅ Location Secured</Text>}
 
               {/* PAYMENT */}
               {partnerCategory !== "College" ? (
@@ -275,7 +340,7 @@ const styles = StyleSheet.create({
   textActive: { color: '#000' },
   section: { marginBottom: 10 },
   label: { fontSize: 14, fontWeight: '600', color: '#333', marginBottom: 5, marginTop: 10 },
-  input: { backgroundColor: '#F5F5F5', borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: '#E0E0E0' },
+  input: { backgroundColor: '#F5F5F5', borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: '#E0E0E0', justifyContent: 'center' },
   dropdown: { backgroundColor: '#F5F5F5', padding: 14, borderRadius: 10, borderWidth: 1, borderColor: '#E0E0E0', flexDirection: 'row', justifyContent: 'space-between' },
   dropdownText: { fontSize: 16, color: '#333' },
   button: { backgroundColor: '#008080', padding: 16, borderRadius: 30, alignItems: 'center', marginTop: 25 },

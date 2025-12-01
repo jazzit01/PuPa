@@ -4,19 +4,22 @@ import {
   KeyboardAvoidingView, Platform, Alert, ActivityIndicator 
 } from 'react-native';
 import axios from 'axios';
+import { useAuth } from '../context/AuthContext'; // <--- 1. Get the Remote Control
 
 // ⚠️ REPLACE WITH YOUR LAPTOP IP
 const API_URL = 'http://10.67.94.150:8000'; 
 
 interface Props {
   onNavigate: (screen: 'login' | 'signup') => void;
-  navigation?: any;
 }
 
-export default function LoginScreen({ onNavigate, navigation }: Props) {
+export default function LoginScreen({ onNavigate }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  
+  // 2. Grab the login function from the hook
+  const { login } = useAuth(); 
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -32,14 +35,11 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
       });
 
       setLoading(false);
-      Alert.alert("We in! 🚀", "Welcome back.");
-      if (navigation) {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'Home' }],
-        });
-      }
-      console.log("Token:", response.data.access_token);
+      
+      // 3. USE THE HOOK
+      // This saves the token to the phone's memory.
+      // App.tsx sees this change and automatically flips to the Home Screen.
+      login(response.data.access_token);
 
     } catch (error: any) {
       setLoading(false);

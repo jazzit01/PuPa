@@ -1,27 +1,20 @@
 import React from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, SafeAreaView } from 'react-native';
+import { useAuth } from '../context/AuthContext'; // <--- 1. Get the Remote Control
 
-// Navigation Prop Type
-interface Props {
-  navigation: any;
-}
-
-export default function HomeScreen({ navigation }: Props) {
+export default function HomeScreen() {
   
-  const handleLogout = () => {
-    // In the future, we will clear the token here
-    navigation.reset({
-      index: 0,
-      routes: [{ name: 'Login' }],
-    });
-  };
+  // 2. Grab the logout function from the hook
+  const { logout } = useAuth();
 
   return (
     <SafeAreaView style={styles.container}>
       {/* HEADER */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>PuPa</Text>
-        <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
+        
+        {/* 3. Call logout when clicked */}
+        <TouchableOpacity onPress={logout} style={styles.logoutBtn}>
           <Text style={styles.logoutText}>Log Out ✌️</Text>
         </TouchableOpacity>
       </View>
@@ -30,7 +23,10 @@ export default function HomeScreen({ navigation }: Props) {
       <View style={styles.content}>
         <Text style={styles.welcomeText}>Welcome to the Feed! 📱</Text>
         <Text style={styles.subText}>
-          (Hotspots and College Drama coming soon...)
+          (You are now logged in permanently.)
+        </Text>
+        <Text style={styles.subText}>
+          (Close the app and open it again to test!)
         </Text>
       </View>
     </SafeAreaView>
@@ -50,6 +46,7 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
     borderBottomWidth: 1,
     borderBottomColor: '#f0f0f0',
+    marginTop: 30, // Safe area for Android
   },
   headerTitle: {
     fontSize: 24,
@@ -58,7 +55,8 @@ const styles = StyleSheet.create({
   },
   logoutBtn: {
     backgroundColor: '#f0f2f5',
-    padding: 8,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
     borderRadius: 20,
   },
   logoutText: {
@@ -82,5 +80,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#888',
     textAlign: 'center',
+    marginBottom: 5,
   },
 });

@@ -4,21 +4,21 @@ import {
   KeyboardAvoidingView, Platform, Alert, ActivityIndicator 
 } from 'react-native';
 import axios from 'axios';
-import { useAuth } from '../context/AuthContext'; // <--- 1. Get the Remote Control
+import { useAuth } from '../context/AuthContext'; 
 
 // ⚠️ REPLACE WITH YOUR LAPTOP IP
 const API_URL = 'http://10.67.94.150:8000'; 
 
 interface Props {
   onNavigate: (screen: 'login' | 'signup') => void;
+  navigation: any; // <--- I ADDED THIS BACK
 }
 
-export default function LoginScreen({ onNavigate }: Props) {
+export default function LoginScreen({ onNavigate, navigation }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   
-  // 2. Grab the login function from the hook
   const { login } = useAuth(); 
 
   const handleLogin = async () => {
@@ -35,16 +35,16 @@ export default function LoginScreen({ onNavigate }: Props) {
       });
 
       setLoading(false);
-      
-      // 3. USE THE HOOK
-      // This saves the token to the phone's memory.
-      // App.tsx sees this change and automatically flips to the Home Screen.
+      // Login success -> Context saves token -> App switches to Home
       login(response.data.access_token);
 
     } catch (error: any) {
       setLoading(false);
-      const errorMessage = error.response?.data?.detail || "Ghosted by the server. Check connection.";
-      Alert.alert("Login Failed", errorMessage);
+      // Robust error handling (just in case)
+      let msg = error.response?.data?.detail || "Ghosted by the server. Check connection.";
+      if (Array.isArray(msg)) msg = msg[0].msg;
+      
+      Alert.alert("Login Failed", msg);
     }
   };
 
@@ -76,13 +76,23 @@ export default function LoginScreen({ onNavigate }: Props) {
           <Text style={styles.label}>Password</Text>
           <TextInput
             style={styles.input}
-            placeholder="Your password 🔒"
+            placeholder="The secret handshake 🤫"
             placeholderTextColor="#999"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
           />
         </View>
+
+        {/* FORGOT PASSWORD LINK (Fixed Vibe & Logic) */}
+        <TouchableOpacity 
+          onPress={() => navigation.navigate('ForgotPassword')} 
+          style={{ alignSelf: 'flex-end', marginBottom: 20 }}
+        >
+          <Text style={{ color: '#008080', fontWeight: '600' }}>
+            Forgot the handshake? 💀
+          </Text>
+        </TouchableOpacity>
 
         {/* LOGIN BUTTON */}
         <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>

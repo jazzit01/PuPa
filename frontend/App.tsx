@@ -4,18 +4,19 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 
-// Screens
+// Import all Screens
 import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
-import HomeScreen from './src/screens/HomeScreen';
+import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
+import TabNavigator from './src/navigation/TabNavigator'; // The 5-Tab Bar
 
 const Stack = createNativeStackNavigator();
 
-// Create a component that handles the Navigation Logic
+// Create the Navigation Controller
 const AppNav = () => {
   const { isLoading, userToken } = useAuth();
 
-  // 1. Show Loading Spinner while checking AsyncStorage
+  // 1. Show Loading Spinner while checking memory
   if (isLoading) {
     return (
       <View style={{flex:1, justifyContent:'center', alignItems:'center'}}>
@@ -30,16 +31,29 @@ const AppNav = () => {
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {userToken !== null ? (
           // --- USER IS LOGGED IN ---
-          <Stack.Screen name="Home" component={HomeScreen} />
+          // Show the 5-Tab Bottom Bar
+           <Stack.Screen name="MainTabs" component={TabNavigator} />
         ) : (
           // --- USER IS LOGGED OUT ---
           <>
             <Stack.Screen name="Login">
-              {(props) => <LoginScreen onNavigate={(screen) => props.navigation.navigate(screen === 'signup' ? 'Signup' : 'Login')} />}
+              {(props) => (
+                <LoginScreen 
+                  onNavigate={(screen) => props.navigation.navigate(screen === 'signup' ? 'Signup' : 'Login')} 
+                  navigation={props.navigation} // <--- ✅ THE FIX: Passing the navigation tool
+                />
+              )}
             </Stack.Screen>
+            
             <Stack.Screen name="Signup">
-              {(props) => <SignupScreen onNavigate={(screen) => props.navigation.navigate(screen === 'login' ? 'Login' : 'Signup')} />}
+              {(props) => (
+                <SignupScreen 
+                  onNavigate={(screen) => props.navigation.navigate(screen === 'login' ? 'Login' : 'Signup')} 
+                />
+              )}
             </Stack.Screen>
+            
+            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
           </>
         )}
       </Stack.Navigator>

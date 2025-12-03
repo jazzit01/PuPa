@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import auth, posts  # <--- We added 'posts' here
+from routers import auth, posts, users 
 from database import engine
 import models
 
@@ -25,6 +25,7 @@ app.add_middleware(
 # Connect the routers (The "Limbs" of the API)
 app.include_router(auth.router)
 app.include_router(posts.router)  # <--- New Post Logic
+app.include_router(users.router)
 
 @app.get("/")
 async def root():

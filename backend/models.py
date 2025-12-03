@@ -49,6 +49,7 @@ class Post(Base):
     # Geo-tagging the post
     location_lat = Column(Float, nullable=True)
     location_long = Column(Float, nullable=True)
+    location_name = Column(String, nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     

@@ -7,7 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import PostCard from '../components/PostCard';
-import { useFocusEffect } from '@react-navigation/native'; // Refreshes when you switch tabs
+import { useFocusEffect } from '@react-navigation/native';
+import { timeAgo } from '../utils/timeAgo'; // <--- Ensure this is imported
 
 // ⚠️ REPLACE WITH YOUR LAPTOP IP
 const API_URL = 'http://10.67.94.150:8000'; 
@@ -18,10 +19,8 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // --- 1. FETCH POSTS FUNCTION ---
   const fetchPosts = async () => {
     try {
-      // We pass the token (optional for viewing, but good practice)
       const response = await axios.get(`${API_URL}/posts/feed`, {
         headers: { Authorization: `Bearer ${userToken}` }
       });
@@ -34,24 +33,11 @@ export default function HomeScreen() {
     }
   };
 
-  // --- 2. LOAD ON START & TAB SWITCH ---
-  useEffect(() => {
-    fetchPosts();
-  }, []);
+  useEffect(() => { fetchPosts(); }, []);
+  useFocusEffect(useCallback(() => { fetchPosts(); }, []));
 
-  // Reloads when you switch back to this tab (e.g. after posting)
-  useFocusEffect(
-    useCallback(() => {
-      fetchPosts();
-    }, [])
-  );
+  const onRefresh = () => { setRefreshing(true); fetchPosts(); };
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchPosts();
-  };
-
-  // --- GREETING LOGIC ---
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return "Good Morning,";
@@ -65,14 +51,11 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      
-      {/* HEADER */}
       <View style={styles.header}>
         <View>
           <Text style={styles.greeting}>{getGreeting()}</Text>
           <Text style={styles.username}>@{userData?.username || "Guest"}</Text>
         </View>
-        
         <View style={styles.headerIcons}>
           <TouchableOpacity style={styles.iconBtn}>
             <Ionicons name="heart-outline" size={26} color="#333" />
@@ -83,7 +66,6 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* FEED LIST */}
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color="#008080" />
@@ -97,12 +79,20 @@ export default function HomeScreen() {
             posts.map((post) => (
               <PostCard 
                 key={post.id}
-                username={post.owner.username} // Get username from nested owner object
-                time={new Date(post.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                username={post.owner.username}
+                
+                // --- FIX 1: USE THE HELPER ---
+                time={timeAgo(post.created_at)} 
+                
                 content={post.content}
-                likes={0} // Placeholder for now
-                comments={0} // Placeholder
+                likes={0} 
+                comments={0} 
                 hasImage={!!post.image_url}
+                
+                // --- FIX 2: CHECK LOCATION EXISTENCE ---
+                // "!!" converts a value to a true/false boolean
+                hasLocation={!!post.location_lat}
+                locationName={post.location_name} 
               />
             ))
           ) : (
@@ -116,34 +106,19 @@ export default function HomeScreen() {
           <View style={{height: 100}} />
         </ScrollView>
       )}
-
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    paddingTop: Platform.OS === 'android' ? 40 : 0, 
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
+  container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 15, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
   greeting: { fontSize: 14, color: '#666' },
   username: { fontSize: 20, fontWeight: 'bold', color: '#008080' },
   headerIcons: { flexDirection: 'row' },
   iconBtn: { marginLeft: 20 },
-  
   feed: { flexGrow: 1, backgroundColor: '#f8f8f8' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  
   emptyState: { alignItems: 'center', marginTop: 100, opacity: 0.7 },
   emptyText: { marginTop: 10, fontSize: 18, fontWeight: 'bold', color: '#333' },
   emptySubText: { marginTop: 5, fontSize: 14, color: '#888' },

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List
 
 from database import get_db
@@ -21,6 +21,7 @@ async def create_post(
         image_url=post.image_url,
         location_lat=post.latitude,
         location_long=post.longitude,
+        location_name=post.location_name,
         user_id=current_user.id
     )
     db.add(new_post)
@@ -28,8 +29,9 @@ async def create_post(
     db.refresh(new_post)
     return new_post
 
-# 2. Get Feed 
+# 2. Get Feed
 @router.get("/feed", response_model=List[PostResponse])
 async def get_feed(db: Session = Depends(get_db)):
-    posts = db.query(Post).order_by(Post.created_at.desc()).all()
+    # We use options(joinedload(Post.owner)) to force the DB to grab User info too
+    posts = db.query(Post).options(joinedload(Post.owner)).order_by(Post.created_at.desc()).all()
     return posts

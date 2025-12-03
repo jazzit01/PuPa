@@ -10,10 +10,13 @@ interface PostProps {
   content: string;
   likes: number;
   comments: number;
-  hasImage?: boolean; // <--- NEW OPTIONAL PROP
+  hasImage?: boolean;
+  hasLocation?: boolean;
+  locationName?: string; // <--- This exists in the Interface
 }
 
-export default function PostCard({ username, time, content, likes, comments, hasImage }: PostProps) {
+// FIX IS HERE: Added 'locationName' to the destructuring list below
+export default function PostCard({ username, time, content, likes, comments, hasImage, hasLocation, locationName }: PostProps) {
   return (
     <View style={styles.card}>
       {/* HEADER */}
@@ -21,20 +24,34 @@ export default function PostCard({ username, time, content, likes, comments, has
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{username.charAt(0).toUpperCase()}</Text>
         </View>
-        <View>
+        <View style={{flex: 1}}>
           <Text style={styles.username}>@{username}</Text>
-          <Text style={styles.time}>{time}</Text>
+          
+          <View style={styles.metaRow}>
+            <Text style={styles.time}>{time}</Text>
+            
+            {/* LOCATION BADGE */}
+            {hasLocation && (
+              <View style={styles.locationBadge}>
+                <Ionicons name="location" size={10} color="#008080" />
+                {/* Now 'locationName' is recognized! */}
+                <Text style={styles.locationText}>
+                  {locationName || "Hotspot"}
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
-        <TouchableOpacity style={{ marginLeft: 'auto' }}>
+        
+        <TouchableOpacity>
           <Ionicons name="ellipsis-horizontal" size={20} color="#888" />
         </TouchableOpacity>
       </View>
 
-      {/* BODY TEXT */}
+      {/* BODY */}
       <Text style={styles.content}>{content}</Text>
       
-      {/* IMAGE (CONDITIONAL RENDER) */}
-      {/* Only show this gray box if hasImage is TRUE */}
+      {/* IMAGE */}
       {hasImage && (
         <View style={styles.imagePlaceholder}>
           <Ionicons name="image-outline" size={40} color="#fff" />
@@ -79,13 +96,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center', marginRight: 10
   },
   avatarText: { fontWeight: 'bold', color: '#008080' },
-  username: { fontWeight: 'bold', fontSize: 14 },
-  time: { color: '#888', fontSize: 12 },
+  username: { fontWeight: 'bold', fontSize: 14, color: '#333' },
+  
+  metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
+  time: { color: '#888', fontSize: 12, marginRight: 8 },
+  
+  locationBadge: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    backgroundColor: '#e0f2f1', 
+    paddingHorizontal: 6, 
+    paddingVertical: 2, 
+    borderRadius: 4 
+  },
+  locationText: { fontSize: 10, color: '#008080', marginLeft: 2, fontWeight: '600' },
+
   content: { paddingHorizontal: 15, marginBottom: 10, fontSize: 15, lineHeight: 22, color: '#333' },
   imagePlaceholder: {
     width: width,
     height: 250,
-    backgroundColor: '#ddd', // Gray box
+    backgroundColor: '#ddd',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 10,

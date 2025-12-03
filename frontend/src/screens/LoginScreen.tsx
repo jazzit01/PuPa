@@ -11,45 +11,62 @@ const API_URL = 'http://10.67.94.150:8000';
 
 interface Props {
   onNavigate: (screen: 'login' | 'signup') => void;
-  navigation: any; // <--- I ADDED THIS BACK
+  navigation: any; 
 }
 
 export default function LoginScreen({ onNavigate, navigation }: Props) {
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState(''); // Renamed from email to identifier (covers both)
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   
   const { login } = useAuth(); 
 
   const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert("Hold up!", "Need your email and password to let you in.");
+    if (!identifier || !password) {
+      Alert.alert("Hold up!", "Need your username/email and password.");
       return;
     }
 
     try {
       setLoading(true);
+      
+      // Send 'identifier' instead of 'email' to match our backend update
       const response = await axios.post(`${API_URL}/auth/login`, {
-        email: email,
+        identifier: identifier, 
         password: password
       });
 
       setLoading(false);
-
+      
+      // Create user info object from response
       const userInfo = {
         user_id: response.data.user_id,
         username: response.data.username
       };
+
       // Login success -> Context saves token -> App switches to Home
       login(response.data.access_token, userInfo);
 
     } catch (error: any) {
       setLoading(false);
-      // Robust error handling (just in case)
-      let msg = error.response?.data?.detail || "Ghosted by the server. Check connection.";
-      if (Array.isArray(msg)) msg = msg[0].msg;
       
-      Alert.alert("Login Failed", msg);
+      // --- CRASH FIX: ROBUST ERROR HANDLING ---
+      let msg = "Login Failed";
+      const detail = error.response?.data?.detail;
+
+      if (detail) {
+        if (Array.isArray(detail)) {
+          // If backend sends a list of errors, take the first one
+          msg = detail[0]?.msg || "Invalid data";
+        } else if (typeof detail === 'string') {
+          // If backend sends a simple text error
+          msg = detail;
+        } else {
+          msg = JSON.stringify(detail);
+        }
+      }
+      
+      Alert.alert("Oof...", msg);
     }
   };
 
@@ -65,15 +82,15 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
 
         {/* INPUTS */}
         <View style={styles.inputContainer}>
-          <Text style={styles.label}>Email</Text>
+          <Text style={styles.label}>Username or Email</Text>
           <TextInput
             style={styles.input}
-            placeholder="Campus email or username 📧"
+            placeholder="@username or email 📧" // <--- UPDATED PLACEHOLDER
             placeholderTextColor="#999"
-            value={email}
-            onChangeText={setEmail}
+            value={identifier}
+            onChangeText={setIdentifier}
             autoCapitalize="none"
-            keyboardType="email-address"
+            // Removed keyboardType="email-address" so @ symbol is easier to find
           />
         </View>
 
@@ -81,7 +98,7 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           <Text style={styles.label}>Password</Text>
           <TextInput
             style={styles.input}
-            placeholder="The secret handshake 🤫"
+            placeholder="The secret handshake 🤫" // Kept this one as requested
             placeholderTextColor="#999"
             value={password}
             onChangeText={setPassword}
@@ -89,7 +106,7 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           />
         </View>
 
-        {/* FORGOT PASSWORD LINK (Fixed Vibe & Logic) */}
+        {/* FORGOT PASSWORD LINK */}
         <TouchableOpacity 
           onPress={() => navigation.navigate('ForgotPassword')} 
           style={{ alignSelf: 'flex-end', marginBottom: 20 }}

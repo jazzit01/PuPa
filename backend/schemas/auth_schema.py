@@ -38,7 +38,7 @@ class UserSignup(BaseModel):
         
 # ... UserLogin and TokenResponse classes remain the same ...
 class UserLogin(BaseModel):
-    email: EmailStr
+    identifier: str
     password: str
 
 class TokenResponse(BaseModel):

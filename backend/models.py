@@ -1,4 +1,6 @@
-from sqlalchemy import Column, Integer, String, Date, Boolean, Float
+from sqlalchemy import Column, Integer, String, Date, Boolean, ForeignKey, Float, DateTime
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
 from database import Base
 
 class User(Base):
@@ -21,16 +23,35 @@ class User(Base):
     
     # Specifics
     college_name = Column(String, nullable=True)
-    
-    # --- REFACTORED FOR PARTNERS ---
-    partner_details = Column(String, nullable=True) # Renamed from business_details
+    partner_details = Column(String, nullable=True)
     selected_plan = Column(String, nullable=True)
-
-    # NEW LOCATION FIELDS
+    
+    # Location
     address = Column(String, nullable=True)
     latitude = Column(Float, nullable=True)
     longitude = Column(Float, nullable=True)
     
     # Account Status
     is_active = Column(Boolean, default=True) 
-    is_verified_partner = Column(Boolean, default=False) # Renamed
+    is_verified_partner = Column(Boolean, default=False)
+
+    # Relationships (Link to posts)
+    posts = relationship("Post", back_populates="owner")
+
+
+class Post(Base):
+    __tablename__ = "posts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    content = Column(String, nullable=True) # Text content
+    image_url = Column(String, nullable=True) # Link to image
+    
+    # Geo-tagging the post
+    location_lat = Column(Float, nullable=True)
+    location_long = Column(Float, nullable=True)
+    
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    
+    # Link to User
+    user_id = Column(Integer, ForeignKey("users.id"))
+    owner = relationship("User", back_populates="posts")

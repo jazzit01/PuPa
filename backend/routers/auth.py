@@ -36,6 +36,15 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
     except:
         raise HTTPException(status_code=401, detail="Invalid authentication credentials")
 
+
+# --- NEW: USERNAME CHECKER ---
+@router.get("/check/{username}")
+async def check_username(username: str, db: Session = Depends(get_db)):
+    # Query database specifically for this username
+    user = db.query(User).filter(User.username == username).first()
+    # Return True if user is None (Available), False if user exists (Taken)
+    return {"available": user is None}
+
 # 1. SIGN UP
 @router.post("/signup", response_model=dict)
 async def sign_up(user: UserSignup, db: Session = Depends(get_db)):

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
   KeyboardAvoidingView, Platform, Alert, ScrollView, ActivityIndicator, Modal, FlatList
@@ -6,6 +6,7 @@ import {
 import axios from 'axios';
 import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker'; 
+import { Ionicons } from '@expo/vector-icons';
 
 // ⚠️ REPLACE WITH YOUR LAPTOP IP
 const API_URL = 'http://10.67.94.150:8000'; 
@@ -22,39 +23,71 @@ export default function SignupScreen({ onNavigate }: Props) {
   const [loading, setLoading] = useState(false);
   const [isPartnerMode, setIsPartnerMode] = useState(false);
 
-  // --- CORE FIELDS ---
+  // --- FORM STATE ---
   const [fullName, setFullName] = useState(''); 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  
-  // --- DATE PICKER LOGIC (Fixed) ---
-  const [dob, setDob] = useState(new Date()); // Must be Date Object to prevent crash
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [dobLabel, setDobLabel] = useState(''); // What the user sees
+  const [errors, setErrors] = useState<{[key: string]: boolean}>({});
 
-  const onDateChange = (event: any, selectedDate?: Date) => {
-    setShowDatePicker(false);
-    if (selectedDate) {
-      setDob(selectedDate);
-      setDobLabel(selectedDate.toDateString()); // e.g. "Mon May 15 2000"
-    }
-  };
-  
-  // --- STUDENT FIELDS ---
+  // --- DYNAMIC FIELDS ---
+  const [dob, setDob] = useState(new Date()); 
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [dobLabel, setDobLabel] = useState(''); 
+
   const [gender, setGender] = useState('Select Gender'); 
-  const [collegeName, setCollegeName] = useState('Select College (Optional)');
+  const [collegeName, setCollegeName] = useState('Select College');
   
-  // --- PARTNER FIELDS ---
   const [partnerCategory, setPartnerCategory] = useState('Select Category');
   const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'yearly' | 'free_tier'>('monthly');
   const [address, setAddress] = useState('');
   const [location, setLocation] = useState<{lat: number, long: number} | null>(null);
   const [locLoading, setLocLoading] = useState(false);
 
-  // Modal State
+  // --- USERNAME CHECKER ---
+  const [isCheckingUser, setIsCheckingUser] = useState(false);
+  const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
+
   const [modalVisible, setModalVisible] = useState(false);
   const [modalType, setModalType] = useState<'college' | 'category' | 'gender'>('college');
+
+  // --- 1. USERNAME LIVE CHECK ---
+  useEffect(() => {
+    if (!username) {
+      setUsernameAvailable(null);
+      return;
+    }
+    // Regex: Alphanumeric + Underscore + Dot. NO Spaces.
+    const validFormat = /^[a-zA-Z0-9_.]+$/.test(username);
+    if (!validFormat) {
+      setUsernameAvailable(false); 
+      return;
+    }
+
+    const delayDebounceFn = setTimeout(async () => {
+      if (username.length < 3) return;
+      setIsCheckingUser(true);
+      try {
+        const res = await axios.get(`${API_URL}/auth/check/${username}`);
+        setUsernameAvailable(res.data.available);
+      } catch (err) {
+        console.log("Check error", err);
+      }
+      setIsCheckingUser(false);
+    }, 500);
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [username]);
+
+  // --- DATE PICKER ---
+  const onDateChange = (event: any, selectedDate?: Date) => {
+    setShowDatePicker(false);
+    if (selectedDate) {
+      setDob(selectedDate);
+      setDobLabel(selectedDate.toDateString());
+      setErrors({...errors, dob: false});
+    }
+  };
 
   // --- LOCATION ---
   const getLocation = async () => {
@@ -62,45 +95,72 @@ export default function SignupScreen({ onNavigate }: Props) {
     try {
       let { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert("Permission Denied", "We need location to verify your business address.");
+        Alert.alert("Permission Denied", "Location needed for business verification.");
         setLocLoading(false); return;
       }
       let loc = await Location.getCurrentPositionAsync({});
       setLocation({ lat: loc.coords.latitude, long: loc.coords.longitude });
+      setErrors({...errors, address: false});
     } catch (err) {
       Alert.alert("Error", "Could not fetch location.");
     }
     setLocLoading(false);
   };
 
-  // --- VALIDATION (Fixed Regex) ---
   const validatePassword = (pwd: string) => {
-    // 1. At least 8 characters
-    // 2. Contains at least one Letter
-    // 3. Contains at least one Number
-    // 4. Symbols (@#$%) are ALLOWED
     const regex = /^(?=.*[0-9])(?=.*[a-zA-Z]).{8,}$/;
     return regex.test(pwd);
   };
 
+  const validateEmail = (email: string) => {
+    const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return regex.test(email);
+  }
+
+  // --- SUBMIT HANDLER ---
   const handleSignup = async () => {
-    // 1. Client-Side Checks
-    if (!fullName || !username || !email || !password || !dobLabel) {
-      Alert.alert("Missing Info", "Please fill in all fields (including Birthday).");
-      return;
+    let newErrors: {[key: string]: boolean} = {};
+    let hasError = false;
+
+    // A. Universal Fields
+    if (!fullName) { newErrors.fullName = true; hasError = true; }
+    if (!username) { newErrors.username = true; hasError = true; }
+    
+    // EMAIL CHECK
+    if (!email) { 
+      newErrors.email = true; hasError = true; 
+    } else if (!validateEmail(email)) {
+      Alert.alert("Invalid Email", "Please double check your email address.");
+      newErrors.email = true; hasError = true;
     }
-    // 2. Check Password
-    if (!validatePassword(password)) {
-      Alert.alert("Weak Password", "Password must be 8+ characters and include both letters and numbers.");
+
+    if (!password) { newErrors.password = true; hasError = true; }
+    if (!dobLabel) { newErrors.dob = true; hasError = true; }
+
+    // B. Specifics
+    if (isPartnerMode) {
+      if (partnerCategory === 'Select Category') { newErrors.category = true; hasError = true; }
+      if (!address) { newErrors.address = true; hasError = true; }
+    } else {
+      if (gender === 'Select Gender') { newErrors.gender = true; hasError = true; }
+    }
+
+    setErrors(newErrors);
+
+    if (hasError) {
+      // Alert logic is handled by individual checks or visual red borders
       return;
     }
 
-    if (isPartnerMode) {
-      if (partnerCategory === 'Select Category' || !address) {
-         Alert.alert("Incomplete", "Partners must provide a Category and Address.");
-         return;
-      }
-    } 
+    if (usernameAvailable === false) {
+      Alert.alert("Username Taken", "Please choose a different username.");
+      return;
+    }
+    if (!validatePassword(password)) {
+      Alert.alert("Weak Password", "8+ characters with letters and numbers.");
+      setErrors({...newErrors, password: true});
+      return;
+    }
 
     try {
       setLoading(true);
@@ -109,8 +169,6 @@ export default function SignupScreen({ onNavigate }: Props) {
       if (isPartnerMode && partnerCategory === "College") {
         finalPlan = "free_tier";
       }
-
-      // Format Date for Backend
       const formattedDOB = dob.toISOString().split('T')[0];
 
       const payload = {
@@ -121,53 +179,31 @@ export default function SignupScreen({ onNavigate }: Props) {
         dob: formattedDOB, 
         gender: isPartnerMode ? "Other" : (gender === 'Select Gender' ? "Prefer not to say" : gender),
         user_type: isPartnerMode ? "partner" : "normal",
-        
         partner_details: isPartnerMode ? `Category: ${partnerCategory}` : null,
         address: isPartnerMode ? address : null,
         latitude: isPartnerMode && location ? location.lat : null,
         longitude: isPartnerMode && location ? location.long : null,
         selected_plan: isPartnerMode ? finalPlan : null,
-        
-        college_name: (!isPartnerMode && collegeName !== 'Select College (Optional)') ? collegeName : null,
+        college_name: (!isPartnerMode && collegeName !== 'Select College') ? collegeName : null,
       };
 
       await axios.post(`${API_URL}/auth/signup`, payload);
       setLoading(false);
-      Alert.alert("Success! 🎉", "Account created. Please login.");
+      Alert.alert("Welcome! 🎉", "Account created successfully.");
       onNavigate('login');
 
     } catch (error: any) {
       setLoading(false);
-      
-      // --- ROBUST ERROR HANDLING (Fixes the crash) ---
-      let errorMessage = "Signup Failed";
-      const detail = error.response?.data?.detail;
-
-      if (detail) {
-        if (Array.isArray(detail)) {
-          // Case 1: Pydantic Validation Error (Array)
-          // It looks like: [{ msg: "Password too short", ... }]
-          errorMessage = detail[0]?.msg || "Invalid data provided";
-        } else if (typeof detail === 'string') {
-          // Case 2: Custom Server Error (String)
-          // It looks like: "Email already registered"
-          errorMessage = detail;
-        } else {
-          // Case 3: Unknown Object
-          errorMessage = JSON.stringify(detail);
-        }
-      }
-
-      Alert.alert("Oof...", errorMessage);
+      const msg = error.response?.data?.detail || "Signup Failed";
+      Alert.alert("Error", Array.isArray(msg) ? msg[0].msg : msg);
     }
   };
 
-  // Helpers
   const openDropdown = (type: 'college' | 'category' | 'gender') => { setModalType(type); setModalVisible(true); };
   const handleSelection = (item: string) => {
     if (modalType === 'college') setCollegeName(item);
-    else if (modalType === 'category') setPartnerCategory(item);
-    else setGender(item);
+    else if (modalType === 'category') { setPartnerCategory(item); setErrors({...errors, category: false}); }
+    else { setGender(item); setErrors({...errors, gender: false}); }
     setModalVisible(false);
   };
   const getListData = () => {
@@ -180,11 +216,9 @@ export default function SignupScreen({ onNavigate }: Props) {
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.formContainer}>
-          
           <Text style={styles.logo}>PuPa</Text>
-          <Text style={styles.subtitle}>Join the Community</Text>
+          <Text style={styles.subtitle}>Create Account</Text>
 
-          {/* TOGGLE */}
           <View style={styles.toggleContainer}>
             <TouchableOpacity onPress={() => setIsPartnerMode(false)} style={[styles.toggleBtn, !isPartnerMode && styles.toggleActive]}>
               <Text style={[styles.toggleText, !isPartnerMode && styles.textActive]}>Personal</Text>
@@ -194,55 +228,78 @@ export default function SignupScreen({ onNavigate }: Props) {
             </TouchableOpacity>
           </View>
 
-          {/* --- MAIN FORM --- */}
           <View style={styles.section}>
+            {/* FULL NAME */}
             <Text style={styles.label}>{isPartnerMode ? "Business Name" : "Full Name"}</Text>
-            <TextInput style={styles.input} placeholder={isPartnerMode ? "e.g. Campus Cafe" : "What do the homies call you?"} placeholderTextColor="#999" value={fullName} onChangeText={setFullName} />
-            
-            <Text style={styles.label}>Username</Text>
-            <TextInput style={styles.input} placeholder="@unique_handle ✨" placeholderTextColor="#999" value={username} onChangeText={setUsername} autoCapitalize="none" />
-            
-            <Text style={styles.label}>Email</Text>
-            <TextInput style={styles.input} placeholder="Where the tea spills ☕" placeholderTextColor="#999" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-            
-            <Text style={styles.label}>Password</Text>
             <TextInput 
-                style={styles.input} 
-                placeholder="8+ chars (Letters & Numbers) 🔒" 
-                placeholderTextColor="#999" 
-                value={password} 
-                onChangeText={setPassword} 
-                secureTextEntry={true} // ✅ Boolean Fix
+              style={[styles.input, errors.fullName && styles.inputError]} 
+              placeholder={isPartnerMode ? "Your Business Name" : "Your Full Name"} 
+              value={fullName} 
+              onChangeText={(t) => {setFullName(t); setErrors({...errors, fullName: false})}} 
             />
             
-            {/* DATE PICKER BUTTON */}
+            {/* USERNAME */}
+            <Text style={styles.label}>Username</Text>
+            <View style={[styles.usernameContainer, (errors.username || usernameAvailable === false) && styles.inputError]}>
+              <TextInput 
+                style={[styles.input, {flex: 1, borderWidth: 0}]} 
+                placeholder="@unique_handle" 
+                value={username} 
+                onChangeText={(t) => {setUsername(t); setErrors({...errors, username: false})}} 
+                autoCapitalize="none" 
+              />
+              <View style={styles.iconRight}>
+                {isCheckingUser ? <ActivityIndicator size="small" color="#008080" /> :
+                  (usernameAvailable === true ? <Ionicons name="checkmark-circle" size={24} color="green" /> :
+                   usernameAvailable === false ? <Ionicons name="close-circle" size={24} color="red" /> : null)
+                }
+              </View>
+            </View>
+            {/* USERNAME STATUS TEXT */}
+            <View style={{marginTop: 2}}>
+                {usernameAvailable === false && <Text style={{color:'red', fontSize:12}}>Username taken ❌</Text>}
+                {usernameAvailable === true && <Text style={{color:'green', fontSize:12}}>Available! ✅</Text>}
+            </View>
+            
+            {/* EMAIL */}
+            <Text style={styles.label}>Email</Text>
+            <TextInput 
+              style={[styles.input, errors.email && styles.inputError]} 
+              placeholder="you@example.com" 
+              value={email} 
+              onChangeText={(t) => {setEmail(t); setErrors({...errors, email: false})}} 
+              keyboardType="email-address" 
+              autoCapitalize="none" 
+            />
+            
+            {/* PASSWORD */}
+            <Text style={styles.label}>Password</Text>
+            <TextInput 
+              style={[styles.input, errors.password && styles.inputError]} 
+              placeholder="Min 8 chars (Secret 🤫)" 
+              value={password} 
+              onChangeText={(t) => {setPassword(t); setErrors({...errors, password: false})}} 
+              secureTextEntry={true} 
+            />
+            
+            {/* DOB */}
             <Text style={styles.label}>Date of Birth</Text>
-            <TouchableOpacity style={styles.input} onPress={() => setShowDatePicker(true)}>
+            <TouchableOpacity style={[styles.input, errors.dob && styles.inputError]} onPress={() => setShowDatePicker(true)}>
                <Text style={{color: dobLabel ? '#000' : '#999', paddingTop: 3}}>
-                 {dobLabel || "When did you drop? 🎂"}
+                 {dobLabel || "Select Date"}
                </Text>
             </TouchableOpacity>
-
-            {/* THE ACTUAL PICKER (Conditional Render) */}
-            {showDatePicker && (
-              <DateTimePicker
-                value={dob} // ✅ Must be Date Object
-                mode="date"
-                display="default"
-                onChange={onDateChange}
-                maximumDate={new Date()} 
-              />
-            )}
+            {showDatePicker && <DateTimePicker value={dob} mode="date" display="default" onChange={onDateChange} maximumDate={new Date()} />}
 
             {!isPartnerMode && (
               <>
                 <Text style={styles.label}>Gender</Text>
-                <TouchableOpacity style={styles.dropdown} onPress={() => openDropdown('gender')}>
+                <TouchableOpacity style={[styles.dropdown, errors.gender && styles.inputError]} onPress={() => openDropdown('gender')}>
                   <Text style={styles.dropdownText}>{gender}</Text>
                   <Text>▼</Text>
                 </TouchableOpacity>
 
-                <Text style={styles.label}>College</Text>
+                <Text style={styles.label}>College (Optional)</Text>
                 <TouchableOpacity style={styles.dropdown} onPress={() => openDropdown('college')}>
                   <Text style={styles.dropdownText}>{collegeName}</Text>
                   <Text>▼</Text>
@@ -251,27 +308,29 @@ export default function SignupScreen({ onNavigate }: Props) {
             )}
           </View>
 
-          {/* --- PARTNER SPECIFICS --- */}
           {isPartnerMode && (
             <View style={styles.specialSection}>
-              <Text style={styles.sectionTitle}>The Hotspot Details</Text>
+              <Text style={styles.sectionTitle}>Business Details</Text>
               
               <Text style={styles.label}>Category</Text>
-              <TouchableOpacity style={styles.dropdown} onPress={() => openDropdown('category')}>
+              <TouchableOpacity style={[styles.dropdown, errors.category && styles.inputError]} onPress={() => openDropdown('category')}>
                 <Text style={styles.dropdownText}>{partnerCategory}</Text>
                 <Text>▼</Text>
               </TouchableOpacity>
 
               <Text style={styles.label}>Address</Text>
               <View style={styles.row}>
-                <TextInput style={[styles.input, {flex: 1}]} placeholder="Drop the location 📍" placeholderTextColor="#999" value={address} onChangeText={setAddress} />
+                <TextInput 
+                  style={[styles.input, {flex: 1}, errors.address && styles.inputError]} 
+                  placeholder="City, Area or Street" 
+                  value={address} 
+                  onChangeText={(t) => {setAddress(t); setErrors({...errors, address: false})}} 
+                />
                 <TouchableOpacity style={styles.locBtn} onPress={getLocation}>
                   {locLoading ? <ActivityIndicator color="#008080" /> : <Text style={{fontSize: 20}}>📍</Text>}
                 </TouchableOpacity>
               </View>
-              {location && <Text style={styles.smallNote}>✅ Location Secured</Text>}
 
-              {/* PAYMENT */}
               {partnerCategory !== "College" ? (
                 <View style={{marginTop: 15}}>
                   <Text style={styles.label}>Select Plan</Text>
@@ -293,17 +352,16 @@ export default function SignupScreen({ onNavigate }: Props) {
           )}
 
           <TouchableOpacity style={styles.button} onPress={handleSignup} disabled={loading}>
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Join the Community 🚀</Text>}
+            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Sign Up</Text>}
           </TouchableOpacity>
 
           <TouchableOpacity onPress={() => onNavigate('login')} style={styles.footer}>
-            <Text style={styles.linkText}>Already part of the squad? <Text style={{color: '#008080', fontWeight: 'bold'}}>Login</Text></Text>
+            <Text style={styles.linkText}>Already have an account? <Text style={{color: '#008080', fontWeight: 'bold'}}>Login</Text></Text>
           </TouchableOpacity>
 
         </View>
       </ScrollView>
 
-      {/* MODAL */}
       <Modal transparent={true} visible={modalVisible} animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
@@ -323,7 +381,6 @@ export default function SignupScreen({ onNavigate }: Props) {
           </View>
         </View>
       </Modal>
-
     </KeyboardAvoidingView>
   );
 }
@@ -341,6 +398,7 @@ const styles = StyleSheet.create({
   section: { marginBottom: 10 },
   label: { fontSize: 14, fontWeight: '600', color: '#333', marginBottom: 5, marginTop: 10 },
   input: { backgroundColor: '#F5F5F5', borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: '#E0E0E0', justifyContent: 'center' },
+  inputError: { borderColor: 'red', borderWidth: 1, backgroundColor: '#fff0f0' },
   dropdown: { backgroundColor: '#F5F5F5', padding: 14, borderRadius: 10, borderWidth: 1, borderColor: '#E0E0E0', flexDirection: 'row', justifyContent: 'space-between' },
   dropdownText: { fontSize: 16, color: '#333' },
   button: { backgroundColor: '#008080', padding: 16, borderRadius: 30, alignItems: 'center', marginTop: 25 },
@@ -357,11 +415,12 @@ const styles = StyleSheet.create({
   textSelected: { color: '#fff' },
   freeBadge: { marginTop: 10, padding: 10, backgroundColor: '#d1fae5', borderRadius: 8, alignItems: 'center' },
   freeText: { color: '#065f46', fontWeight: 'bold' },
-  smallNote: { fontSize: 12, color: 'green', marginTop: 5 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: '#fff', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '50%' },
   modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, textAlign: 'center' },
   modalItem: { padding: 15, borderBottomWidth: 1, borderBottomColor: '#eee' },
   modalItemText: { fontSize: 16 },
   closeBtn: { marginTop: 20, alignItems: 'center', padding: 10 },
+  usernameContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F5F5F5', borderRadius: 10, borderWidth: 1, borderColor: '#E0E0E0' },
+  iconRight: { position: 'absolute', right: 15 }
 });

@@ -9,7 +9,7 @@ class UserSignup(BaseModel):
     # Rule: Min 8 chars, must contain at least 1 letter and 1 number
     password: str = Field(..., min_length=8)
     
-    username: str = Field(..., min_length=3, max_length=30, pattern="^[a-zA-Z0-9_]+$")
+    username: str = Field(..., min_length=3, max_length=30, pattern="^^[a-zA-Z0-9_.]+$")
     full_name: str
     
     # Update: Gender is now required from Frontend

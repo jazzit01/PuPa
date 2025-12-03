@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 const { width } = Dimensions.get('window');
@@ -11,15 +11,26 @@ interface PostProps {
   likes: number;
   comments: number;
   hasImage?: boolean;
+  imageUrl?: string; // <--- NEW: The link to the photo
   hasLocation?: boolean;
-  locationName?: string; // <--- This exists in the Interface
+  locationName?: string;
 }
 
-// FIX IS HERE: Added 'locationName' to the destructuring list below
-export default function PostCard({ username, time, content, likes, comments, hasImage, hasLocation, locationName }: PostProps) {
+export default function PostCard({ 
+  username, 
+  time, 
+  content, 
+  likes, 
+  comments, 
+  hasImage, 
+  imageUrl, 
+  hasLocation, 
+  locationName 
+}: PostProps) {
+  
   return (
     <View style={styles.card}>
-      {/* HEADER */}
+      {/* 1. HEADER */}
       <View style={styles.header}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{username.charAt(0).toUpperCase()}</Text>
@@ -34,7 +45,6 @@ export default function PostCard({ username, time, content, likes, comments, has
             {hasLocation && (
               <View style={styles.locationBadge}>
                 <Ionicons name="location" size={10} color="#008080" />
-                {/* Now 'locationName' is recognized! */}
                 <Text style={styles.locationText}>
                   {locationName || "Hotspot"}
                 </Text>
@@ -48,17 +58,25 @@ export default function PostCard({ username, time, content, likes, comments, has
         </TouchableOpacity>
       </View>
 
-      {/* BODY */}
-      <Text style={styles.content}>{content}</Text>
+      {/* 2. TEXT CONTENT */}
+      {content ? <Text style={styles.content}>{content}</Text> : null}
       
-      {/* IMAGE */}
-      {hasImage && (
+      {/* 3. IMAGE CONTENT (The Logic) */}
+      {hasImage && imageUrl ? (
+        // A. If we have a real URL, show the image
+        <Image 
+          source={{ uri: imageUrl }} 
+          style={styles.postImage} 
+          resizeMode="cover"
+        />
+      ) : hasImage ? (
+        // B. If hasImage=true but no URL (Fallback/Loading state)
         <View style={styles.imagePlaceholder}>
           <Ionicons name="image-outline" size={40} color="#fff" />
         </View>
-      )}
+      ) : null}
 
-      {/* FOOTER */}
+      {/* 4. FOOTER ACTIONS */}
       <View style={styles.footer}>
         <View style={styles.action}>
           <Ionicons name="heart-outline" size={24} color="#333" />
@@ -102,25 +120,27 @@ const styles = StyleSheet.create({
   time: { color: '#888', fontSize: 12, marginRight: 8 },
   
   locationBadge: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    backgroundColor: '#e0f2f1', 
-    paddingHorizontal: 6, 
-    paddingVertical: 2, 
-    borderRadius: 4 
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#e0f2f1', 
+    paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 
   },
   locationText: { fontSize: 10, color: '#008080', marginLeft: 2, fontWeight: '600' },
 
   content: { paddingHorizontal: 15, marginBottom: 10, fontSize: 15, lineHeight: 22, color: '#333' },
-  imagePlaceholder: {
+  
+  // REAL IMAGE STYLE
+  postImage: {
     width: width,
-    height: 250,
-    backgroundColor: '#ddd',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 10,
+    height: 350, // Nice tall image
+    backgroundColor: '#eee',
+    marginBottom: 5,
   },
-  footer: { flexDirection: 'row', paddingHorizontal: 15, marginTop: 5 },
+  // FALLBACK BOX
+  imagePlaceholder: {
+    width: width, height: 250, backgroundColor: '#ddd',
+    justifyContent: 'center', alignItems: 'center', marginBottom: 10,
+  },
+
+  footer: { flexDirection: 'row', paddingHorizontal: 15, marginTop: 10 },
   action: { flexDirection: 'row', alignItems: 'center', marginRight: 20 },
   actionText: { marginLeft: 5, fontSize: 14, fontWeight: '600', color: '#555' },
 });

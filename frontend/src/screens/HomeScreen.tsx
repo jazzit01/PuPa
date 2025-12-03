@@ -87,6 +87,7 @@ export default function HomeScreen() {
                 content={post.content}
                 likes={0} 
                 comments={0} 
+                imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
                 hasImage={!!post.image_url}
                 
                 // --- FIX 2: CHECK LOCATION EXISTENCE ---

@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from routers import auth, posts, users 
 from database import engine
 import models
+from fastapi.staticfiles import StaticFiles
 
 # This command creates the new 'posts' table in the database
 models.Base.metadata.create_all(bind=engine)
@@ -21,6 +22,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 2. MOUNT THE UPLOADS FOLDER
+# This lets the phone see the images at http://IP:8000/uploads/filename.jpg
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 # Connect the routers (The "Limbs" of the API)
 app.include_router(auth.router)

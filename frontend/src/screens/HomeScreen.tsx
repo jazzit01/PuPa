@@ -9,6 +9,7 @@ import axios from 'axios';
 import PostCard from '../components/PostCard';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { timeAgo } from '../utils/timeAgo';
+import TrendingPill from '../components/TrendingPill';
 
 // ⚠️ REPLACE WITH YOUR LAPTOP IP
 const API_URL = 'http://10.67.94.150:8000'; 
@@ -94,6 +95,9 @@ export default function HomeScreen() {
           <TouchableOpacity style={styles.iconBtn}><Ionicons name="chatbubble-ellipses-outline" size={26} color="#333" /></TouchableOpacity>
         </View>
       </View>
+
+      {/* 2. TRENDING PILL (New) */}
+      <TrendingPill />
 
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color="#008080" /></View>

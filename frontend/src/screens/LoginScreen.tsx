@@ -6,7 +6,7 @@ import {
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext'; 
 
-// ⚠️ REPLACE WITH YOUR LAPTOP IP
+// ⚠️ IMPORTANT: CHANGE THIS TO YOUR LAPTOP IP!
 const API_URL = 'http://10.67.94.150:8000'; 
 
 interface Props {
@@ -15,14 +15,23 @@ interface Props {
 }
 
 export default function LoginScreen({ onNavigate, navigation }: Props) {
-  const [identifier, setIdentifier] = useState(''); // Renamed from email to identifier (covers both)
+  const [identifier, setIdentifier] = useState(''); 
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   
   const { login } = useAuth(); 
 
   const handleLogin = async () => {
-    if (!identifier || !password) {
+    // 1. Auto-Clean Input (Remove spaces from start/end)
+    const cleanIdentifier = identifier.trim();
+    
+    // 2. Check for spaces in the middle
+    if (cleanIdentifier.includes(" ")) {
+      Alert.alert("Invalid Format", "Usernames and Emails cannot contain spaces.");
+      return;
+    }
+
+    if (!cleanIdentifier || !password) {
       Alert.alert("Hold up!", "Need your username/email and password.");
       return;
     }
@@ -30,36 +39,29 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
     try {
       setLoading(true);
       
-      // Send 'identifier' instead of 'email' to match our backend update
       const response = await axios.post(`${API_URL}/auth/login`, {
-        identifier: identifier, 
+        identifier: cleanIdentifier, 
         password: password
       });
 
       setLoading(false);
       
-      // Create user info object from response
       const userInfo = {
         user_id: response.data.user_id,
         username: response.data.username
       };
 
-      // Login success -> Context saves token -> App switches to Home
       login(response.data.access_token, userInfo);
 
     } catch (error: any) {
       setLoading(false);
-      
-      // --- CRASH FIX: ROBUST ERROR HANDLING ---
       let msg = "Login Failed";
       const detail = error.response?.data?.detail;
 
       if (detail) {
         if (Array.isArray(detail)) {
-          // If backend sends a list of errors, take the first one
           msg = detail[0]?.msg || "Invalid data";
         } else if (typeof detail === 'string') {
-          // If backend sends a simple text error
           msg = detail;
         } else {
           msg = JSON.stringify(detail);
@@ -76,21 +78,18 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
       style={styles.container}
     >
       <View style={styles.formContainer}>
-        {/* HEADER */}
         <Text style={styles.logo}>PuPa</Text>
         <Text style={styles.subtitle}>The Student Network</Text>
 
-        {/* INPUTS */}
         <View style={styles.inputContainer}>
           <Text style={styles.label}>Username or Email</Text>
           <TextInput
             style={styles.input}
-            placeholder="@username or email 📧" // <--- UPDATED PLACEHOLDER
+            placeholder="@username or email 📧"
             placeholderTextColor="#999"
             value={identifier}
             onChangeText={setIdentifier}
             autoCapitalize="none"
-            // Removed keyboardType="email-address" so @ symbol is easier to find
           />
         </View>
 
@@ -98,7 +97,7 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           <Text style={styles.label}>Password</Text>
           <TextInput
             style={styles.input}
-            placeholder="The secret handshake 🤫" // Kept this one as requested
+            placeholder="The secret handshake 🤫"
             placeholderTextColor="#999"
             value={password}
             onChangeText={setPassword}
@@ -106,7 +105,6 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           />
         </View>
 
-        {/* FORGOT PASSWORD LINK */}
         <TouchableOpacity 
           onPress={() => navigation.navigate('ForgotPassword')} 
           style={{ alignSelf: 'flex-end', marginBottom: 20 }}
@@ -116,7 +114,6 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           </Text>
         </TouchableOpacity>
 
-        {/* LOGIN BUTTON */}
         <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
           {loading ? (
             <ActivityIndicator color="#fff" />
@@ -125,7 +122,6 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           )}
         </TouchableOpacity>
 
-        {/* FOOTER */}
         <TouchableOpacity onPress={() => onNavigate('signup')} style={{ marginTop: 20 }}>
           <Text style={styles.footerText}>
             New here? <Text style={{color: '#008080', fontWeight: 'bold'}}>Join the vibe</Text>

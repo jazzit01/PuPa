@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from './src/context/AuthContext';
 import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
 import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
+import PostDetailsScreen from './src/screens/PostDetailsScreen';
 import TabNavigator from './src/navigation/TabNavigator'; // The 5-Tab Bar
 
 const Stack = createNativeStackNavigator();
@@ -56,6 +57,7 @@ const AppNav = () => {
             <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
           </>
         )}
+        <Stack.Screen name="PostDetails" component={PostDetailsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

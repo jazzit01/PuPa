@@ -8,7 +8,7 @@ import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker'; 
 import { Ionicons } from '@expo/vector-icons';
 
-// ⚠️ REPLACE WITH YOUR LAPTOP IP
+// ⚠️ IMPORTANT: CHANGE THIS TO YOUR LAPTOP IP!
 const API_URL = 'http://10.67.94.150:8000'; 
 
 interface Props {
@@ -23,11 +23,13 @@ export default function SignupScreen({ onNavigate }: Props) {
   const [loading, setLoading] = useState(false);
   const [isPartnerMode, setIsPartnerMode] = useState(false);
 
-  // --- FORM STATE ---
+  // --- FORM FIELDS ---
   const [fullName, setFullName] = useState(''); 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  
+  // --- RED BORDER ERROR STATE ---
   const [errors, setErrors] = useState<{[key: string]: boolean}>({});
 
   // --- DYNAMIC FIELDS ---
@@ -47,29 +49,39 @@ export default function SignupScreen({ onNavigate }: Props) {
   // --- USERNAME CHECKER ---
   const [isCheckingUser, setIsCheckingUser] = useState(false);
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
+  const [usernameError, setUsernameError] = useState<string | null>(null); // Specific Error Message
 
   const [modalVisible, setModalVisible] = useState(false);
   const [modalType, setModalType] = useState<'college' | 'category' | 'gender'>('college');
 
-  // --- 1. USERNAME LIVE CHECK ---
+  // --- 1. SMART USERNAME CHECK ---
   useEffect(() => {
     if (!username) {
       setUsernameAvailable(null);
+      setUsernameError(null);
       return;
     }
-    // Regex: Alphanumeric + Underscore + Dot. NO Spaces.
+    
+    // Check for bad characters immediately
     const validFormat = /^[a-zA-Z0-9_.]+$/.test(username);
     if (!validFormat) {
-      setUsernameAvailable(false); 
+      setUsernameAvailable(null);
+      setUsernameError("Only letters, numbers, _ and . allowed");
       return;
+    } else {
+      setUsernameError(null);
     }
 
+    // Check backend if format is okay
     const delayDebounceFn = setTimeout(async () => {
       if (username.length < 3) return;
       setIsCheckingUser(true);
       try {
         const res = await axios.get(`${API_URL}/auth/check/${username}`);
         setUsernameAvailable(res.data.available);
+        if (res.data.available === false) {
+             setUsernameError("Username is already taken");
+        }
       } catch (err) {
         console.log("Check error", err);
       }
@@ -112,32 +124,18 @@ export default function SignupScreen({ onNavigate }: Props) {
     return regex.test(pwd);
   };
 
-  const validateEmail = (email: string) => {
-    const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return regex.test(email);
-  }
-
-  // --- SUBMIT HANDLER ---
+  // --- SUBMIT ---
   const handleSignup = async () => {
     let newErrors: {[key: string]: boolean} = {};
     let hasError = false;
 
-    // A. Universal Fields
+    // Validation Logic (Red Borders)
     if (!fullName) { newErrors.fullName = true; hasError = true; }
     if (!username) { newErrors.username = true; hasError = true; }
-    
-    // EMAIL CHECK
-    if (!email) { 
-      newErrors.email = true; hasError = true; 
-    } else if (!validateEmail(email)) {
-      Alert.alert("Invalid Email", "Please double check your email address.");
-      newErrors.email = true; hasError = true;
-    }
-
+    if (!email) { newErrors.email = true; hasError = true; }
     if (!password) { newErrors.password = true; hasError = true; }
     if (!dobLabel) { newErrors.dob = true; hasError = true; }
 
-    // B. Specifics
     if (isPartnerMode) {
       if (partnerCategory === 'Select Category') { newErrors.category = true; hasError = true; }
       if (!address) { newErrors.address = true; hasError = true; }
@@ -147,13 +145,11 @@ export default function SignupScreen({ onNavigate }: Props) {
 
     setErrors(newErrors);
 
-    if (hasError) {
-      // Alert logic is handled by individual checks or visual red borders
-      return;
-    }
+    if (hasError) return; // Stop if empty fields
 
-    if (usernameAvailable === false) {
-      Alert.alert("Username Taken", "Please choose a different username.");
+    // Stop if username invalid
+    if (usernameError || usernameAvailable === false) {
+      Alert.alert("Invalid Username", usernameError || "Username is taken.");
       return;
     }
     if (!validatePassword(password)) {
@@ -164,7 +160,6 @@ export default function SignupScreen({ onNavigate }: Props) {
 
     try {
       setLoading(true);
-      
       let finalPlan = selectedPlan;
       if (isPartnerMode && partnerCategory === "College") {
         finalPlan = "free_tier";
@@ -229,7 +224,6 @@ export default function SignupScreen({ onNavigate }: Props) {
           </View>
 
           <View style={styles.section}>
-            {/* FULL NAME */}
             <Text style={styles.label}>{isPartnerMode ? "Business Name" : "Full Name"}</Text>
             <TextInput 
               style={[styles.input, errors.fullName && styles.inputError]} 
@@ -238,7 +232,6 @@ export default function SignupScreen({ onNavigate }: Props) {
               onChangeText={(t) => {setFullName(t); setErrors({...errors, fullName: false})}} 
             />
             
-            {/* USERNAME */}
             <Text style={styles.label}>Username</Text>
             <View style={[styles.usernameContainer, (errors.username || usernameAvailable === false) && styles.inputError]}>
               <TextInput 
@@ -250,18 +243,16 @@ export default function SignupScreen({ onNavigate }: Props) {
               />
               <View style={styles.iconRight}>
                 {isCheckingUser ? <ActivityIndicator size="small" color="#008080" /> :
-                  (usernameAvailable === true ? <Ionicons name="checkmark-circle" size={24} color="green" /> :
-                   usernameAvailable === false ? <Ionicons name="close-circle" size={24} color="red" /> : null)
+                  (usernameAvailable === true && !usernameError ? <Ionicons name="checkmark-circle" size={24} color="green" /> :
+                   (usernameAvailable === false || usernameError) ? <Ionicons name="close-circle" size={24} color="red" /> : null)
                 }
               </View>
             </View>
-            {/* USERNAME STATUS TEXT */}
             <View style={{marginTop: 2}}>
-                {usernameAvailable === false && <Text style={{color:'red', fontSize:12}}>Username taken ❌</Text>}
-                {usernameAvailable === true && <Text style={{color:'green', fontSize:12}}>Available! ✅</Text>}
+                {usernameError && <Text style={{color:'red', fontSize:12}}>{usernameError}</Text>}
+                {usernameAvailable === true && !usernameError && <Text style={{color:'green', fontSize:12}}>Available! ✅</Text>}
             </View>
             
-            {/* EMAIL */}
             <Text style={styles.label}>Email</Text>
             <TextInput 
               style={[styles.input, errors.email && styles.inputError]} 
@@ -272,7 +263,6 @@ export default function SignupScreen({ onNavigate }: Props) {
               autoCapitalize="none" 
             />
             
-            {/* PASSWORD */}
             <Text style={styles.label}>Password</Text>
             <TextInput 
               style={[styles.input, errors.password && styles.inputError]} 
@@ -282,7 +272,6 @@ export default function SignupScreen({ onNavigate }: Props) {
               secureTextEntry={true} 
             />
             
-            {/* DOB */}
             <Text style={styles.label}>Date of Birth</Text>
             <TouchableOpacity style={[styles.input, errors.dob && styles.inputError]} onPress={() => setShowDatePicker(true)}>
                <Text style={{color: dobLabel ? '#000' : '#999', paddingTop: 3}}>
@@ -322,7 +311,7 @@ export default function SignupScreen({ onNavigate }: Props) {
               <View style={styles.row}>
                 <TextInput 
                   style={[styles.input, {flex: 1}, errors.address && styles.inputError]} 
-                  placeholder="City, Area or Street" 
+                  placeholder="Address" 
                   value={address} 
                   onChangeText={(t) => {setAddress(t); setErrors({...errors, address: false})}} 
                 />

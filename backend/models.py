@@ -26,6 +26,14 @@ class User(Base):
     posts = relationship("Post", back_populates="owner", foreign_keys="Post.user_id")
     likes = relationship("Like", back_populates="user")
     comments = relationship("Comment", back_populates="user")
+    followers = relationship("Follow", foreign_keys="Follow.followed_id", backref="followed")
+    following = relationship("Follow", foreign_keys="Follow.follower_id", backref="follower")
+    
+    # --- NEW: CHAT RELATIONSHIPS ---
+    # Messages I sent
+    sent_messages = relationship("Message", foreign_keys="Message.sender_id", back_populates="sender")
+    # Messages I received
+    received_messages = relationship("Message", foreign_keys="Message.receiver_id", back_populates="receiver")
 
 class Post(Base):
     __tablename__ = "posts"
@@ -40,34 +48,44 @@ class Post(Base):
     user_id = Column(Integer, ForeignKey("users.id"))
     owner = relationship("User", back_populates="posts", foreign_keys=[user_id])
 
-    # --- NEW: SHOUTOUT LOGIC ---
-    # If this is a shoutout, it points to the original post ID
     repost_of_id = Column(Integer, ForeignKey("posts.id"), nullable=True)
-    # Magic line to let a post see its "parent" (original) and "children" (shoutouts)
     original_post = relationship("Post", remote_side=[id], backref="shoutouts")
 
-    # Relationships
     likes = relationship("Like", back_populates="post", cascade="all, delete-orphan")
     comments = relationship("Comment", back_populates="post", cascade="all, delete-orphan")
 
-# --- NEW TABLE: LIKES (PRAISE) ---
 class Like(Base):
     __tablename__ = "likes"
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     post_id = Column(Integer, ForeignKey("posts.id"), primary_key=True)
-    
     user = relationship("User", back_populates="likes")
     post = relationship("Post", back_populates="likes")
 
-# --- NEW TABLE: COMMENTS ---
 class Comment(Base):
     __tablename__ = "comments"
     id = Column(Integer, primary_key=True, index=True)
     content = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    
     user_id = Column(Integer, ForeignKey("users.id"))
     post_id = Column(Integer, ForeignKey("posts.id"))
-    
     user = relationship("User", back_populates="comments")
     post = relationship("Post", back_populates="comments")
+
+class Follow(Base):
+    __tablename__ = "follows"
+    follower_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    followed_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+
+# --- NEW: MESSAGE TABLE ---
+class Message(Base):
+    __tablename__ = "messages"
+    id = Column(Integer, primary_key=True, index=True)
+    content = Column(String, nullable=False)
+    timestamp = Column(DateTime(timezone=True), server_default=func.now())
+    is_read = Column(Boolean, default=False)
+    
+    sender_id = Column(Integer, ForeignKey("users.id"))
+    receiver_id = Column(Integer, ForeignKey("users.id"))
+    
+    sender = relationship("User", foreign_keys=[sender_id], back_populates="sent_messages")
+    receiver = relationship("User", foreign_keys=[receiver_id], back_populates="received_messages")

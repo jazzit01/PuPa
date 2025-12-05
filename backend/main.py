@@ -1,12 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import auth, posts, users 
+from routers import auth, posts, users, chat
 from database import engine
 import models
 from fastapi.staticfiles import StaticFiles
 
 # This command creates the new 'posts' table in the database
-models.Base.metadata.create_all(bind=engine)
+# models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="PuPa API",
@@ -31,6 +31,7 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 app.include_router(auth.router)
 app.include_router(posts.router)  # <--- New Post Logic
 app.include_router(users.router)
+app.include_router(chat.router)
 
 @app.get("/")
 async def root():

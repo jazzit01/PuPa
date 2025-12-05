@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
+import { useNavigation } from '@react-navigation/native'; // <--- 1. Import Navigation Hook
 
 // ⚠️ REPLACE WITH YOUR LAPTOP IP
 const API_URL = 'http://10.67.94.150:8000'; 
@@ -13,43 +14,39 @@ export default function ExploreScreen() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  
+  const navigation = useNavigation(); // <--- 2. Activate Navigation
 
-  // --- SEARCH LOGIC (Debounced) ---
   useEffect(() => {
-    if (!query) {
-      setResults([]); // Clear results if box is empty
-      return;
-    }
-
+    if (!query) { setResults([]); return; }
     const delayDebounceFn = setTimeout(async () => {
       setLoading(true);
       try {
         const response = await axios.get(`${API_URL}/users/search/${query}`);
         setResults(response.data);
-      } catch (error) {
-        console.log("Search error:", error);
-      }
+      } catch (error) { console.log("Search error:", error); }
       setLoading(false);
-    }, 500); // Wait 500ms after typing stops
-
+    }, 500);
     return () => clearTimeout(delayDebounceFn);
   }, [query]);
 
-  // --- RENDER EACH USER ---
+  // --- 3. UPDATED RENDER ITEM (CLICKABLE) ---
   const renderItem = ({ item }: { item: any }) => (
-    <TouchableOpacity style={styles.userCard}>
-      {/* Avatar Circle */}
+    <TouchableOpacity 
+      style={styles.userCard}
+      // When clicked, go to 'UserProfile' screen and pass the ID
+      // @ts-ignore
+      onPress={() => navigation.navigate('UserProfile', { userId: item.id })}
+    >
       <View style={styles.avatar}>
         <Text style={styles.avatarText}>{item.username.charAt(0).toUpperCase()}</Text>
       </View>
       
-      {/* Info */}
       <View style={styles.userInfo}>
         <Text style={styles.username}>@{item.username}</Text>
         <Text style={styles.fullName}>{item.full_name}</Text>
       </View>
 
-      {/* Type Badge */}
       {item.type === 'partner' && (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>Partner</Text>
@@ -60,8 +57,6 @@ export default function ExploreScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      
-      {/* SEARCH BAR */}
       <View style={styles.header}>
         <View style={styles.searchBar}>
           <Ionicons name="search" size={20} color="#999" />
@@ -72,7 +67,6 @@ export default function ExploreScreen() {
             value={query}
             onChangeText={setQuery}
             autoCapitalize="none"
-            autoFocus={false}
           />
           {query.length > 0 && (
             <TouchableOpacity onPress={() => setQuery('')}>
@@ -82,7 +76,6 @@ export default function ExploreScreen() {
         </View>
       </View>
 
-      {/* RESULTS LIST */}
       <View style={styles.content}>
         {loading ? (
           <ActivityIndicator size="large" color="#008080" style={{marginTop: 50}} />
@@ -90,7 +83,7 @@ export default function ExploreScreen() {
           <FlatList
             data={results}
             keyExtractor={(item) => item.id.toString()}
-            renderItem={renderItem}
+            renderItem={renderItem} // Uses the new clickable item above
             ListEmptyComponent={
               query.length > 0 ? (
                 <Text style={styles.emptyText}>No users found 🕵️</Text>
@@ -104,79 +97,24 @@ export default function ExploreScreen() {
           />
         )}
       </View>
-
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    paddingTop: Platform.OS === 'android' ? 40 : 0, 
-  },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-    paddingHorizontal: 15,
-    height: 45,
-    borderRadius: 25,
-  },
-  input: {
-    flex: 1,
-    marginLeft: 10,
-    fontSize: 16,
-    color: '#333',
-  },
-  content: {
-    flex: 1,
-  },
-  
-  // User Card Styles
-  userCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f9f9f9',
-  },
-  avatar: {
-    width: 50, height: 50, borderRadius: 25,
-    backgroundColor: '#e0f2f1',
-    justifyContent: 'center', alignItems: 'center',
-    marginRight: 15,
-  },
+  container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
+  header: { paddingHorizontal: 20, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f5f5f5', paddingHorizontal: 15, height: 45, borderRadius: 25 },
+  input: { flex: 1, marginLeft: 10, fontSize: 16, color: '#333' },
+  content: { flex: 1 },
+  userCard: { flexDirection: 'row', alignItems: 'center', padding: 15, borderBottomWidth: 1, borderBottomColor: '#f9f9f9' },
+  avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#e0f2f1', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
   avatarText: { fontSize: 20, fontWeight: 'bold', color: '#008080' },
   userInfo: { flex: 1 },
   username: { fontSize: 16, fontWeight: 'bold', color: '#333' },
   fullName: { fontSize: 14, color: '#666' },
-  
-  // Badge
-  badge: {
-    backgroundColor: '#008080',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
+  badge: { backgroundColor: '#008080', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
-
-  // Empty State
-  placeholderContainer: {
-    alignItems: 'center',
-    marginTop: 100,
-  },
-  emptyText: {
-    textAlign: 'center',
-    marginTop: 20,
-    fontSize: 16,
-    color: '#999',
-    fontWeight: '500',
-  },
+  placeholderContainer: { alignItems: 'center', marginTop: 100 },
+  emptyText: { textAlign: 'center', marginTop: 20, fontSize: 16, color: '#999', fontWeight: '500' },
 });

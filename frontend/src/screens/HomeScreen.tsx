@@ -7,12 +7,10 @@ import { useAuth } from '../context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import PostCard from '../components/PostCard';
+import TrendingPill from '../components/TrendingPill';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { timeAgo } from '../utils/timeAgo';
-import TrendingPill from '../components/TrendingPill';
-
-// ⚠️ REPLACE WITH YOUR LAPTOP IP
-const API_URL = 'http://10.67.94.150:8000'; 
+import { API_URL } from '../config';
 
 export default function HomeScreen() {
   const { userData, userToken } = useAuth();
@@ -28,7 +26,7 @@ export default function HomeScreen() {
       });
       setPosts(response.data);
     } catch (error) {
-      console.log("Error fetching feed:", error);
+      console.log("Error fetching feed");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -55,25 +53,47 @@ export default function HomeScreen() {
   };
 
   const handleShoutout = async (postId: number) => {
-    Alert.alert("Shoutout 📢", "Repost this to your profile?", [
+    Alert.alert("Shoutout", "Repost this?", [
       { text: "Cancel", style: "cancel" },
       { 
-        text: "Yes, Shoutout!", 
-        onPress: async () => {
+        text: "Yes", onPress: async () => {
           try {
             await axios.post(`${API_URL}/posts/${postId}/shoutout`, {}, {
               headers: { Authorization: `Bearer ${userToken}` }
             });
             onRefresh();
-          } catch (e) { Alert.alert("Error", "Failed to shoutout"); }
+          } catch (e) { Alert.alert("Error", "Failed"); }
         } 
       }
     ]);
   };
 
+  const handleDelete = async (postId: number) => {
+    try {
+      setPosts(prev => prev.filter(p => p.id !== postId));
+      await axios.delete(`${API_URL}/posts/${postId}`, {
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
+    } catch (e) { onRefresh(); }
+  };
+
+  const handleOptions = (post: any) => {
+    const isOwner = userData?.username === post.owner.username;
+    if (isOwner) {
+      Alert.alert("Options", "", [{ text: "Delete", style: "destructive", onPress: () => handleDelete(post.id) }, { text: "Cancel", style: "cancel" }]);
+    } else {
+      Alert.alert("Options", "", [{ text: "Report", onPress: () => Alert.alert("Reported") }, { text: "Cancel", style: "cancel" }]);
+    }
+  };
+
   const handleShare = async (content: string) => {
-    try { await Share.share({ message: `Check out this vibe on PuPa: ${content}` }); } 
-    catch (e) { console.log(e); }
+    try { await Share.share({ message: `Check this out: ${content}` }); } catch (e) {}
+  };
+
+  // --- THE MISSING FUNCTION ---
+  const handleInboxPress = () => {
+    // @ts-ignore
+    navigation.navigate('Inbox');
   };
 
   const getGreeting = () => {
@@ -92,11 +112,13 @@ export default function HomeScreen() {
         </View>
         <View style={styles.headerIcons}>
           <TouchableOpacity style={styles.iconBtn}><Ionicons name="heart-outline" size={26} color="#333" /></TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn}><Ionicons name="chatbubble-ellipses-outline" size={26} color="#333" /></TouchableOpacity>
+          {/* LINKED HERE */}
+          <TouchableOpacity style={styles.iconBtn} onPress={handleInboxPress}>
+            <Ionicons name="chatbubble-ellipses-outline" size={26} color="#333" />
+          </TouchableOpacity>
         </View>
       </View>
 
-      {/* 2. TRENDING PILL (New) */}
       <TrendingPill />
 
       {loading ? (
@@ -104,17 +126,13 @@ export default function HomeScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.feed} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
           {posts.map((post) => {
-            
-            // --- DATA PREP FOR ORIGINAL POST (SHOUTOUT) ---
             let formattedOriginal = null;
             if (post.original_post) {
                 formattedOriginal = {
                     ...post.original_post,
-                    // If the original has an image, attach the full URL so <Image> can read it
                     full_image_url: post.original_post.image_url ? `${API_URL}${post.original_post.image_url}` : null
                 };
             }
-
             return (
               <PostCard 
                 key={post.id}
@@ -122,21 +140,17 @@ export default function HomeScreen() {
                 username={post.owner.username}
                 time={timeAgo(post.created_at)}
                 content={post.content}
-                
-                // Pass prepared original post
                 originalPost={formattedOriginal}
-                
                 likes={post.likes_count}
                 comments={post.comments_count}
                 shoutouts={post.shoutouts_count}
                 isLiked={post.is_liked}
-                
                 hasImage={!!post.image_url}
                 imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
-                
                 hasLocation={!!post.location_lat} 
                 locationName={post.location_name}
                 
+                onOptions={() => handleOptions(post)}
                 onPraise={() => handlePraise(post.id)}
                 // @ts-ignore
                 onComment={() => navigation.navigate('PostDetails', { post })}

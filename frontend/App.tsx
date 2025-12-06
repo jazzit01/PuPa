@@ -8,11 +8,12 @@ import { AuthProvider, useAuth } from './src/context/AuthContext';
 import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
 import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
+import SelectPlanScreen from './src/screens/SelectPlanScreen'; // <--- IMPORT THIS
 import TabNavigator from './src/navigation/TabNavigator';
 import PostDetailsScreen from './src/screens/PostDetailsScreen';
 import UserProfileScreen from './src/screens/UserProfileScreen';
-import InboxScreen from './src/screens/InboxScreen'; // <--- NEW
-import ChatScreen from './src/screens/ChatScreen';   // <--- NEW
+import InboxScreen from './src/screens/InboxScreen';
+import ChatScreen from './src/screens/ChatScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -37,15 +38,16 @@ const AppNav = () => {
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {userToken !== null ? (
+          // --- LOGGED IN ---
           <>
             <Stack.Screen name="MainTabs" component={TabNavigator} />
             <Stack.Screen name="PostDetails" component={PostDetailsScreen} />
             <Stack.Screen name="UserProfile" component={UserProfileScreen} />
-            {/* REGISTER CHAT SCREENS */}
             <Stack.Screen name="Inbox" component={InboxScreen} />
             <Stack.Screen name="Chat" component={ChatScreen} />
           </>
         ) : (
+          // --- LOGGED OUT ---
           <>
             <Stack.Screen name="Login">
               {(props) => (
@@ -59,9 +61,14 @@ const AppNav = () => {
               {(props) => (
                 <SignupScreen 
                   onNavigate={(screen) => props.navigation.navigate(screen === 'login' ? 'Login' : 'Signup')} 
+                  navigation={props.navigation} // <--- Pass navigation
                 />
               )}
             </Stack.Screen>
+            
+            {/* REGISTER THE NEW SCREEN HERE */}
+            <Stack.Screen name="SelectPlan" component={SelectPlanScreen} />
+            
             <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
           </>
         )}

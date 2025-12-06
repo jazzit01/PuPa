@@ -7,11 +7,10 @@ import axios from 'axios';
 import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker'; 
 import { Ionicons } from '@expo/vector-icons';
-
-// ⚠️ IMPORTANT: CHANGE THIS TO YOUR LAPTOP IP!
-const API_URL = 'http://10.67.94.150:8000'; 
+import { API_URL } from '../config'; 
 
 interface Props {
+  navigation: any;
   onNavigate: (screen: 'login' | 'signup') => void;
 }
 
@@ -19,17 +18,15 @@ const COLLEGE_LIST = ["MIT Pune", "COEP", "Symbiosis", "Sinhgad Institute", "Oth
 const CATEGORY_LIST = ["Food & Cafe", "Stationery & Books", "Hostel & PG", "Hangout Spots", "College"];
 const GENDER_LIST = ["Male", "Female", "Other", "Prefer not to say"];
 
-export default function SignupScreen({ onNavigate }: Props) {
+export default function SignupScreen({ onNavigate, navigation }: Props) {
   const [loading, setLoading] = useState(false);
   const [isPartnerMode, setIsPartnerMode] = useState(false);
 
-  // --- FORM FIELDS ---
+  // --- FORM STATE ---
   const [fullName, setFullName] = useState(''); 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  
-  // --- RED BORDER ERROR STATE ---
   const [errors, setErrors] = useState<{[key: string]: boolean}>({});
 
   // --- DYNAMIC FIELDS ---
@@ -41,7 +38,6 @@ export default function SignupScreen({ onNavigate }: Props) {
   const [collegeName, setCollegeName] = useState('Select College');
   
   const [partnerCategory, setPartnerCategory] = useState('Select Category');
-  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'yearly' | 'free_tier'>('monthly');
   const [address, setAddress] = useState('');
   const [location, setLocation] = useState<{lat: number, long: number} | null>(null);
   const [locLoading, setLocLoading] = useState(false);
@@ -49,49 +45,27 @@ export default function SignupScreen({ onNavigate }: Props) {
   // --- USERNAME CHECKER ---
   const [isCheckingUser, setIsCheckingUser] = useState(false);
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
-  const [usernameError, setUsernameError] = useState<string | null>(null); // Specific Error Message
 
   const [modalVisible, setModalVisible] = useState(false);
   const [modalType, setModalType] = useState<'college' | 'category' | 'gender'>('college');
 
-  // --- 1. SMART USERNAME CHECK ---
   useEffect(() => {
-    if (!username) {
-      setUsernameAvailable(null);
-      setUsernameError(null);
-      return;
-    }
-    
-    // Check for bad characters immediately
+    if (!username) { setUsernameAvailable(null); return; }
     const validFormat = /^[a-zA-Z0-9_.]+$/.test(username);
-    if (!validFormat) {
-      setUsernameAvailable(null);
-      setUsernameError("Only letters, numbers, _ and . allowed");
-      return;
-    } else {
-      setUsernameError(null);
-    }
+    if (!validFormat) { setUsernameAvailable(false); return; }
 
-    // Check backend if format is okay
     const delayDebounceFn = setTimeout(async () => {
       if (username.length < 3) return;
       setIsCheckingUser(true);
       try {
         const res = await axios.get(`${API_URL}/auth/check/${username}`);
         setUsernameAvailable(res.data.available);
-        if (res.data.available === false) {
-             setUsernameError("Username is already taken");
-        }
-      } catch (err) {
-        console.log("Check error", err);
-      }
+      } catch (err) { console.log(err); }
       setIsCheckingUser(false);
     }, 500);
-
     return () => clearTimeout(delayDebounceFn);
   }, [username]);
 
-  // --- DATE PICKER ---
   const onDateChange = (event: any, selectedDate?: Date) => {
     setShowDatePicker(false);
     if (selectedDate) {
@@ -101,38 +75,46 @@ export default function SignupScreen({ onNavigate }: Props) {
     }
   };
 
-  // --- LOCATION ---
+  // --- UPDATED: AUTO-FILL ADDRESS ---
   const getLocation = async () => {
     setLocLoading(true);
     try {
       let { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert("Permission Denied", "Location needed for business verification.");
-        setLocLoading(false); return;
-      }
+      if (status !== 'granted') { Alert.alert("Permission Denied"); setLocLoading(false); return; }
+      
+      // 1. Get Coords
       let loc = await Location.getCurrentPositionAsync({});
       setLocation({ lat: loc.coords.latitude, long: loc.coords.longitude });
-      setErrors({...errors, address: false});
-    } catch (err) {
-      Alert.alert("Error", "Could not fetch location.");
-    }
+      
+      // 2. Get Text Address (Reverse Geocode)
+      let geocode = await Location.reverseGeocodeAsync({
+        latitude: loc.coords.latitude,
+        longitude: loc.coords.longitude
+      });
+
+      // 3. Fill the Text Input
+      if (geocode.length > 0) {
+        const g = geocode[0];
+        // Construct address string: "Street, City"
+        const formattedAddress = `${g.name || ''} ${g.street || ''}, ${g.city || ''} ${g.region || ''}`.trim();
+        setAddress(formattedAddress); // <--- AUTO FILL HERE
+        setErrors({...errors, address: false});
+      }
+
+    } catch (err) { Alert.alert("Error", "Could not fetch location."); }
     setLocLoading(false);
   };
 
-  const validatePassword = (pwd: string) => {
-    const regex = /^(?=.*[0-9])(?=.*[a-zA-Z]).{8,}$/;
-    return regex.test(pwd);
-  };
+  const validatePassword = (pwd: string) => /^(?=.*[0-9])(?=.*[a-zA-Z]).{8,}$/.test(pwd);
+  const validateEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
-  // --- SUBMIT ---
   const handleSignup = async () => {
     let newErrors: {[key: string]: boolean} = {};
     let hasError = false;
 
-    // Validation Logic (Red Borders)
     if (!fullName) { newErrors.fullName = true; hasError = true; }
     if (!username) { newErrors.username = true; hasError = true; }
-    if (!email) { newErrors.email = true; hasError = true; }
+    if (!email || !validateEmail(email)) { newErrors.email = true; hasError = true; }
     if (!password) { newErrors.password = true; hasError = true; }
     if (!dobLabel) { newErrors.dob = true; hasError = true; }
 
@@ -144,53 +126,49 @@ export default function SignupScreen({ onNavigate }: Props) {
     }
 
     setErrors(newErrors);
+    if (hasError) return;
 
-    if (hasError) return; // Stop if empty fields
+    if (usernameAvailable === false) { Alert.alert("Username Taken"); return; }
+    if (!validatePassword(password)) { Alert.alert("Weak Password", "8+ chars, letters & numbers."); return; }
 
-    // Stop if username invalid
-    if (usernameError || usernameAvailable === false) {
-      Alert.alert("Invalid Username", usernameError || "Username is taken.");
-      return;
+    const formattedDOB = dob.toISOString().split('T')[0];
+    const payload = {
+      email,
+      password,
+      username,
+      full_name: fullName,
+      dob: formattedDOB, 
+      gender: isPartnerMode ? "Other" : (gender === 'Select Gender' ? "Prefer not to say" : gender),
+      user_type: isPartnerMode ? "partner" : "normal",
+      partner_details: isPartnerMode ? `Category: ${partnerCategory}` : null,
+      address: isPartnerMode ? address : null,
+      latitude: isPartnerMode && location ? location.lat : null,
+      longitude: isPartnerMode && location ? location.long : null,
+      college_name: (!isPartnerMode && collegeName !== 'Select College') ? collegeName : null,
+      selected_plan: null as string | null 
+    };
+
+    // --- NAVIGATION LOGIC ---
+    if (!isPartnerMode || (isPartnerMode && partnerCategory === "College")) {
+        if (isPartnerMode) payload.selected_plan = "free_tier";
+        createAccountDirectly(payload);
+    } else {
+        // Navigate to Plan Selection (User sees "Create Account" but goes to next step)
+        navigation.navigate('SelectPlan', { signupData: payload });
     }
-    if (!validatePassword(password)) {
-      Alert.alert("Weak Password", "8+ characters with letters and numbers.");
-      setErrors({...newErrors, password: true});
-      return;
-    }
+  };
 
+  const createAccountDirectly = async (payload: any) => {
+    setLoading(true);
     try {
-      setLoading(true);
-      let finalPlan = selectedPlan;
-      if (isPartnerMode && partnerCategory === "College") {
-        finalPlan = "free_tier";
-      }
-      const formattedDOB = dob.toISOString().split('T')[0];
-
-      const payload = {
-        email,
-        password,
-        username,
-        full_name: fullName,
-        dob: formattedDOB, 
-        gender: isPartnerMode ? "Other" : (gender === 'Select Gender' ? "Prefer not to say" : gender),
-        user_type: isPartnerMode ? "partner" : "normal",
-        partner_details: isPartnerMode ? `Category: ${partnerCategory}` : null,
-        address: isPartnerMode ? address : null,
-        latitude: isPartnerMode && location ? location.lat : null,
-        longitude: isPartnerMode && location ? location.long : null,
-        selected_plan: isPartnerMode ? finalPlan : null,
-        college_name: (!isPartnerMode && collegeName !== 'Select College') ? collegeName : null,
-      };
-
-      await axios.post(`${API_URL}/auth/signup`, payload);
-      setLoading(false);
-      Alert.alert("Welcome! 🎉", "Account created successfully.");
-      onNavigate('login');
-
+        await axios.post(`${API_URL}/auth/signup`, payload);
+        setLoading(false);
+        Alert.alert("Welcome! 🎉", "Account created successfully.");
+        onNavigate('login');
     } catch (error: any) {
-      setLoading(false);
-      const msg = error.response?.data?.detail || "Signup Failed";
-      Alert.alert("Error", Array.isArray(msg) ? msg[0].msg : msg);
+        setLoading(false);
+        const msg = error.response?.data?.detail || "Signup Failed";
+        Alert.alert("Error", Array.isArray(msg) ? msg[0].msg : msg);
     }
   };
 
@@ -225,58 +203,28 @@ export default function SignupScreen({ onNavigate }: Props) {
 
           <View style={styles.section}>
             <Text style={styles.label}>{isPartnerMode ? "Business Name" : "Full Name"}</Text>
-            <TextInput 
-              style={[styles.input, errors.fullName && styles.inputError]} 
-              placeholder={isPartnerMode ? "Your Business Name" : "Your Full Name"} 
-              value={fullName} 
-              onChangeText={(t) => {setFullName(t); setErrors({...errors, fullName: false})}} 
-            />
+            <TextInput style={[styles.input, errors.fullName && styles.inputError]} placeholder={isPartnerMode ? "Your Business Name" : "Your Full Name"} value={fullName} onChangeText={setFullName} />
             
             <Text style={styles.label}>Username</Text>
             <View style={[styles.usernameContainer, (errors.username || usernameAvailable === false) && styles.inputError]}>
-              <TextInput 
-                style={[styles.input, {flex: 1, borderWidth: 0}]} 
-                placeholder="@unique_handle" 
-                value={username} 
-                onChangeText={(t) => {setUsername(t); setErrors({...errors, username: false})}} 
-                autoCapitalize="none" 
-              />
+              <TextInput style={[styles.input, {flex: 1, borderWidth: 0}]} placeholder="@unique_handle" value={username} onChangeText={setUsername} autoCapitalize="none" />
               <View style={styles.iconRight}>
                 {isCheckingUser ? <ActivityIndicator size="small" color="#008080" /> :
-                  (usernameAvailable === true && !usernameError ? <Ionicons name="checkmark-circle" size={24} color="green" /> :
-                   (usernameAvailable === false || usernameError) ? <Ionicons name="close-circle" size={24} color="red" /> : null)
+                  (usernameAvailable === true ? <Ionicons name="checkmark-circle" size={24} color="green" /> :
+                   usernameAvailable === false ? <Ionicons name="close-circle" size={24} color="red" /> : null)
                 }
               </View>
             </View>
-            <View style={{marginTop: 2}}>
-                {usernameError && <Text style={{color:'red', fontSize:12}}>{usernameError}</Text>}
-                {usernameAvailable === true && !usernameError && <Text style={{color:'green', fontSize:12}}>Available! ✅</Text>}
-            </View>
             
             <Text style={styles.label}>Email</Text>
-            <TextInput 
-              style={[styles.input, errors.email && styles.inputError]} 
-              placeholder="you@example.com" 
-              value={email} 
-              onChangeText={(t) => {setEmail(t); setErrors({...errors, email: false})}} 
-              keyboardType="email-address" 
-              autoCapitalize="none" 
-            />
+            <TextInput style={[styles.input, errors.email && styles.inputError]} placeholder="you@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
             
             <Text style={styles.label}>Password</Text>
-            <TextInput 
-              style={[styles.input, errors.password && styles.inputError]} 
-              placeholder="Min 8 chars (Secret 🤫)" 
-              value={password} 
-              onChangeText={(t) => {setPassword(t); setErrors({...errors, password: false})}} 
-              secureTextEntry={true} 
-            />
+            <TextInput style={[styles.input, errors.password && styles.inputError]} placeholder="Min 8 chars (Secret 🤫)" value={password} onChangeText={setPassword} secureTextEntry={true} />
             
             <Text style={styles.label}>Date of Birth</Text>
             <TouchableOpacity style={[styles.input, errors.dob && styles.inputError]} onPress={() => setShowDatePicker(true)}>
-               <Text style={{color: dobLabel ? '#000' : '#999', paddingTop: 3}}>
-                 {dobLabel || "Select Date"}
-               </Text>
+               <Text style={{color: dobLabel ? '#000' : '#999', paddingTop: 3}}>{dobLabel || "Select Date"}</Text>
             </TouchableOpacity>
             {showDatePicker && <DateTimePicker value={dob} mode="date" display="default" onChange={onDateChange} maximumDate={new Date()} />}
 
@@ -287,7 +235,6 @@ export default function SignupScreen({ onNavigate }: Props) {
                   <Text style={styles.dropdownText}>{gender}</Text>
                   <Text>▼</Text>
                 </TouchableOpacity>
-
                 <Text style={styles.label}>College (Optional)</Text>
                 <TouchableOpacity style={styles.dropdown} onPress={() => openDropdown('college')}>
                   <Text style={styles.dropdownText}>{collegeName}</Text>
@@ -319,35 +266,16 @@ export default function SignupScreen({ onNavigate }: Props) {
                   {locLoading ? <ActivityIndicator color="#008080" /> : <Text style={{fontSize: 20}}>📍</Text>}
                 </TouchableOpacity>
               </View>
-
-              {partnerCategory !== "College" ? (
-                <View style={{marginTop: 15}}>
-                  <Text style={styles.label}>Select Plan</Text>
-                  <View style={styles.row}>
-                    <TouchableOpacity onPress={() => setSelectedPlan('monthly')} style={[styles.planBtn, selectedPlan === 'monthly' && styles.planSelected]}>
-                      <Text style={[styles.planText, selectedPlan === 'monthly' && styles.textSelected]}>Monthly (₹999)</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => setSelectedPlan('yearly')} style={[styles.planBtn, selectedPlan === 'yearly' && styles.planSelected]}>
-                      <Text style={[styles.planText, selectedPlan === 'yearly' && styles.textSelected]}>Yearly (₹9999)</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.freeBadge}>
-                  <Text style={styles.freeText}>✨ Free Partner Account</Text>
-                </View>
-              )}
             </View>
           )}
 
           <TouchableOpacity style={styles.button} onPress={handleSignup} disabled={loading}>
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Sign Up</Text>}
+            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Create Account</Text>}
           </TouchableOpacity>
 
           <TouchableOpacity onPress={() => onNavigate('login')} style={styles.footer}>
             <Text style={styles.linkText}>Already have an account? <Text style={{color: '#008080', fontWeight: 'bold'}}>Login</Text></Text>
           </TouchableOpacity>
-
         </View>
       </ScrollView>
 
@@ -364,9 +292,7 @@ export default function SignupScreen({ onNavigate }: Props) {
                 </TouchableOpacity>
               )}
             />
-            <TouchableOpacity style={styles.closeBtn} onPress={() => setModalVisible(false)}>
-              <Text style={{color: 'red'}}>Close</Text>
-            </TouchableOpacity>
+            <TouchableOpacity style={styles.closeBtn} onPress={() => setModalVisible(false)}><Text style={{color: 'red'}}>Close</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -398,12 +324,6 @@ const styles = StyleSheet.create({
   sectionTitle: { marginBottom: 5, fontWeight: 'bold', color: '#004d40', fontSize: 16 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   locBtn: { backgroundColor: '#fff', padding: 12, borderRadius: 10, marginLeft: 10, borderWidth: 1, borderColor: '#008080' },
-  planBtn: { flex: 0.48, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#008080', alignItems: 'center' },
-  planSelected: { backgroundColor: '#008080' },
-  planText: { color: '#008080', fontWeight: '600' },
-  textSelected: { color: '#fff' },
-  freeBadge: { marginTop: 10, padding: 10, backgroundColor: '#d1fae5', borderRadius: 8, alignItems: 'center' },
-  freeText: { color: '#065f46', fontWeight: 'bold' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: '#fff', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '50%' },
   modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, textAlign: 'center' },

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload # <--- Added joinedload
 from sqlalchemy import func, or_
 from typing import List
+from schemas.auth_schema import UserUpdate
 
 from database import get_db
 from models import User, Post, Follow
@@ -45,6 +46,8 @@ async def read_users_me(
         "full_name": current_user.full_name,
         "college": current_user.college_name,
         "partner_details": current_user.partner_details,
+        "bio": current_user.bio, 
+        "profile_image_url": current_user.profile_image_url,
         "stats": {
             "posts": post_count,
             "followers": follower_count, 
@@ -79,6 +82,7 @@ async def get_user_profile(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    # Stats
     post_count = db.query(Post).filter(Post.user_id == user_id).count()
     follower_count = db.query(Follow).filter(Follow.followed_id == user_id).count()
     following_count = db.query(Follow).filter(Follow.follower_id == user_id).count()
@@ -88,18 +92,16 @@ async def get_user_profile(
         Follow.followed_id == user_id
     ).first() is not None
 
-    # FETCH POSTS WITH COUNTS (The Fix)
-    posts = db.query(Post).options(
-        joinedload(Post.likes),
-        joinedload(Post.comments),
-        joinedload(Post.original_post).joinedload(Post.owner)
-    ).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all()
+    posts = db.query(Post).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all()
 
+    # Manual mapping for posts to include likes count
+    posts_data = []
     for p in posts:
         p.likes_count = len(p.likes)
         p.comments_count = len(p.comments)
         p.shoutouts_count = len(p.shoutouts)
         p.is_liked = any(like.user_id == current_user.id for like in p.likes)
+        posts_data.append(p)
 
     return {
         "id": user.id,
@@ -107,13 +109,18 @@ async def get_user_profile(
         "full_name": user.full_name,
         "college": user.college_name,
         "partner_details": user.partner_details,
+        
+        # --- NEW FIELDS ---
+        "bio": user.bio, 
+        "profile_image_url": user.profile_image_url,
+        
         "is_following": is_following,
         "stats": {
             "posts": post_count,
             "followers": follower_count,
             "following": following_count
         },
-        "posts": posts
+        "posts": posts_data
     }
 
 # 4. Follow/Unfollow User
@@ -140,3 +147,22 @@ async def toggle_follow(
         db.add(new_follow)
         db.commit()
         return {"status": "followed"}
+    
+# 5. Update My Profile (PUT)
+@router.put("/me")
+async def update_user_me(
+    user_update: UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # Update fields if they are provided
+    if user_update.full_name:
+        current_user.full_name = user_update.full_name
+    if user_update.bio:
+        current_user.bio = user_update.bio
+    if user_update.profile_image_url:
+        current_user.profile_image_url = user_update.profile_image_url
+    
+    db.commit()
+    db.refresh(current_user)
+    return {"status": "updated", "username": current_user.username}

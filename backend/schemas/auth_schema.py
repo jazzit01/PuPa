@@ -46,3 +46,9 @@ class TokenResponse(BaseModel):
     token_type: str
     user_id: str
     username: str
+
+# --- PROFILE UPDATE SCHEMA ---
+class UserUpdate(BaseModel):
+    full_name: Optional[str] = None
+    bio: Optional[str] = None
+    profile_image_url: Optional[str] = None

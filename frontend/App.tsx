@@ -12,6 +12,7 @@ import SelectPlanScreen from './src/screens/SelectPlanScreen'; // <--- IMPORT TH
 import TabNavigator from './src/navigation/TabNavigator';
 import PostDetailsScreen from './src/screens/PostDetailsScreen';
 import UserProfileScreen from './src/screens/UserProfileScreen';
+import EditProfileScreen from './src/screens/EditProfileScreen';
 import InboxScreen from './src/screens/InboxScreen';
 import ChatScreen from './src/screens/ChatScreen';
 
@@ -43,6 +44,7 @@ const AppNav = () => {
             <Stack.Screen name="MainTabs" component={TabNavigator} />
             <Stack.Screen name="PostDetails" component={PostDetailsScreen} />
             <Stack.Screen name="UserProfile" component={UserProfileScreen} />
+            <Stack.Screen name="EditProfile" component={EditProfileScreen} />
             <Stack.Screen name="Inbox" component={InboxScreen} />
             <Stack.Screen name="Chat" component={ChatScreen} />
           </>

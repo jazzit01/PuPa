@@ -22,17 +22,17 @@ class User(Base):
     is_active = Column(Boolean, default=True) 
     is_verified_partner = Column(Boolean, default=False)
 
+    # --- NEW COLUMNS FOR PROFILE ---
+    profile_image_url = Column(String, nullable=True)
+    bio = Column(String, nullable=True)
+
     # Relationships
     posts = relationship("Post", back_populates="owner", foreign_keys="Post.user_id")
     likes = relationship("Like", back_populates="user")
     comments = relationship("Comment", back_populates="user")
     followers = relationship("Follow", foreign_keys="Follow.followed_id", backref="followed")
     following = relationship("Follow", foreign_keys="Follow.follower_id", backref="follower")
-    
-    # --- NEW: CHAT RELATIONSHIPS ---
-    # Messages I sent
     sent_messages = relationship("Message", foreign_keys="Message.sender_id", back_populates="sender")
-    # Messages I received
     received_messages = relationship("Message", foreign_keys="Message.receiver_id", back_populates="receiver")
 
 class Post(Base):

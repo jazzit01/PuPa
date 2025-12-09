@@ -39,6 +39,7 @@ class UserUpdate(BaseModel):
     # 👇 NEW FIELDS
     college_name: Optional[str] = None
     partner_details: Optional[str] = None # We will use this for "Course/Year"
+    username: Optional[str] = None
 
 class UserChangePassword(BaseModel):
     old_password: str

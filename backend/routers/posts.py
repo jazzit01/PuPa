@@ -1,16 +1,83 @@
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func, desc
 from typing import List
 import shutil
 import uuid
+from models import Post, User, Like, Comment, Notification
+import re 
+from collections import Counter
 
 from database import get_db
-# ADDED Notification HERE
-from models import Post, User, Like, Comment, Notification
+from datetime import datetime, timedelta
 from schemas.post_schema import PostCreate, PostResponse, CommentCreate, CommentResponse
 from routers.auth import get_current_user 
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
+
+# --- TRENDING ALGORITHM (Colleges + Locations + Hashtags) ---
+@router.get("/trending")
+async def get_trending(db: Session = Depends(get_db)):
+    # 1. Time Window (Last 7 Days)
+    time_window = datetime.utcnow() - timedelta(days=7)
+    
+    # --- A. TOP COLLEGES (Who is posting?) ---
+    top_colleges = db.query(
+        User.college_name, 
+        func.count(Post.id).label('count')
+    ).join(Post).filter(
+        Post.created_at >= time_window,
+        User.college_name != None
+    ).group_by(User.college_name).order_by(desc('count')).limit(1).all()
+
+    # --- B. TOP LOCATIONS (Where are they?) ---
+    top_locations = db.query(
+        Post.location_name,
+        func.count(Post.id).label('count')
+    ).filter(
+        Post.created_at >= time_window,
+        Post.location_name != None
+    ).group_by(Post.location_name).order_by(desc('count')).limit(1).all()
+
+    # --- C. TOP TOPICS (What are they saying?) ---
+    # Fetch recent post content to extract hashtags manually
+    # (Doing this in Python is easier for MVP than complex SQL Regex)
+    recent_posts = db.query(Post.content).filter(
+        Post.created_at >= time_window,
+        Post.content != None
+    ).limit(200).all()
+
+    hashtag_counter = Counter()
+    for post in recent_posts:
+        if post.content:
+            # Find words starting with #
+            tags = re.findall(r"#(\w+)", post.content)
+            hashtag_counter.update(tags)
+    
+    top_topics = hashtag_counter.most_common(3)
+
+    # --- D. MERGE & FORMAT ---
+    trends = []
+    
+    # Add Colleges
+    for college, count in top_colleges:
+        if college:
+            trends.append({"id": f"col_{college}", "name": college, "type": "college", "count": count})
+            
+    # Add Locations
+    for loc, count in top_locations:
+        if loc and loc != "Hotspot":
+            trends.append({"id": f"loc_{loc}", "name": loc, "type": "location", "count": count})
+
+    # Add Topics
+    for tag, count in top_topics:
+        trends.append({"id": f"tag_{tag}", "name": f"#{tag}", "type": "topic", "count": count})
+    
+    # Shuffle slightly so it's not always College -> Location -> Topic
+    # But for now, let's just sort by count to show the biggest news first
+    trends.sort(key=lambda x: x['count'], reverse=True)
+    
+    return trends
 
 # 0. Upload Image Endpoint
 @router.post("/upload")

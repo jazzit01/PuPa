@@ -35,13 +35,17 @@ export default function NotificationsScreen({ navigation }: any) {
   const handlePress = (item: any) => {
     if (item.type === 'follow') {
         // Go to User Profile
-        // We need to fetch the ID first, but for now let's just go to Explore
-        // Or navigation.navigate('UserProfile', { username: item.sender.username }) if supported
-        console.log("Go to user", item.sender.username);
+        // We assume sender object has ID. If backend sends full object, use item.sender.id
+        // Since we are using standard response, let's assume we can navigate via username lookup or ID
+        // Ideally, backend should send sender_id explicitly. 
+        // Based on your backend, 'sender' is nested object. 
+        // You might need to update backend to ensure sender.id is included or look it up.
+        // For now, let's try assuming the frontend has logic or modify backend slightly if needed.
+        // ACTUALLY: The safest bet is:
+        navigation.navigate('UserProfile', { userId: item.sender.id }); 
     } else if (item.post_id) {
-        // Go to Post Details (We need to fetch the full post object first ideally)
-        // For MVP, we will just alert, but in Sprint 6 we fix 'PostDetails' to accept ID
-        console.log("Go to post", item.post_id);
+        // Go to Post Details using ID
+        navigation.navigate('PostDetails', { postId: item.post_id });
     }
   };
 

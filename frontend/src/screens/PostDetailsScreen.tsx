@@ -8,50 +8,61 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
 import { timeAgo } from '../utils/timeAgo';
-import { API_URL } from '../config'; // <--- USING CENTRAL CONFIG
+import { API_URL } from '../config';
 
 export default function PostDetailsScreen({ route, navigation }: any) {
-  // Safe destructuring in case params are missing
-  const post = route.params?.post;
   const { userToken } = useAuth();
   
+  // Handle both scenarios: Passed Object OR Passed ID
+  const initialPost = route.params?.post;
+  const postId = route.params?.postId || initialPost?.id;
+
+  const [post, setPost] = useState<any>(initialPost || null);
   const [comments, setComments] = useState<any[]>([]);
   const [newComment, setNewComment] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialPost); // Load if no data yet
   const [sending, setSending] = useState(false);
 
-  // If no post data passed, go back
-  if (!post) {
-    navigation.goBack();
-    return null;
-  }
-
-  const fetchComments = async () => {
+  // 1. Fetch Data (Post + Comments)
+  const fetchData = async () => {
     try {
-      const response = await axios.get(`${API_URL}/posts/${post.id}/comments`, {
+      // Only fetch post if we don't have it
+      if (!post) {
+          const postRes = await axios.get(`${API_URL}/posts/${postId}`, {
+              headers: { Authorization: `Bearer ${userToken}` }
+          });
+          setPost(postRes.data);
+      }
+
+      // Always fetch comments
+      const commentsRes = await axios.get(`${API_URL}/posts/${postId}/comments`, {
         headers: { Authorization: `Bearer ${userToken}` }
       });
-      setComments(response.data);
+      setComments(commentsRes.data);
     } catch (error) {
-      console.log("Error fetching comments", error);
+      console.log("Error loading post", error);
+      Alert.alert("Error", "Could not load post details.");
+      navigation.goBack();
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { fetchComments(); }, []);
+  useEffect(() => { 
+      if (postId) fetchData(); 
+  }, [postId]);
 
   const handleSendComment = async () => {
     if (!newComment.trim()) return;
     setSending(true);
     try {
-      await axios.post(`${API_URL}/posts/${post.id}/comment`, 
+      await axios.post(`${API_URL}/posts/${postId}/comment`, 
         { content: newComment },
         { headers: { Authorization: `Bearer ${userToken}` } }
       );
       setNewComment('');
       Keyboard.dismiss();
-      fetchComments(); // Refresh list
+      fetchData(); // Refresh list
     } catch (error) {
       Alert.alert("Error", "Failed to comment.");
     } finally {
@@ -59,21 +70,52 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     }
   };
 
-  const renderHeader = () => (
-    <View style={{ marginBottom: 20 }}>
-      {/* Re-render the post here so user sees context */}
-      <PostCard 
-        {...post} 
-        onComment={() => {}} // Disable recursion
-        onPraise={() => {}} 
-        onShoutout={() => {}}
-        onOptions={() => {}}
-      />
-      <View style={styles.divider}>
-        <Text style={styles.sectionTitle}>Comments</Text>
-      </View>
-    </View>
-  );
+  const renderHeader = () => {
+      if (!post) return null;
+      
+      let formattedOriginal = null;
+      if (post.original_post) {
+          formattedOriginal = {
+              ...post.original_post,
+              full_image_url: post.original_post.image_url ? `${API_URL}${post.original_post.image_url}` : null
+          };
+      }
+
+      return (
+        <View style={{ marginBottom: 20 }}>
+          <PostCard 
+            id={post.id}
+            username={post.owner?.username || "User"}
+            ownerImage={post.owner?.profile_image_url}
+            time={timeAgo(post.created_at)}
+            content={post.content}
+            originalPost={formattedOriginal}
+            likes={post.likes_count}
+            comments={post.comments_count}
+            shoutouts={post.shoutouts_count}
+            isLiked={post.is_liked}
+            hasImage={!!post.image_url}
+            imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
+            hasLocation={!!post.location_lat}
+            locationName={post.location_name}
+            
+            // Interaction Handlers (Simplified for Detail View)
+            onComment={() => {}} 
+            onPraise={() => {}} 
+            onShoutout={() => {}}
+            onShare={() => {}}
+            onOptions={() => {}}
+          />
+          <View style={styles.divider}>
+            <Text style={styles.sectionTitle}>Comments</Text>
+          </View>
+        </View>
+      );
+  };
+
+  if (loading) {
+      return <View style={styles.center}><ActivityIndicator size="large" color="#008080" /></View>;
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -81,7 +123,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#333" />
         </TouchableOpacity>
-        <Text style={styles.navTitle}>Conversation</Text>
+        <Text style={styles.navTitle}>Post</Text>
         <View style={{width: 24}} /> 
       </View>
 
@@ -104,7 +146,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
               </View>
             </View>
           )}
-          ListEmptyComponent={!loading ? <Text style={styles.emptyText}>No comments yet. Start the vibe! 💬</Text> : null}
+          ListEmptyComponent={<Text style={styles.emptyText}>No comments yet.</Text>}
           contentContainerStyle={{ paddingBottom: 100 }}
         />
 
@@ -127,6 +169,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   navBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 15, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
   navTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
   divider: { paddingHorizontal: 15, marginBottom: 10 },

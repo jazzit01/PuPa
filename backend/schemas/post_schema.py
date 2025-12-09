@@ -4,6 +4,7 @@ from datetime import datetime
 
 # 1. User Info inside a Post
 class UserOut(BaseModel):
+    id: int
     username: str
     profile_image_url: Optional[str] = None # <--- CRITICAL FIX: Allows null
     

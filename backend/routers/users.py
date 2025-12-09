@@ -10,13 +10,12 @@ from routers.auth import get_current_user, verify_password, get_password_hash
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
-# --- 1. NOTIFICATIONS (FIXED: Nested Data + No Validation Crash) ---
+# --- 1. NOTIFICATIONS (Robust) ---
 @router.get("/notifications") 
 async def get_notifications(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    # Fetch Notifs + Sender + Post Info
     notifs = db.query(Notification).options(
         joinedload(Notification.sender),
         joinedload(Notification.post)
@@ -26,33 +25,38 @@ async def get_notifications(
     
     results = []
     for n in notifs:
-        # Build Sender Object (Safe Handling)
-        sender_data = {
-            "username": "Unknown", 
-            "profile_image_url": None
-        }
+        sender_data = {"id": 0, "username": "Unknown", "profile_image_url": None}
         if n.sender:
-            sender_data["username"] = n.sender.username
-            sender_data["profile_image_url"] = n.sender.profile_image_url
+            sender_data = {
+                "id": n.sender.id,
+                "username": n.sender.username,
+                "profile_image_url": n.sender.profile_image_url
+            }
 
-        # Build Post Preview (Safe Handling)
         post_img = None
         if n.post and n.post.image_url:
             post_img = n.post.image_url
 
-        # Add to list
         results.append({
             "id": n.id,
             "type": n.type,
             "created_at": n.created_at.isoformat(),
-            "sender": sender_data,   # <--- NESTED OBJECT (Matches Frontend)
+            "sender": sender_data,
             "post_id": n.post_id if n.post_id else None,
             "post_image": post_img
         })
             
     return results
 
-# --- 2. SEARCH USERS ---
+# --- 2. NOTIFICATION COUNT (NEW) ---
+@router.get("/notifications/unread_count")
+async def get_unread_notif_count(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    # For MVP, we count total notifications. In Sprint 6, we can add 'is_read' to Notification table.
+    count = db.query(Notification).filter(Notification.receiver_id == current_user.id).count()
+    # Or purely unread: filter(is_read=False) if you added that column
+    return {"count": count} 
+
+# --- 3. SEARCH ---
 @router.get("/search/{query}")
 async def search_users(query: str, db: Session = Depends(get_db)):
     users = db.query(User).filter(
@@ -60,7 +64,7 @@ async def search_users(query: str, db: Session = Depends(get_db)):
     ).limit(10).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "type": u.user_type, "profile_image_url": u.profile_image_url} for u in users]
 
-# --- 3. GET MY PROFILE ---
+# --- 4. MY PROFILE ---
 @router.get("/me")
 async def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     post_count = db.query(Post).filter(Post.user_id == current_user.id).count()
@@ -84,21 +88,17 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
         "posts": posts_data
     }
 
-# --- 4. GET PUBLIC PROFILE ---
+# --- 5. PUBLIC PROFILE ---
 @router.get("/{user_id}")
 async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     user = db.query(User).filter(User.id == user_id).first()
     if not user: raise HTTPException(status_code=404, detail="User not found")
     
-    # Calculate stats
     post_count = db.query(Post).filter(Post.user_id == user_id).count()
     follower_count = db.query(Follow).filter(Follow.followed_id == user_id).count()
     following_count = db.query(Follow).filter(Follow.follower_id == user_id).count()
-    
-    # Check follow status
     is_following = db.query(Follow).filter(Follow.follower_id == current_user.id, Follow.followed_id == user_id).first() is not None
     
-    # Get Posts
     posts = db.query(Post).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all()
     posts_data = [{
         "id": p.id, "content": p.content, "image_url": p.image_url, "created_at": p.created_at,
@@ -115,7 +115,7 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
         "posts": posts_data
     }
 
-# --- 5. FOLLOW USER ---
+# --- 6. FOLLOW ---
 @router.post("/{user_id}/follow")
 async def toggle_follow(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     if user_id == current_user.id: raise HTTPException(status_code=400, detail="Cannot follow self")
@@ -132,38 +132,29 @@ async def toggle_follow(user_id: int, db: Session = Depends(get_db), current_use
     db.commit()
     return {"status": "followed"}
 
-# 6. Update My Profile (Now supports Username)
+# --- 7. UPDATE PROFILE (Corrected with Username) ---
 @router.put("/me")
 async def update_user_me(
     user_update: UserUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    # 1. Handle Username Change specifically
+    # Username check
     if user_update.username and user_update.username != current_user.username:
-        # Check if taken
         existing = db.query(User).filter(User.username == user_update.username).first()
-        if existing:
-            raise HTTPException(status_code=400, detail="Username already taken")
+        if existing: raise HTTPException(status_code=400, detail="Username already taken")
         current_user.username = user_update.username
 
-    # 2. Update other fields
-    if user_update.full_name:
-        current_user.full_name = user_update.full_name
-    if user_update.bio:
-        current_user.bio = user_update.bio
-    if user_update.profile_image_url:
-        current_user.profile_image_url = user_update.profile_image_url
-    if user_update.college_name:
-        current_user.college_name = user_update.college_name
-    if user_update.partner_details:
-        current_user.partner_details = user_update.partner_details
+    if user_update.full_name: current_user.full_name = user_update.full_name
+    if user_update.bio: current_user.bio = user_update.bio
+    if user_update.profile_image_url: current_user.profile_image_url = user_update.profile_image_url
+    if user_update.college_name: current_user.college_name = user_update.college_name
+    if user_update.partner_details: current_user.partner_details = user_update.partner_details
     
     db.commit()
     db.refresh(current_user)
     return {"status": "updated", "username": current_user.username}
 
-# --- 7. CHANGE PASSWORD ---
 @router.put("/password")
 async def change_password(p: UserChangePassword, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     if not verify_password(p.old_password, current_user.password_hash): raise HTTPException(status_code=400, detail="Wrong password")
@@ -171,7 +162,6 @@ async def change_password(p: UserChangePassword, db: Session = Depends(get_db), 
     db.commit()
     return {"status": "updated"}
 
-# --- 8. DELETE ACCOUNT ---
 @router.delete("/me")
 async def delete_account(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     db.delete(current_user)

@@ -240,3 +240,28 @@ async def get_comments(post_id: int, db: Session = Depends(get_db)):
         }
         for c in comments
     ]
+
+# 8. Get Single Post (For Deep Linking)
+@router.get("/{post_id}", response_model=PostResponse)
+async def get_post(
+    post_id: int, 
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    post = db.query(Post).options(
+        joinedload(Post.owner),
+        joinedload(Post.likes),
+        joinedload(Post.comments),
+        joinedload(Post.original_post).joinedload(Post.owner)
+    ).filter(Post.id == post_id).first()
+    
+    if not post:
+        raise HTTPException(status_code=404, detail="Post not found")
+        
+    # Manual Calc
+    post.likes_count = len(post.likes)
+    post.comments_count = len(post.comments)
+    post.shoutouts_count = len(post.shoutouts)
+    post.is_liked = any(like.user_id == current_user.id for like in post.likes)
+    
+    return post

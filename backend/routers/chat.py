@@ -10,7 +10,17 @@ from routers.auth import get_current_user
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
-# 1. Get Inbox
+# --- 1. UNREAD COUNT (NEW) ---
+@router.get("/unread_count")
+async def get_unread_chat_count(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    count = db.query(Message).filter(
+        Message.receiver_id == current_user.id,
+        Message.is_read == False,
+        Message.deleted_by_receiver == False
+    ).count()
+    return {"count": count}
+
+# --- 2. GET INBOX ---
 @router.get("/inbox", response_model=List[InboxItem])
 async def get_inbox(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     messages = db.query(Message).filter(
@@ -38,7 +48,7 @@ async def get_inbox(db: Session = Depends(get_db), current_user: User = Depends(
                 }
     return list(conversations.values())
 
-# 2. Send Message
+# --- 3. SEND MESSAGE ---
 @router.post("/{receiver_id}", response_model=MessageResponse)
 async def send_message(receiver_id: int, msg: MessageCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     if receiver_id == current_user.id: raise HTTPException(status_code=400, detail="Cannot message yourself")
@@ -53,7 +63,7 @@ async def send_message(receiver_id: int, msg: MessageCreate, db: Session = Depen
         "is_read": new_msg.is_read
     }
 
-# 3. Get Conversation
+# --- 4. GET CONVERSATION (Mark Read) ---
 @router.get("/{other_user_id}", response_model=List[MessageResponse])
 async def get_conversation(other_user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     messages = db.query(Message).filter(
@@ -79,11 +89,11 @@ async def get_conversation(other_user_id: int, db: Session = Depends(get_db), cu
             "id": m.id, "content": m.content, "timestamp": m.timestamp,
             "sender_id": m.sender_id, "receiver_id": m.receiver_id,
             "sender_username": sender_name, "reply_to_id": m.reply_to_id,
-            "is_read": m.is_read # <--- NOW SENDING THIS
+            "is_read": m.is_read
         })
     return results
 
-# 4. Delete Message
+# --- 5. DELETE MESSAGE ---
 @router.delete("/message/{message_id}")
 async def delete_message(message_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     msg = db.query(Message).filter(Message.id == message_id).first()
@@ -94,7 +104,7 @@ async def delete_message(message_id: int, db: Session = Depends(get_db), current
     db.commit()
     return {"status": "deleted"}
 
-# 5. Delete Conversation
+# --- 6. DELETE CONVERSATION ---
 @router.delete("/conversation/{other_user_id}")
 async def delete_conversation(other_user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     db.query(Message).filter(

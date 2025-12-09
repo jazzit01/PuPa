@@ -3,8 +3,6 @@ import { StyleSheet, Text, View, TouchableOpacity, Image, Dimensions } from 'rea
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../config';
 
-const { width } = Dimensions.get('window');
-
 interface PostCardProps {
   id: number;
   username: string;
@@ -20,10 +18,11 @@ interface PostCardProps {
   hasLocation: boolean;
   locationName?: string;
   originalPost?: any;
+  isOwner?: boolean;
   
-  // 👇 THIS MUST BE HERE
-  isOwner?: boolean; 
-  
+  // 👇 NEW PROP
+  onUserPress?: () => void;
+
   onPraise: () => void;
   onComment: () => void;
   onShoutout: () => void;
@@ -35,9 +34,9 @@ interface PostCardProps {
 export default function PostCard(props: PostCardProps) {
   return (
     <View style={styles.card}>
-      {/* HEADER */}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
+        {/* 👇 WRAP THIS SECTION IN TOUCHABLE */}
+        <TouchableOpacity style={styles.headerLeft} onPress={props.onUserPress}>
           <View style={styles.avatarContainer}>
              {props.ownerImage ? (
                 <Image source={{ uri: `${API_URL}${props.ownerImage}` }} style={styles.avatarImage} />
@@ -57,28 +56,21 @@ export default function PostCard(props: PostCardProps) {
                </View>
             )}
           </View>
-        </View>
+        </TouchableOpacity>
 
         <View style={styles.headerRight}>
             <Text style={styles.time}>{props.time}</Text>
-            {/* Options Button (Three Dots) */}
             <TouchableOpacity onPress={props.isOwner && props.onDelete ? props.onDelete : props.onOptions}>
                 <Ionicons name="ellipsis-horizontal" size={20} color="#999" style={{marginLeft: 10}} />
             </TouchableOpacity>
         </View>
       </View>
 
-      {/* CONTENT */}
-      {props.content && (
-        <Text style={styles.content}>{props.content}</Text>
-      )}
-
-      {/* IMAGE */}
+      {/* REST OF THE COMPONENT (Same as before) */}
+      {props.content && <Text style={styles.content}>{props.content}</Text>}
       {props.hasImage && props.imageUrl && (
         <Image source={{ uri: props.imageUrl }} style={styles.postImage} resizeMode="cover" />
       )}
-
-      {/* REPOST */}
       {props.originalPost && (
         <View style={styles.repostWrapper}>
           <View style={styles.repostContainer}>
@@ -94,23 +86,19 @@ export default function PostCard(props: PostCardProps) {
         </View>
       )}
 
-      {/* FOOTER */}
       <View style={styles.footer}>
         <TouchableOpacity style={styles.iconBtn} onPress={props.onPraise}>
           <Ionicons name={props.isLiked ? "heart" : "heart-outline"} size={26} color={props.isLiked ? "#E91E63" : "#333"} />
           {props.likes > 0 && <Text style={[styles.count, props.isLiked && {color: '#E91E63'}]}>{props.likes}</Text>}
         </TouchableOpacity>
-
         <TouchableOpacity style={styles.iconBtn} onPress={props.onComment}>
           <Ionicons name="chatbubble-outline" size={24} color="#333" />
           {props.comments > 0 && <Text style={styles.count}>{props.comments}</Text>}
         </TouchableOpacity>
-
         <TouchableOpacity style={styles.iconBtn} onPress={props.onShoutout}>
           <Ionicons name="repeat-outline" size={26} color="#333" />
           {props.shoutouts > 0 && <Text style={styles.count}>{props.shoutouts}</Text>}
         </TouchableOpacity>
-
         <TouchableOpacity style={styles.iconBtn} onPress={props.onShare}>
           <Ionicons name="share-social-outline" size={24} color="#333" />
         </TouchableOpacity>

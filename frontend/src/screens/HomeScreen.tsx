@@ -159,6 +159,8 @@ export default function HomeScreen() {
                 imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
                 hasLocation={!!post.location_lat} 
                 locationName={post.location_name}
+
+                onUserPress={() => navigation.navigate('UserProfile', { userId: post.owner.id })} // Ensure backend sends owner.id in feed
                 
                 onOptions={() => handleOptions(post)}
                 onPraise={() => handlePraise(post.id)}

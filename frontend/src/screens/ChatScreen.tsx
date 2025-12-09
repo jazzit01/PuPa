@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
   SafeAreaView, FlatList, KeyboardAvoidingView, Platform, 
-  Alert, Clipboard, Image, Modal 
+  Alert, Clipboard, Modal 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
@@ -90,6 +90,7 @@ export default function ChatScreen({ route, navigation }: any) {
                 </View>
             )}
 
+            {/* FIXED: msgText is now defined below */}
             <Text style={[styles.msgText, isMe ? styles.textMe : styles.textThem]}>
                 {item.content}
             </Text>
@@ -99,12 +100,11 @@ export default function ChatScreen({ route, navigation }: any) {
                     {new Date(item.timestamp).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}
                 </Text>
                 
-                {/* --- TICKS LOGIC --- */}
                 {isMe && (
                     <Ionicons 
                         name={item.is_read ? "checkmark-done" : "checkmark"} 
                         size={14} 
-                        color={item.is_read ? "#4FC3F7" : "rgba(255,255,255,0.6)"} // Blue if read, Grey if sent
+                        color={item.is_read ? "#4FC3F7" : "rgba(255,255,255,0.6)"} 
                         style={{marginLeft: 4}}
                     />
                 )}
@@ -117,6 +117,7 @@ export default function ChatScreen({ route, navigation }: any) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
+        {/* FIXED: backBtn is now defined below */}
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={28} color="#008080" />
         </TouchableOpacity>
@@ -188,7 +189,6 @@ export default function ChatScreen({ route, navigation }: any) {
                     <Text style={styles.optionText}>Copy Text</Text>
                 </TouchableOpacity>
 
-                {/* Only show delete if it's my message OR if I want to delete for me */}
                 <TouchableOpacity style={styles.optionRow} onPress={handleDelete}>
                     <View style={[styles.iconCircle, {backgroundColor: '#FFEBEE'}]}>
                         <Ionicons name="trash" size={20} color="#E91E63" />
@@ -210,6 +210,10 @@ export default function ChatScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
   header: { flexDirection: 'row', alignItems: 'center', padding: 10, borderBottomWidth: 1, borderBottomColor: '#f0f0f0', justifyContent: 'space-between' },
+  
+  // --- ADDED THIS MISSING STYLE ---
+  backBtn: { padding: 5 }, 
+  
   headerInfo: { flexDirection: 'row', alignItems: 'center' },
   avatarPlaceholder: { width: 35, height: 35, borderRadius: 18, backgroundColor: '#E0F2F1', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
   avatarLetter: { color: '#008080', fontWeight: 'bold', fontSize: 16 },
@@ -223,10 +227,13 @@ const styles = StyleSheet.create({
   bubbleMe: { backgroundColor: '#008080', borderBottomRightRadius: 2 },
   bubbleThem: { backgroundColor: '#f0f0f0', borderBottomLeftRadius: 2 },
   
-  textMe: { color: '#fff', fontSize: 15 },
-  textThem: { color: '#333', fontSize: 15 },
+  // --- ADDED THIS MISSING STYLE ---
+  msgText: { fontSize: 16, marginBottom: 2, lineHeight: 22 },
+
+  textMe: { color: '#fff' },
+  textThem: { color: '#333' },
   
-  metaRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: 4 },
+  metaRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: 2 },
   timeText: { fontSize: 10 },
 
   replyPreviewBubble: { borderLeftWidth: 3, borderLeftColor: 'rgba(0,0,0,0.2)', paddingLeft: 8, marginBottom: 6 },

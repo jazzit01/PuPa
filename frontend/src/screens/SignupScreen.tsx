@@ -51,8 +51,9 @@ export default function SignupScreen({ onNavigate, navigation }: Props) {
 
   useEffect(() => {
     if (!username) { setUsernameAvailable(null); return; }
-    const validFormat = /^[a-zA-Z0-9_.]+$/.test(username);
-    if (!validFormat) { setUsernameAvailable(false); return; }
+    
+    // Reset while typing
+    setUsernameAvailable(null);
 
     const delayDebounceFn = setTimeout(async () => {
       if (username.length < 3) return;
@@ -60,7 +61,9 @@ export default function SignupScreen({ onNavigate, navigation }: Props) {
       try {
         const res = await axios.get(`${API_URL}/auth/check/${username}`);
         setUsernameAvailable(res.data.available);
-      } catch (err) { console.log(err); }
+      } catch (err) { 
+        console.log(err); 
+      }
       setIsCheckingUser(false);
     }, 500);
     return () => clearTimeout(delayDebounceFn);
@@ -75,29 +78,24 @@ export default function SignupScreen({ onNavigate, navigation }: Props) {
     }
   };
 
-  // --- UPDATED: AUTO-FILL ADDRESS ---
   const getLocation = async () => {
     setLocLoading(true);
     try {
       let { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') { Alert.alert("Permission Denied"); setLocLoading(false); return; }
       
-      // 1. Get Coords
       let loc = await Location.getCurrentPositionAsync({});
       setLocation({ lat: loc.coords.latitude, long: loc.coords.longitude });
       
-      // 2. Get Text Address (Reverse Geocode)
       let geocode = await Location.reverseGeocodeAsync({
         latitude: loc.coords.latitude,
         longitude: loc.coords.longitude
       });
 
-      // 3. Fill the Text Input
       if (geocode.length > 0) {
         const g = geocode[0];
-        // Construct address string: "Street, City"
         const formattedAddress = `${g.name || ''} ${g.street || ''}, ${g.city || ''} ${g.region || ''}`.trim();
-        setAddress(formattedAddress); // <--- AUTO FILL HERE
+        setAddress(formattedAddress); 
         setErrors({...errors, address: false});
       }
 
@@ -128,10 +126,11 @@ export default function SignupScreen({ onNavigate, navigation }: Props) {
     setErrors(newErrors);
     if (hasError) return;
 
-    if (usernameAvailable === false) { Alert.alert("Username Taken"); return; }
+    if (usernameAvailable === false) { Alert.alert("Username Taken", "Please choose another handle."); return; }
     if (!validatePassword(password)) { Alert.alert("Weak Password", "8+ chars, letters & numbers."); return; }
 
     const formattedDOB = dob.toISOString().split('T')[0];
+    
     const payload = {
       email,
       password,
@@ -148,12 +147,10 @@ export default function SignupScreen({ onNavigate, navigation }: Props) {
       selected_plan: null as string | null 
     };
 
-    // --- NAVIGATION LOGIC ---
     if (!isPartnerMode || (isPartnerMode && partnerCategory === "College")) {
         if (isPartnerMode) payload.selected_plan = "free_tier";
         createAccountDirectly(payload);
     } else {
-        // Navigate to Plan Selection (User sees "Create Account" but goes to next step)
         navigation.navigate('SelectPlan', { signupData: payload });
     }
   };
@@ -205,9 +202,16 @@ export default function SignupScreen({ onNavigate, navigation }: Props) {
             <Text style={styles.label}>{isPartnerMode ? "Business Name" : "Full Name"}</Text>
             <TextInput style={[styles.input, errors.fullName && styles.inputError]} placeholder={isPartnerMode ? "Your Business Name" : "Your Full Name"} value={fullName} onChangeText={setFullName} />
             
+            {/* USERNAME FIELD */}
             <Text style={styles.label}>Username</Text>
             <View style={[styles.usernameContainer, (errors.username || usernameAvailable === false) && styles.inputError]}>
-              <TextInput style={[styles.input, {flex: 1, borderWidth: 0}]} placeholder="@unique_handle" value={username} onChangeText={setUsername} autoCapitalize="none" />
+              <TextInput 
+                style={[styles.input, {flex: 1, borderWidth: 0, paddingRight: 40}]}
+                placeholder="@unique_handle" 
+                value={username} 
+                onChangeText={setUsername} 
+                autoCapitalize="none" 
+              />
               <View style={styles.iconRight}>
                 {isCheckingUser ? <ActivityIndicator size="small" color="#008080" /> :
                   (usernameAvailable === true ? <Ionicons name="checkmark-circle" size={24} color="green" /> :
@@ -215,6 +219,22 @@ export default function SignupScreen({ onNavigate, navigation }: Props) {
                 }
               </View>
             </View>
+            
+            {/* --- VISIBLE STATUS TEXT --- */}
+            {username.length > 2 && !isCheckingUser && (
+                <View style={{marginTop: 5, marginLeft: 5}}>
+                    {usernameAvailable === true ? (
+                        <Text style={{color: 'green', fontSize: 12, fontWeight: '600'}}>
+                            ✓ Username available
+                        </Text>
+                    ) : usernameAvailable === false ? (
+                        <Text style={{color: 'red', fontSize: 12, fontWeight: '600'}}>
+                            ✗ Username already taken
+                        </Text>
+                    ) : null}
+                </View>
+            )}
+
             
             <Text style={styles.label}>Email</Text>
             <TextInput style={[styles.input, errors.email && styles.inputError]} placeholder="you@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
@@ -330,6 +350,6 @@ const styles = StyleSheet.create({
   modalItem: { padding: 15, borderBottomWidth: 1, borderBottomColor: '#eee' },
   modalItemText: { fontSize: 16 },
   closeBtn: { marginTop: 20, alignItems: 'center', padding: 10 },
-  usernameContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F5F5F5', borderRadius: 10, borderWidth: 1, borderColor: '#E0E0E0' },
-  iconRight: { position: 'absolute', right: 15 }
+  usernameContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F5F5F5', borderRadius: 10, borderWidth: 1, borderColor: '#E0E0E0', position: 'relative' },
+  iconRight: { position: 'absolute', right: 10 }
 });

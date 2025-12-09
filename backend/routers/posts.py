@@ -1,19 +1,18 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
 from sqlalchemy.orm import Session, joinedload
 from typing import List
-from schemas.post_schema import CommentResponse
+import shutil
+import uuid
+
 from database import get_db
-from models import Post, User, Like, Comment
-from schemas.post_schema import PostCreate, PostResponse, CommentCreate
+# ADDED Notification HERE
+from models import Post, User, Like, Comment, Notification
+from schemas.post_schema import PostCreate, PostResponse, CommentCreate, CommentResponse
 from routers.auth import get_current_user 
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 
 # 0. Upload Image Endpoint
-from fastapi import UploadFile, File
-import shutil
-import uuid
-
 @router.post("/upload")
 async def upload_image(file: UploadFile = File(...)):
     file_extension = file.filename.split(".")[-1]
@@ -63,15 +62,16 @@ async def get_feed(
     for p in posts:
         p.likes_count = len(p.likes)
         p.comments_count = len(p.comments)
-        p.shoutouts_count = len(p.shoutouts) # Note: Make sure 'shoutouts' relation exists in models if using this
+        p.shoutouts_count = len(p.shoutouts)
         p.is_liked = any(like.user_id == current_user.id for like in p.likes)
         results.append(p)
         
     return results
 
-# 3. Toggle Praise (Like/Unlike)
+# 3. Toggle Praise (Like/Unlike) WITH NOTIFICATIONS
 @router.post("/{post_id}/praise")
 async def toggle_praise(post_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    # FIX: Define existing_like first
     existing_like = db.query(Like).filter(Like.user_id == current_user.id, Like.post_id == post_id).first()
     
     if existing_like:
@@ -81,10 +81,22 @@ async def toggle_praise(post_id: int, db: Session = Depends(get_db), current_use
     else:
         new_like = Like(user_id=current_user.id, post_id=post_id)
         db.add(new_like)
+        
+        # --- NEW: CREATE NOTIFICATION ---
+        post = db.query(Post).filter(Post.id == post_id).first()
+        if post and post.user_id != current_user.id: # Don't notify if I like my own post
+            notif = Notification(
+                type="like", 
+                receiver_id=post.user_id, 
+                sender_id=current_user.id, 
+                post_id=post.id
+            )
+            db.add(notif)
+            
         db.commit()
         return {"status": "praised"}
 
-# 4. Add Comment
+# 4. Add Comment WITH NOTIFICATIONS
 @router.post("/{post_id}/comment")
 async def add_comment(
     post_id: int, 
@@ -94,6 +106,18 @@ async def add_comment(
 ):
     new_comment = Comment(content=comment.content, user_id=current_user.id, post_id=post_id)
     db.add(new_comment)
+    
+    # --- NEW: NOTIFICATION FOR COMMENT ---
+    post = db.query(Post).filter(Post.id == post_id).first()
+    if post and post.user_id != current_user.id:
+        notif = Notification(
+            type="comment",
+            receiver_id=post.user_id,
+            sender_id=current_user.id,
+            post_id=post.id
+        )
+        db.add(notif)
+    
     db.commit()
     return {"status": "commented"}
 
@@ -113,7 +137,7 @@ async def create_shoutout(
     db.commit()
     return {"status": "shoutout_created"}
 
-# 6. DELETE POST (NEW)
+# 6. Delete Post
 @router.delete("/{post_id}")
 async def delete_post(
     post_id: int, 
@@ -132,16 +156,14 @@ async def delete_post(
     db.commit()
     return {"status": "deleted"}
 
-# 7. Get Comments for a Post
+# 7. Get Comments
 @router.get("/{post_id}/comments", response_model=List[CommentResponse])
 async def get_comments(post_id: int, db: Session = Depends(get_db)):
-    # Fetch comments and join with User to get the username
     comments = db.query(Comment).options(joinedload(Comment.user))\
         .filter(Comment.post_id == post_id)\
         .order_by(Comment.created_at.desc())\
         .all()
     
-    # Map to Schema
     return [
         {
             "id": c.id, 

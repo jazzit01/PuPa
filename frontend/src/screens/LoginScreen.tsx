@@ -5,9 +5,7 @@ import {
 } from 'react-native';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext'; 
-
-// ⚠️ IMPORTANT: CHANGE THIS TO YOUR LAPTOP IP!
-const API_URL = 'http://10.67.94.150:8000'; 
+import { API_URL } from '../config'; // <--- 1. Using Central Config
 
 interface Props {
   onNavigate: (screen: 'login' | 'signup') => void;
@@ -22,10 +20,8 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
   const { login } = useAuth(); 
 
   const handleLogin = async () => {
-    // 1. Auto-Clean Input (Remove spaces from start/end)
     const cleanIdentifier = identifier.trim();
     
-    // 2. Check for spaces in the middle
     if (cleanIdentifier.includes(" ")) {
       Alert.alert("Invalid Format", "Usernames and Emails cannot contain spaces.");
       return;
@@ -36,39 +32,47 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
       return;
     }
 
+    setLoading(true);
+
     try {
-      setLoading(true);
+      // 2. Correct Backend Format (FormData for OAuth2)
+      const formData = new URLSearchParams();
+      formData.append('username', cleanIdentifier);
+      formData.append('password', password);
       
-      const response = await axios.post(`${API_URL}/auth/login`, {
-        identifier: cleanIdentifier, 
-        password: password
+      const response = await axios.post(`${API_URL}/auth/token`, formData.toString(), {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
       });
 
       setLoading(false);
-      
-      const userInfo = {
-        user_id: response.data.user_id,
-        username: response.data.username
-      };
-
-      login(response.data.access_token, userInfo);
+      await login(response.data.access_token, response.data.user);
 
     } catch (error: any) {
       setLoading(false);
       let msg = "Login Failed";
-      const detail = error.response?.data?.detail;
-
-      if (detail) {
-        if (Array.isArray(detail)) {
-          msg = detail[0]?.msg || "Invalid data";
-        } else if (typeof detail === 'string') {
-          msg = detail;
-        } else {
-          msg = JSON.stringify(detail);
-        }
+      
+      // Handle different error structures
+      if (error.response) {
+          const detail = error.response.data?.detail;
+          if (Array.isArray(detail)) {
+            msg = detail[0]?.msg || "Invalid data";
+          } else if (typeof detail === 'string') {
+            msg = detail;
+          }
+      } else if (error.message) {
+          msg = "Network Error. Check your connection.";
       }
       
-      Alert.alert("Oof...", msg);
+      // 3. Refresh Logic: Clear password on OK
+      Alert.alert("Oof...", msg, [
+        { 
+          text: "OK", 
+          onPress: () => {
+            setPassword(''); // Clear password so they can re-type immediately
+            setLoading(false);
+          } 
+        }
+      ]);
     }
   };
 
@@ -85,7 +89,7 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           <Text style={styles.label}>Username or Email</Text>
           <TextInput
             style={styles.input}
-            placeholder="@username or email 📧"
+            placeholder="@username or email 📧" // <--- Gen Z preserved
             placeholderTextColor="#999"
             value={identifier}
             onChangeText={setIdentifier}
@@ -97,7 +101,7 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           <Text style={styles.label}>Password</Text>
           <TextInput
             style={styles.input}
-            placeholder="The secret handshake 🤫"
+            placeholder="The secret handshake 🤫" // <--- Gen Z preserved
             placeholderTextColor="#999"
             value={password}
             onChangeText={setPassword}
@@ -110,7 +114,7 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           style={{ alignSelf: 'flex-end', marginBottom: 20 }}
         >
           <Text style={{ color: '#008080', fontWeight: '600' }}>
-            Forgot the handshake? 💀
+            Forgot the handshake? 💀 
           </Text>
         </TouchableOpacity>
 

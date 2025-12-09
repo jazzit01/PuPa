@@ -1,8 +1,10 @@
 from pydantic import BaseModel
 from datetime import datetime
+from typing import Optional
 
 class MessageCreate(BaseModel):
     content: str
+    reply_to_id: Optional[int] = None
 
 class MessageResponse(BaseModel):
     id: int
@@ -10,8 +12,11 @@ class MessageResponse(BaseModel):
     timestamp: datetime
     sender_id: int
     receiver_id: int
-    # We include usernames to make UI easier
     sender_username: str 
+    reply_to_id: Optional[int] = None
+    
+    # 👇 NEW FIELD
+    is_read: bool = False
     
     class Config:
         from_attributes = True
@@ -19,6 +24,8 @@ class MessageResponse(BaseModel):
 class InboxItem(BaseModel):
     other_user_id: int
     username: str
+    full_name: Optional[str] = None 
+    profile_image_url: Optional[str] = None
     last_message: str
     timestamp: datetime
     is_read: bool

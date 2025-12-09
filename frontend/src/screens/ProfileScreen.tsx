@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { 
   StyleSheet, Text, View, TouchableOpacity, SafeAreaView, 
-  ScrollView, Platform, ActivityIndicator, Image, Modal, Alert
+  ScrollView, Platform, ActivityIndicator, Image, Modal 
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,7 +16,7 @@ export default function ProfileScreen() {
   const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);
-  const [menuVisible, setMenuVisible] = useState(false); // 3-Dots Menu State
+  const [menuVisible, setMenuVisible] = useState(false); 
 
   const fetchProfile = async () => {
     try {
@@ -49,11 +49,12 @@ export default function ProfileScreen() {
         ...post,
         username: profile.username,
         time: timeAgo(post.created_at),
+        ownerImage: profile.profile_image_url, // Pass image to details
         hasImage: !!post.image_url,
         imageUrl: post.image_url ? `${API_URL}${post.image_url}` : undefined,
         hasLocation: !!post.location_lat,
         locationName: post.location_name,
-        owner: { username: profile.username } 
+        owner: { username: profile.username, profile_image_url: profile.profile_image_url } 
       }
     });
   };
@@ -64,7 +65,6 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* 1. NAV BAR (With 3-Dots) */}
       <View style={styles.navBar}>
         <Text style={styles.navTitle}>@{profile?.username}</Text>
         <TouchableOpacity onPress={() => setMenuVisible(true)}>
@@ -74,19 +74,19 @@ export default function ProfileScreen() {
 
       <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
         
-        {/* 2. HEADER */}
+        {/* HEADER SECTION */}
         <View style={styles.header}>
           <View style={styles.avatarContainer}>
             {profile?.profile_image_url ? (
                <Image source={{ uri: `${API_URL}${profile.profile_image_url}` }} style={styles.realAvatar} />
             ) : (
-               <Text style={styles.avatarText}>{profile?.username?.charAt(0).toUpperCase() || "U"}</Text>
+               <View style={[styles.realAvatar, {backgroundColor: '#e0f2f1', justifyContent: 'center', alignItems: 'center'}]}>
+                  <Text style={styles.avatarText}>{profile?.username?.charAt(0).toUpperCase() || "U"}</Text>
+               </View>
             )}
           </View>
           
           <Text style={styles.name}>{profile?.full_name}</Text>
-          
-          {/* BIO (Centered properly) */}
           <Text style={styles.bio}>
             {profile?.bio || profile?.college || profile?.partner_details || "No bio yet ✨"}
           </Text>
@@ -105,7 +105,7 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* 3. POSTS */}
+        {/* POSTS GRID / LIST */}
         <View style={styles.feedContainer}>
           {profile?.posts?.length > 0 ? (
             profile.posts.map((post: any) => {
@@ -118,6 +118,7 @@ export default function ProfileScreen() {
                   key={post.id}
                   id={post.id}
                   username={profile.username}
+                  ownerImage={profile.profile_image_url} // <--- ADDED THIS (Fixes missing avatar)
                   time={timeAgo(post.created_at)}
                   content={post.content}
                   originalPost={formattedOriginal}
@@ -129,10 +130,15 @@ export default function ProfileScreen() {
                   imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
                   hasLocation={!!post.location_lat}
                   locationName={post.location_name}
+                  
                   isOwner={true}
                   onDelete={() => handleDelete(post.id)}
+                  onOptions={() => {}} // <--- FIXED: Added empty function to satisfy TypeScript
+                  
                   onComment={() => handleOpenPost(post)}
-                  onPraise={() => {}} onShoutout={() => {}} onShare={() => {}}
+                  onPraise={() => {}} 
+                  onShoutout={() => {}} 
+                  onShare={() => {}}
                 />
               );
             })
@@ -142,11 +148,18 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
 
-      {/* 4. MODAL MENU */}
+      {/* MODAL MENU */}
       <Modal visible={menuVisible} transparent={true} animationType="fade">
         <TouchableOpacity style={styles.modalOverlay} onPress={() => setMenuVisible(false)}>
           <View style={styles.menuContainer}>
-            <TouchableOpacity style={styles.menuItem} onPress={() => Alert.alert("Settings", "Coming Soon")}>
+            <TouchableOpacity 
+              style={styles.menuItem} 
+              onPress={() => { 
+                setMenuVisible(false);
+                // @ts-ignore
+                navigation.navigate('Settings'); 
+              }}
+            >
               <Ionicons name="settings-outline" size={20} color="#333" />
               <Text style={styles.menuText}>Settings</Text>
             </TouchableOpacity>
@@ -166,25 +179,20 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   navBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
   navTitle: { fontSize: 18, fontWeight: 'bold' },
-  
   header: { alignItems: 'center', padding: 20 },
-  avatarContainer: { width: 90, height: 90, borderRadius: 45, backgroundColor: '#008080', justifyContent: 'center', alignItems: 'center', marginBottom: 10, overflow: 'hidden' },
-  avatarText: { fontSize: 36, color: '#fff', fontWeight: 'bold' },
-  realAvatar: { width: '100%', height: '100%' },
-  
+  avatarContainer: { width: 90, height: 90, borderRadius: 45, marginBottom: 10, overflow: 'hidden' },
+  avatarText: { fontSize: 36, color: '#008080', fontWeight: 'bold' },
+  realAvatar: { width: '100%', height: '100%', borderRadius: 45 },
   name: { fontSize: 22, fontWeight: 'bold', color: '#333' },
   bio: { fontSize: 14, color: '#666', marginTop: 5, marginBottom: 20, textAlign: 'center', paddingHorizontal: 20 },
-  
   statsRow: { flexDirection: 'row', justifyContent: 'space-around', width: '100%', marginBottom: 20 },
   stat: { alignItems: 'center', width: '30%' },
   statNumber: { fontSize: 18, fontWeight: 'bold', color: '#333' },
   statLabel: { fontSize: 12, color: '#888' },
   editBtn: { borderWidth: 1, borderColor: '#ccc', paddingVertical: 8, paddingHorizontal: 20, borderRadius: 20 },
   editBtnText: { fontWeight: '600', color: '#333' },
-  
   feedContainer: { backgroundColor: '#f8f8f8' },
   emptyText: { textAlign: 'center', color: '#999', marginTop: 20 },
-
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'flex-end' },
   menuContainer: { backgroundColor: '#fff', width: 180, marginTop: 50, marginRight: 20, borderRadius: 10, padding: 5, elevation: 5 },
   menuItem: { flexDirection: 'row', alignItems: 'center', padding: 15 },

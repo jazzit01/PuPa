@@ -1,100 +1,120 @@
 import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  SafeAreaView, FlatList, ActivityIndicator, Platform 
+  SafeAreaView, FlatList, Image, ActivityIndicator, Platform 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
-import { useNavigation } from '@react-navigation/native'; // <--- 1. Import Navigation Hook
+import { API_URL } from '../config';
+import { useAuth } from '../context/AuthContext';
 
-// ⚠️ REPLACE WITH YOUR LAPTOP IP
-const API_URL = 'http://10.67.94.150:8000'; 
-
-export default function ExploreScreen() {
-  const [query, setQuery] = useState('');
+export default function ExploreScreen({ navigation }: any) {
+  const { userToken } = useAuth();
+  const [searchQuery, setSearchQuery] = useState('');
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  
-  const navigation = useNavigation(); // <--- 2. Activate Navigation
 
+  // Auto-search when user stops typing
   useEffect(() => {
-    if (!query) { setResults([]); return; }
-    const delayDebounceFn = setTimeout(async () => {
-      setLoading(true);
-      try {
-        const response = await axios.get(`${API_URL}/users/search/${query}`);
-        setResults(response.data);
-      } catch (error) { console.log("Search error:", error); }
-      setLoading(false);
+    const delayDebounceFn = setTimeout(() => {
+      if (searchQuery.length > 1) {
+        handleSearch();
+      } else {
+        setResults([]);
+      }
     }, 500);
-    return () => clearTimeout(delayDebounceFn);
-  }, [query]);
 
-  // --- 3. UPDATED RENDER ITEM (CLICKABLE) ---
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchQuery]);
+
+  const handleSearch = async () => {
+    setLoading(true);
+    try {
+      const response = await axios.get(`${API_URL}/users/search/${searchQuery}`, {
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
+      setResults(response.data);
+    } catch (error) {
+      console.log("Search error", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const renderItem = ({ item }: { item: any }) => (
     <TouchableOpacity 
-      style={styles.userCard}
-      // When clicked, go to 'UserProfile' screen and pass the ID
-      // @ts-ignore
+      style={styles.userCard} 
       onPress={() => navigation.navigate('UserProfile', { userId: item.id })}
     >
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{item.username.charAt(0).toUpperCase()}</Text>
-      </View>
-      
-      <View style={styles.userInfo}>
-        <Text style={styles.username}>@{item.username}</Text>
-        <Text style={styles.fullName}>{item.full_name}</Text>
+      {/* AVATAR */}
+      <View style={styles.avatarContainer}>
+        {item.profile_image_url ? (
+          <Image 
+            source={{ uri: `${API_URL}${item.profile_image_url}` }} 
+            style={styles.avatarImage} 
+          />
+        ) : (
+          <View style={styles.avatarPlaceholder}>
+            <Text style={styles.avatarText}>
+              {(item.username || "?").charAt(0).toUpperCase()}
+            </Text>
+          </View>
+        )}
       </View>
 
-      {item.type === 'partner' && (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>Partner</Text>
-        </View>
-      )}
+      <View style={{flex: 1}}>
+         <Text style={styles.username}>@{item.username}</Text>
+         <Text style={styles.fullname}>{item.full_name}</Text>
+         <Text style={styles.type}>
+            {item.type === 'partner' ? 'Business Partner' : 'Student'}
+         </Text>
+      </View>
+      
+      <Ionicons name="chevron-forward" size={20} color="#ccc" />
     </TouchableOpacity>
   );
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* SEARCH BAR */}
       <View style={styles.header}>
         <View style={styles.searchBar}>
-          <Ionicons name="search" size={20} color="#999" />
+          <Ionicons name="search" size={20} color="#666" style={{marginRight: 10}} />
           <TextInput 
+            placeholder="Search students, cafes, colleges..." 
             style={styles.input}
-            placeholder="Search users, partners..."
-            placeholderTextColor="#999"
-            value={query}
-            onChangeText={setQuery}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
             autoCapitalize="none"
           />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => setQuery('')}>
-              <Ionicons name="close-circle" size={20} color="#999" />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Ionicons name="close-circle" size={18} color="#999" />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
+      {/* RESULTS */}
       <View style={styles.content}>
         {loading ? (
-          <ActivityIndicator size="large" color="#008080" style={{marginTop: 50}} />
+            <ActivityIndicator size="small" color="#008080" style={{marginTop: 20}} />
         ) : (
-          <FlatList
-            data={results}
-            keyExtractor={(item) => item.id.toString()}
-            renderItem={renderItem} // Uses the new clickable item above
-            ListEmptyComponent={
-              query.length > 0 ? (
-                <Text style={styles.emptyText}>No users found 🕵️</Text>
-              ) : (
-                <View style={styles.placeholderContainer}>
-                  <Ionicons name="people-outline" size={60} color="#eee" />
-                  <Text style={styles.emptyText}>Find your squad</Text>
-                </View>
-              )
-            }
-          />
+            <FlatList 
+                data={results}
+                keyExtractor={(item) => item.id.toString()}
+                renderItem={renderItem}
+                ListEmptyComponent={
+                    searchQuery.length > 0 ? (
+                        <Text style={styles.emptyText}>No users found.</Text>
+                    ) : (
+                        <View style={styles.placeholderContainer}>
+                            <Ionicons name="people-outline" size={60} color="#ddd" />
+                            <Text style={styles.placeholderText}>Find your friends & partners</Text>
+                        </View>
+                    )
+                }
+            />
         )}
       </View>
     </SafeAreaView>
@@ -103,18 +123,50 @@ export default function ExploreScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
-  header: { paddingHorizontal: 20, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
-  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f5f5f5', paddingHorizontal: 15, height: 45, borderRadius: 25 },
-  input: { flex: 1, marginLeft: 10, fontSize: 16, color: '#333' },
+  header: { padding: 15, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  searchBar: { 
+    flexDirection: 'row', 
+    backgroundColor: '#f5f5f5', 
+    padding: 10, 
+    borderRadius: 10, 
+    alignItems: 'center' 
+  },
+  input: { flex: 1, fontSize: 16 },
   content: { flex: 1 },
-  userCard: { flexDirection: 'row', alignItems: 'center', padding: 15, borderBottomWidth: 1, borderBottomColor: '#f9f9f9' },
-  avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#e0f2f1', justifyContent: 'center', alignItems: 'center', marginRight: 15 },
-  avatarText: { fontSize: 20, fontWeight: 'bold', color: '#008080' },
-  userInfo: { flex: 1 },
-  username: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-  fullName: { fontSize: 14, color: '#666' },
-  badge: { backgroundColor: '#008080', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  badgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
+  
+  userCard: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    padding: 15, 
+    borderBottomWidth: 1, 
+    borderBottomColor: '#f9f9f9' 
+  },
+  
+  // Avatar Styles
+  avatarContainer: { marginRight: 15 },
+  avatarImage: { width: 50, height: 50, borderRadius: 25 },
+  avatarPlaceholder: { 
+    width: 50, 
+    height: 50, 
+    borderRadius: 25, 
+    backgroundColor: '#E0F2F1', 
+    justifyContent: 'center', 
+    alignItems: 'center' 
+  },
+  avatarText: { fontSize: 20, color: '#008080', fontWeight: 'bold' },
+
+  username: { fontWeight: 'bold', fontSize: 16, color: '#333' },
+  fullname: { fontSize: 14, color: '#666' },
+  
+  // The missing style from before
+  type: {
+    fontSize: 12,
+    color: '#008080',
+    marginTop: 2,
+    fontWeight: '600'
+  },
+
+  emptyText: { textAlign: 'center', marginTop: 20, color: '#999' },
   placeholderContainer: { alignItems: 'center', marginTop: 100 },
-  emptyText: { textAlign: 'center', marginTop: 20, fontSize: 16, color: '#999', fontWeight: '500' },
+  placeholderText: { color: '#ccc', fontSize: 16, marginTop: 10 }
 });

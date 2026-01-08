@@ -21,12 +21,9 @@ class User(Base):
     longitude = Column(Float, nullable=True)
     is_active = Column(Boolean, default=True) 
     is_verified_partner = Column(Boolean, default=False)
-
-    # --- NEW COLUMNS FOR PROFILE ---
     profile_image_url = Column(String, nullable=True)
     bio = Column(String, nullable=True)
 
-    # Relationships
     posts = relationship("Post", back_populates="owner", foreign_keys="Post.user_id")
     likes = relationship("Like", back_populates="user")
     comments = relationship("Comment", back_populates="user")
@@ -34,6 +31,14 @@ class User(Base):
     following = relationship("Follow", foreign_keys="Follow.follower_id", backref="follower")
     sent_messages = relationship("Message", foreign_keys="Message.sender_id", back_populates="sender")
     received_messages = relationship("Message", foreign_keys="Message.receiver_id", back_populates="receiver")
+    
+    # --- FIXED LINE BELOW ---
+    # We specify foreign_keys="Notification.receiver_id" so SQLAlchemy knows which path to take
+    notifications = relationship(
+        "Notification", 
+        back_populates="receiver", 
+        foreign_keys="Notification.receiver_id"
+    )
 
 class Post(Base):
     __tablename__ = "posts"
@@ -44,13 +49,10 @@ class Post(Base):
     location_long = Column(Float, nullable=True)
     location_name = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    
     user_id = Column(Integer, ForeignKey("users.id"))
     owner = relationship("User", back_populates="posts", foreign_keys=[user_id])
-
     repost_of_id = Column(Integer, ForeignKey("posts.id"), nullable=True)
     original_post = relationship("Post", remote_side=[id], backref="shoutouts")
-
     likes = relationship("Like", back_populates="post", cascade="all, delete-orphan")
     comments = relationship("Comment", back_populates="post", cascade="all, delete-orphan")
 
@@ -76,7 +78,6 @@ class Follow(Base):
     follower_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     followed_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
 
-# --- NEW: MESSAGE TABLE ---
 class Message(Base):
     __tablename__ = "messages"
     id = Column(Integer, primary_key=True, index=True)
@@ -89,3 +90,30 @@ class Message(Base):
     
     sender = relationship("User", foreign_keys=[sender_id], back_populates="sent_messages")
     receiver = relationship("User", foreign_keys=[receiver_id], back_populates="received_messages")
+
+    # --- NEW FIELDS FOR PRO FEATURES ---
+    deleted_by_sender = Column(Boolean, default=False)
+    deleted_by_receiver = Column(Boolean, default=False)
+    
+    # Reply Logic (Self-referential)
+    reply_to_id = Column(Integer, ForeignKey("messages.id"), nullable=True)
+    reply_to = relationship("Message", remote_side=[id])
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    id = Column(Integer, primary_key=True, index=True)
+    type = Column(String, nullable=False) # "like", "comment", "follow"
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    
+    # Who gets the alert?
+    receiver_id = Column(Integer, ForeignKey("users.id"))
+    receiver = relationship("User", foreign_keys=[receiver_id], back_populates="notifications")
+    
+    # Who caused it?
+    sender_id = Column(Integer, ForeignKey("users.id"))
+    sender = relationship("User", foreign_keys=[sender_id])
+    
+    # Optional: Which post was it?
+    post_id = Column(Integer, ForeignKey("posts.id"), nullable=True)
+    # 👇 THIS WAS MISSING 👇
+    post = relationship("Post")

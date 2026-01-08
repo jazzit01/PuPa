@@ -1,34 +1,48 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
   SafeAreaView, Alert, ActivityIndicator, Keyboard, 
-  KeyboardAvoidingView, Platform, Image 
+  KeyboardAvoidingView, Platform, Image, Modal, Dimensions
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import * as Location from 'expo-location';
-import * as ImagePicker from 'expo-image-picker'; // <--- NEW TOOL
+import * as ImagePicker from 'expo-image-picker';
+import MapView from 'react-native-maps'; 
+import { EmojiKeyboard } from 'rn-emoji-keyboard'; // <--- CORRECT IMPORT
 import { useAuth } from '../context/AuthContext';
+<<<<<<< HEAD
 import { API_URL } from '../config';
+=======
+import { API_URL } from '../config'; 
+
+const { height } = Dimensions.get('window');
+>>>>>>> 7485fa343b1a9a2a1101c9617c5760f618e37cc7
 
 export default function CreatePostScreen({ navigation }: any) {
-  const [content, setContent] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [locLoading, setLocLoading] = useState(false);
-  
-  const [location, setLocation] = useState<{lat: number, long: number, name: string} | null>(null);
-  const [image, setImage] = useState<string | null>(null); // Stores local URI of selected image
-  
   const { userToken } = useAuth(); 
+  
+  const [content, setContent] = useState('');
+  const [image, setImage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  
+  // Location Logic
+  const [location, setLocation] = useState<{lat: number, long: number, name: string} | null>(null);
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  const [mapRegion, setMapRegion] = useState<any>(null);
+  const [isLocLoading, setIsLocLoading] = useState(false);
+  
+  // Emoji Logic
+  const [isEmojiOpen, setIsEmojiOpen] = useState(false);
 
   // --- 1. PICK IMAGE ---
   const pickImage = async () => {
-    // No permissions request is necessary for launching the image library
     let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      // We use MediaTypeOptions because your version requires it (ignore deprecation warning for now)
+      mediaTypes: ImagePicker.MediaTypeOptions.Images, 
       allowsEditing: true,
       aspect: [4, 3],
-      quality: 0.5, // Compress a bit to save speed
+      quality: 0.5,
     });
 
     if (!result.canceled) {
@@ -36,27 +50,65 @@ export default function CreatePostScreen({ navigation }: any) {
     }
   };
 
-  // --- 2. LOCATION LOGIC ---
-  const toggleLocation = async () => {
-    if (location) { setLocation(null); return; }
-    setLocLoading(true);
+  // --- 2. LOCATION: OPEN MAP PICKER ---
+  const openLocationPicker = async () => {
+    if (location) { 
+        Alert.alert("Remove Location?", "", [
+            { text: "Cancel", style: "cancel" },
+            { text: "Remove", style: "destructive", onPress: () => setLocation(null) }
+        ]);
+        return; 
+    }
+
+    setIsLocLoading(true);
     try {
       let { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') { Alert.alert("Permission Denied"); setLocLoading(false); return; }
-      let loc = await Location.getCurrentPositionAsync({});
-      let reverseGeocode = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
+      if (status !== 'granted') { Alert.alert("Permission Denied"); setIsLocLoading(false); return; }
       
-      let placeName = "Hotspot";
-      if (reverseGeocode.length > 0) {
-        const place = reverseGeocode[0];
-        placeName = place.district || place.city || place.subregion || "Unknown";
-      }
-      setLocation({ lat: loc.coords.latitude, long: loc.coords.longitude, name: placeName });
-    } catch (err) { Alert.alert("Error", "Could not fetch location."); }
-    setLocLoading(false);
+      let loc = await Location.getCurrentPositionAsync({});
+      setMapRegion({
+        latitude: loc.coords.latitude,
+        longitude: loc.coords.longitude,
+        latitudeDelta: 0.005,
+        longitudeDelta: 0.005,
+      });
+      setShowMapPicker(true);
+    } catch (err) { Alert.alert("Error", "Could not get GPS."); }
+    setIsLocLoading(false);
   };
 
-  // --- 3. SUBMIT POST ---
+  // --- 3. LOCATION: CONFIRM SELECTION ---
+  const confirmLocation = async () => {
+    setShowMapPicker(false);
+    
+    try {
+        let reverseGeocode = await Location.reverseGeocodeAsync({ 
+            latitude: mapRegion.latitude, 
+            longitude: mapRegion.longitude 
+        });
+        
+        let placeName = "Pinned Location";
+        if (reverseGeocode.length > 0) {
+            const p = reverseGeocode[0];
+            placeName = p.name || p.street || p.district || "Unknown Place";
+        }
+        
+        setLocation({ 
+            lat: mapRegion.latitude, 
+            long: mapRegion.longitude, 
+            name: placeName 
+        });
+        
+    } catch (e) {
+        setLocation({ 
+            lat: mapRegion.latitude, 
+            long: mapRegion.longitude, 
+            name: "Custom Pin 📍" 
+        });
+    }
+  };
+
+  // --- 4. SUBMIT POST ---
   const handlePost = async () => {
     if (!content.trim() && !image) {
       Alert.alert("Empty Post", "Add some text or a photo!");
@@ -67,31 +119,22 @@ export default function CreatePostScreen({ navigation }: any) {
     try {
       let serverImageUrl = null;
 
-      // A. If there is an image, upload it first
       if (image) {
         const formData = new FormData();
         // @ts-ignore
-        formData.append('file', {
-          uri: image,
-          name: 'photo.jpg',
-          type: 'image/jpeg',
-        });
+        formData.append('file', { uri: image, name: 'photo.jpg', type: 'image/jpeg' });
 
         const uploadRes = await axios.post(`${API_URL}/posts/upload`, formData, {
-          headers: { 
-            'Content-Type': 'multipart/form-data',
-            Authorization: `Bearer ${userToken}`
-          }
+          headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${userToken}` }
         });
-        serverImageUrl = uploadRes.data.url; // Get the backend path (/uploads/uuid.jpg)
+        serverImageUrl = uploadRes.data.url;
       }
 
-      // B. Create the Post with the URL
       await axios.post(
         `${API_URL}/posts/`, 
         { 
           content: content,
-          image_url: serverImageUrl, // Send the path to DB
+          image_url: serverImageUrl,
           latitude: location ? location.lat : null,
           longitude: location ? location.long : null,
           location_name: location ? location.name : null
@@ -109,15 +152,15 @@ export default function CreatePostScreen({ navigation }: any) {
 
     } catch (error: any) {
       setLoading(false);
-      console.log(error);
       Alert.alert("Error", "Could not create post.");
     }
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }} keyboardVerticalOffset={0}>
-        
+      {/* Main Content Area */}
+      <View style={{flex: 1}}>
+        {/* HEADER */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <Ionicons name="close" size={28} color="#333" />
@@ -127,18 +170,18 @@ export default function CreatePostScreen({ navigation }: any) {
           </TouchableOpacity>
         </View>
 
+        {/* INPUT AREA */}
         <View style={styles.inputContainer}>
           <TextInput
             style={styles.input}
-            placeholder="What's on your mind? 💭"
+            placeholder="What's happening? 💭"
             placeholderTextColor="#999"
             multiline
             value={content}
             onChangeText={setContent}
-            autoFocus={true}
+            onFocus={() => setIsEmojiOpen(false)} // Close emoji if typing
           />
           
-          {/* IMAGE PREVIEW */}
           {image && (
             <View style={styles.previewContainer}>
               <Image source={{ uri: image }} style={styles.previewImage} />
@@ -149,38 +192,95 @@ export default function CreatePostScreen({ navigation }: any) {
           )}
         </View>
 
-        {/* ATTACHMENT BADGE */}
+        {/* LOCATION BADGE */}
         {location && (
           <View style={styles.indicatorContainer}>
-            <View style={styles.indicatorBadge}>
-              <Ionicons name="location" size={14} color="#fff" />
-              <Text style={styles.indicatorText}> {location.name}</Text>
-              <TouchableOpacity onPress={() => setLocation(null)}>
-                <Ionicons name="close-circle" size={16} color="#fff" style={{marginLeft: 5}} />
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity style={styles.indicatorBadge} onPress={() => setLocation(null)}>
+              <Ionicons name="location" size={14} color="#fff" style={{marginRight: 4}} />
+              <Text style={styles.indicatorText}>{location.name}</Text>
+              <Ionicons name="close-circle" size={16} color="rgba(255,255,255,0.8)" style={{marginLeft: 6}} />
+            </TouchableOpacity>
           </View>
         )}
 
+        {/* TOOLBAR */}
         <View style={styles.toolbar}>
-          {/* IMAGE BUTTON */}
           <TouchableOpacity style={styles.toolBtn} onPress={pickImage}>
             <Ionicons name={image ? "image" : "image-outline"} size={26} color={image ? "#008080" : "#999"} />
           </TouchableOpacity>
           
-          {/* LOCATION BUTTON */}
-          <TouchableOpacity style={styles.toolBtn} onPress={toggleLocation}>
-            {locLoading ? <ActivityIndicator size="small" color="#008080" /> : <Ionicons name={location ? "location" : "location-outline"} size={26} color={location ? "#008080" : "#999"} />}
+          <TouchableOpacity style={styles.toolBtn} onPress={openLocationPicker}>
+            {isLocLoading ? (
+                <ActivityIndicator size="small" color="#008080" />
+            ) : (
+                <Ionicons name={location ? "location" : "location-outline"} size={26} color={location ? "#008080" : "#999"} />
+            )}
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.toolBtn}>
-            <Ionicons name="happy-outline" size={26} color="#999" />
+          <TouchableOpacity 
+            style={styles.toolBtn} 
+            onPress={() => {
+                Keyboard.dismiss(); 
+                setIsEmojiOpen(!isEmojiOpen); 
+            }}
+          >
+            <Ionicons name="happy-outline" size={26} color={isEmojiOpen ? "#008080" : "#999"} />
           </TouchableOpacity>
           
           <Text style={styles.charCount}>{content.length}/280</Text>
         </View>
 
-      </KeyboardAvoidingView>
+        {/* EMOJI KEYBOARD (Rendered Conditionally) */}
+        {isEmojiOpen && (
+            <View style={{height: 300}}>
+                <EmojiKeyboard 
+                    onEmojiSelected={(emoji) => setContent(prev => prev + emoji.emoji)}
+                    categoryPosition="bottom"
+                    enableRecentlyUsed={true}
+                    enableSearchBar={true}
+                    theme={{
+                        container: '#ffffff',
+                        header: '#ffffff',
+                        search: {
+                            background: '#f0f0f0',
+                            text: '#333333',
+                            placeholder: '#999999',
+                            icon: '#999999',
+                        },
+                    }}
+                />
+            </View>
+        )}
+      </View>
+
+      {/* --- MAP PICKER MODAL --- */}
+      <Modal visible={showMapPicker} animationType="slide">
+          <View style={styles.mapContainer}>
+              <View style={styles.mapHeader}>
+                  <TouchableOpacity onPress={() => setShowMapPicker(false)} style={styles.cancelMapBtn}>
+                      <Text style={styles.cancelMapText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.mapTitle}>Drag to Pin 📍</Text>
+                  <TouchableOpacity onPress={confirmLocation} style={styles.confirmMapBtn}>
+                      <Text style={styles.confirmMapText}>Pick Here</Text>
+                  </TouchableOpacity>
+              </View>
+
+              <View style={{flex: 1, position: 'relative'}}>
+                  <MapView 
+                      style={styles.map}
+                      initialRegion={mapRegion}
+                      onRegionChangeComplete={(region) => setMapRegion(region)}
+                      showsUserLocation={true}
+                  />
+                  {/* Fixed Center Pin */}
+                  <View style={styles.centerMarker}>
+                      <Ionicons name="location" size={40} color="#E91E63" />
+                  </View>
+              </View>
+          </View>
+      </Modal>
+
     </SafeAreaView>
   );
 }
@@ -194,15 +294,30 @@ const styles = StyleSheet.create({
   inputContainer: { flex: 1, padding: 20 },
   input: { fontSize: 18, color: '#333', textAlignVertical: 'top', minHeight: 100 },
   
-  // Image Preview
   previewContainer: { marginTop: 20, position: 'relative' },
   previewImage: { width: '100%', height: 200, borderRadius: 10 },
   removeImgBtn: { position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 15 },
 
   indicatorContainer: { paddingHorizontal: 20, paddingBottom: 10, flexDirection: 'row' },
-  indicatorBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#008080', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 15 },
-  indicatorText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  indicatorBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#008080', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
+  indicatorText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+
   toolbar: { flexDirection: 'row', alignItems: 'center', padding: 15, borderTopWidth: 1, borderTopColor: '#f0f0f0', backgroundColor: '#fff' },
   toolBtn: { marginRight: 25 },
   charCount: { marginLeft: 'auto', color: '#ccc', fontSize: 12 },
+
+  // Map Picker Styles
+  mapContainer: { flex: 1, backgroundColor: '#fff' },
+  mapHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 15, borderBottomWidth: 1, borderBottomColor: '#eee', paddingTop: 50 },
+  mapTitle: { fontWeight: 'bold', fontSize: 16 },
+  cancelMapBtn: { padding: 5 },
+  cancelMapText: { color: '#666', fontSize: 16 },
+  confirmMapBtn: { backgroundColor: '#008080', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 20 },
+  confirmMapText: { color: '#fff', fontWeight: 'bold' },
+  map: { width: '100%', height: '100%' },
+  centerMarker: { 
+    position: 'absolute', top: '50%', left: '50%', 
+    marginTop: -40, marginLeft: -20, 
+    zIndex: 10 
+  }
 });

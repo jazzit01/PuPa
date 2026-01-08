@@ -38,7 +38,7 @@ export default function HomeScreen() {
 
   const onRefresh = () => { setRefreshing(true); fetchPosts(); };
 
-  // --- ACTIONS ---
+  // ACTIONS
   const handlePraise = async (postId: number) => {
     try {
       setPosts(currentPosts => 
@@ -90,10 +90,15 @@ export default function HomeScreen() {
     try { await Share.share({ message: `Check this out: ${content}` }); } catch (e) {}
   };
 
-  // --- THE MISSING FUNCTION ---
+  // --- NAVIGATION HANDLERS ---
   const handleInboxPress = () => {
     // @ts-ignore
     navigation.navigate('Inbox');
+  };
+
+  const handleNotificationPress = () => {
+    // @ts-ignore
+    navigation.navigate('Notifications');
   };
 
   const getGreeting = () => {
@@ -111,8 +116,12 @@ export default function HomeScreen() {
           <Text style={styles.username}>@{userData?.username || "Guest"}</Text>
         </View>
         <View style={styles.headerIcons}>
-          <TouchableOpacity style={styles.iconBtn}><Ionicons name="heart-outline" size={26} color="#333" /></TouchableOpacity>
-          {/* LINKED HERE */}
+          {/* NOTIFICATION BUTTON */}
+          <TouchableOpacity style={styles.iconBtn} onPress={handleNotificationPress}>
+            <Ionicons name="heart-outline" size={26} color="#333" />
+          </TouchableOpacity>
+          
+          {/* INBOX BUTTON */}
           <TouchableOpacity style={styles.iconBtn} onPress={handleInboxPress}>
             <Ionicons name="chatbubble-ellipses-outline" size={26} color="#333" />
           </TouchableOpacity>
@@ -139,6 +148,7 @@ export default function HomeScreen() {
                 id={post.id}
                 username={post.owner.username}
                 time={timeAgo(post.created_at)}
+                ownerImage={post.owner.profile_image_url}
                 content={post.content}
                 originalPost={formattedOriginal}
                 likes={post.likes_count}
@@ -149,6 +159,8 @@ export default function HomeScreen() {
                 imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
                 hasLocation={!!post.location_lat} 
                 locationName={post.location_name}
+
+                onUserPress={() => navigation.navigate('UserProfile', { userId: post.owner.id })} // Ensure backend sends owner.id in feed
                 
                 onOptions={() => handleOptions(post)}
                 onPraise={() => handlePraise(post.id)}

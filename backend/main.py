@@ -1,20 +1,41 @@
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from routers import auth, posts, users, chat
-from database import engine
-import models
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+import os
 
-# This command creates the new 'posts' table in the database
-# models.Base.metadata.create_all(bind=engine)
+from database import engine
+from models import Base
 
-app = FastAPI(
-    title="PuPa API",
-    description="Backend for PuPa Social Network",
-    version="1.0.0"
-)
+# --- EXPLICIT IMPORTS ---
+try:
+    from routers.auth import router as auth_router
+except Exception as e:
+    print(f"❌ Failed to load Auth Router: {e}")
 
-# Allow the mobile app to talk to this server
+try:
+    from routers.posts import router as posts_router
+except Exception as e:
+    print(f"❌ Failed to load Posts Router: {e}")
+
+try:
+    from routers.users import router as users_router
+except Exception as e:
+    print(f"❌ Failed to load Users Router: {e}")
+
+try:
+    from routers.chat import router as chat_router
+except Exception as e:
+    print(f"❌ Failed to load Chat Router: {e}")
+
+
+# Create Tables
+Base.metadata.create_all(bind=engine)
+
+print("\n\n 🔥🔥🔥 STARTING PUPA SERVER - VERSION: FINAL FIX 🔥🔥🔥 \n\n")
+
+app = FastAPI()
+
+# CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -23,16 +44,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 2. MOUNT THE UPLOADS FOLDER
-# This lets the phone see the images at http://IP:8000/uploads/filename.jpg
+# Uploads
+if not os.path.exists("uploads"):
+    os.makedirs("uploads")
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
-# Connect the routers (The "Limbs" of the API)
-app.include_router(auth.router)
-app.include_router(posts.router)  # <--- New Post Logic
-app.include_router(users.router)
-app.include_router(chat.router)
+# --- CONNECT ROUTERS ---
+if 'auth_router' in locals(): app.include_router(auth_router)
+if 'users_router' in locals(): app.include_router(users_router)
+if 'posts_router' in locals(): app.include_router(posts_router)
+if 'chat_router' in locals(): app.include_router(chat_router)
 
 @app.get("/")
-async def root():
-    return {"message": "PuPa API is Online", "status": "active"}
+def read_root():
+    return {"message": "PuPa Server is Running! 🚀"}

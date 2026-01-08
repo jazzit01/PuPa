@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Depends
-from sqlalchemy.orm import Session
-from sqlalchemy import or_, and_, desc, func
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import or_, and_
 from typing import List
 
 from database import get_db
@@ -10,102 +10,108 @@ from routers.auth import get_current_user
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
-# 1. Get Inbox (List of conversations)
+# --- 1. UNREAD COUNT (NEW) ---
+@router.get("/unread_count")
+async def get_unread_chat_count(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    count = db.query(Message).filter(
+        Message.receiver_id == current_user.id,
+        Message.is_read == False,
+        Message.deleted_by_receiver == False
+    ).count()
+    return {"count": count}
+
+# --- 2. GET INBOX ---
 @router.get("/inbox", response_model=List[InboxItem])
-async def get_inbox(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    # This query is complex: Find unique users I have talked to
-    # We fetch messages where I am sender OR receiver
-    # Then group by the "other person"
-    
-    # Simple approach for MVP: Get all messages involving me, process in Python
-    # (Not efficient for 1M users, but perfect for <1000)
+async def get_inbox(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     messages = db.query(Message).filter(
-        or_(Message.sender_id == current_user.id, Message.receiver_id == current_user.id)
+        or_(
+            and_(Message.sender_id == current_user.id, Message.deleted_by_sender == False),
+            and_(Message.receiver_id == current_user.id, Message.deleted_by_receiver == False)
+        )
     ).order_by(Message.timestamp.desc()).all()
     
     conversations = {}
-    
     for m in messages:
-        # Determine who the "other" person is
         other_id = m.receiver_id if m.sender_id == current_user.id else m.sender_id
-        
         if other_id not in conversations:
-            # Find username of other person (we could optimize this query later)
             other_user = db.query(User).filter(User.id == other_id).first()
             if other_user:
                 conversations[other_id] = {
                     "other_user_id": other_id,
                     "username": other_user.username,
+                    "full_name": other_user.full_name,
+                    "profile_image_url": other_user.profile_image_url,
                     "last_message": m.content,
                     "timestamp": m.timestamp,
                     "is_read": m.is_read,
                     "last_msg_sender_id": m.sender_id
                 }
-    
     return list(conversations.values())
 
-# 2. Send Message
+# --- 3. SEND MESSAGE ---
 @router.post("/{receiver_id}", response_model=MessageResponse)
-async def send_message(
-    receiver_id: int, 
-    msg: MessageCreate, 
-    db: Session = Depends(get_db), 
-    current_user: User = Depends(get_current_user)
-):
-    if receiver_id == current_user.id:
-        raise HTTPException(status_code=400, detail="Cannot message yourself")
-        
-    new_msg = Message(
-        content=msg.content,
-        sender_id=current_user.id,
-        receiver_id=receiver_id
-    )
+async def send_message(receiver_id: int, msg: MessageCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    if receiver_id == current_user.id: raise HTTPException(status_code=400, detail="Cannot message yourself")
+    new_msg = Message(content=msg.content, sender_id=current_user.id, receiver_id=receiver_id, reply_to_id=msg.reply_to_id)
     db.add(new_msg)
     db.commit()
     db.refresh(new_msg)
-    
     return {
-        "id": new_msg.id,
-        "content": new_msg.content,
-        "timestamp": new_msg.timestamp,
-        "sender_id": new_msg.sender_id,
-        "receiver_id": new_msg.receiver_id,
-        "sender_username": current_user.username
+        "id": new_msg.id, "content": new_msg.content, "timestamp": new_msg.timestamp,
+        "sender_id": new_msg.sender_id, "receiver_id": new_msg.receiver_id,
+        "sender_username": current_user.username, "reply_to_id": new_msg.reply_to_id,
+        "is_read": new_msg.is_read
     }
 
-# 3. Get Conversation (Messages between Me and User X)
+# --- 4. GET CONVERSATION (Mark Read) ---
 @router.get("/{other_user_id}", response_model=List[MessageResponse])
-async def get_conversation(
-    other_user_id: int, 
-    db: Session = Depends(get_db), 
-    current_user: User = Depends(get_current_user)
-):
+async def get_conversation(other_user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     messages = db.query(Message).filter(
         or_(
-            and_(Message.sender_id == current_user.id, Message.receiver_id == other_user_id),
-            and_(Message.sender_id == other_user_id, Message.receiver_id == current_user.id)
+            and_(Message.sender_id == current_user.id, Message.receiver_id == other_user_id, Message.deleted_by_sender == False),
+            and_(Message.sender_id == other_user_id, Message.receiver_id == current_user.id, Message.deleted_by_receiver == False)
         )
     ).order_by(Message.timestamp.asc()).all()
     
-    # We need to fetch the sender's username manually for the schema
+    # Mark incoming as read
+    unread = db.query(Message).filter(Message.sender_id == other_user_id, Message.receiver_id == current_user.id, Message.is_read == False).all()
+    for um in unread: um.is_read = True
+    if unread: db.commit()
+
     results = []
     for m in messages:
         sender_name = current_user.username if m.sender_id == current_user.id else "Them"
-        # Ideally we join this in SQL, but for now:
         if m.sender_id != current_user.id:
              u = db.query(User).filter(User.id == m.sender_id).first()
              if u: sender_name = u.username
         
         results.append({
-            "id": m.id,
-            "content": m.content,
-            "timestamp": m.timestamp,
-            "sender_id": m.sender_id,
-            "receiver_id": m.receiver_id,
-            "sender_username": sender_name
+            "id": m.id, "content": m.content, "timestamp": m.timestamp,
+            "sender_id": m.sender_id, "receiver_id": m.receiver_id,
+            "sender_username": sender_name, "reply_to_id": m.reply_to_id,
+            "is_read": m.is_read
         })
-
     return results
+
+# --- 5. DELETE MESSAGE ---
+@router.delete("/message/{message_id}")
+async def delete_message(message_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    msg = db.query(Message).filter(Message.id == message_id).first()
+    if not msg: raise HTTPException(status_code=404, detail="Message not found")
+    if msg.sender_id == current_user.id: msg.deleted_by_sender = True
+    elif msg.receiver_id == current_user.id: msg.deleted_by_receiver = True
+    else: raise HTTPException(status_code=403, detail="Access denied")
+    db.commit()
+    return {"status": "deleted"}
+
+# --- 6. DELETE CONVERSATION ---
+@router.delete("/conversation/{other_user_id}")
+async def delete_conversation(other_user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    db.query(Message).filter(
+        or_(
+            and_(Message.sender_id == current_user.id, Message.receiver_id == other_user_id),
+            and_(Message.sender_id == other_user_id, Message.receiver_id == current_user.id)
+        )
+    ).delete(synchronize_session=False)
+    db.commit()
+    return {"status": "conversation_deleted"}

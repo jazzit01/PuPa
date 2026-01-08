@@ -9,15 +9,9 @@ import axios from 'axios';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import MapView from 'react-native-maps'; 
-import { EmojiKeyboard } from 'rn-emoji-keyboard'; // <--- CORRECT IMPORT
+import { EmojiKeyboard } from 'rn-emoji-keyboard'; 
 import { useAuth } from '../context/AuthContext';
-<<<<<<< HEAD
 import { API_URL } from '../config';
-=======
-import { API_URL } from '../config'; 
-
-const { height } = Dimensions.get('window');
->>>>>>> 7485fa343b1a9a2a1101c9617c5760f618e37cc7
 
 export default function CreatePostScreen({ navigation }: any) {
   const { userToken } = useAuth(); 
@@ -38,7 +32,6 @@ export default function CreatePostScreen({ navigation }: any) {
   // --- 1. PICK IMAGE ---
   const pickImage = async () => {
     let result = await ImagePicker.launchImageLibraryAsync({
-      // We use MediaTypeOptions because your version requires it (ignore deprecation warning for now)
       mediaTypes: ImagePicker.MediaTypeOptions.Images, 
       allowsEditing: true,
       aspect: [4, 3],
@@ -103,7 +96,7 @@ export default function CreatePostScreen({ navigation }: any) {
         setLocation({ 
             lat: mapRegion.latitude, 
             long: mapRegion.longitude, 
-            name: "Custom Pin 📍" 
+            name: "Custom Pin 桃" 
         });
     }
   };
@@ -143,7 +136,7 @@ export default function CreatePostScreen({ navigation }: any) {
       );
 
       setLoading(false);
-      Alert.alert("Posted! 📸", "Your vibe is live.");
+      Alert.alert("Posted! 萄", "Your vibe is live.");
       setContent('');
       setLocation(null);
       setImage(null);
@@ -174,7 +167,7 @@ export default function CreatePostScreen({ navigation }: any) {
         <View style={styles.inputContainer}>
           <TextInput
             style={styles.input}
-            placeholder="What's happening? 💭"
+            placeholder="What's happening? 眺"
             placeholderTextColor="#999"
             multiline
             value={content}
@@ -260,7 +253,7 @@ export default function CreatePostScreen({ navigation }: any) {
                   <TouchableOpacity onPress={() => setShowMapPicker(false)} style={styles.cancelMapBtn}>
                       <Text style={styles.cancelMapText}>Cancel</Text>
                   </TouchableOpacity>
-                  <Text style={styles.mapTitle}>Drag to Pin 📍</Text>
+                  <Text style={styles.mapTitle}>Drag to Pin 桃</Text>
                   <TouchableOpacity onPress={confirmLocation} style={styles.confirmMapBtn}>
                       <Text style={styles.confirmMapText}>Pick Here</Text>
                   </TouchableOpacity>

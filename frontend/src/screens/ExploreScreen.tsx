@@ -5,20 +5,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
-<<<<<<< HEAD
-import { useNavigation } from '@react-navigation/native'; // <--- 1. Import Navigation Hook
+import { useNavigation } from '@react-navigation/native';
 import { API_URL } from '../config'; 
-
-export default function ExploreScreen() {
-  const [query, setQuery] = useState('');
-=======
-import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 
-export default function ExploreScreen({ navigation }: any) {
+export default function ExploreScreen() {
   const { userToken } = useAuth();
+  const navigation = useNavigation(); // Using hook for safety
   const [searchQuery, setSearchQuery] = useState('');
->>>>>>> 7485fa343b1a9a2a1101c9617c5760f618e37cc7
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -52,6 +46,7 @@ export default function ExploreScreen({ navigation }: any) {
   const renderItem = ({ item }: { item: any }) => (
     <TouchableOpacity 
       style={styles.userCard} 
+      // @ts-ignore
       onPress={() => navigation.navigate('UserProfile', { userId: item.id })}
     >
       {/* AVATAR */}
@@ -166,7 +161,6 @@ const styles = StyleSheet.create({
   username: { fontWeight: 'bold', fontSize: 16, color: '#333' },
   fullname: { fontSize: 14, color: '#666' },
   
-  // The missing style from before
   type: {
     fontSize: 12,
     color: '#008080',

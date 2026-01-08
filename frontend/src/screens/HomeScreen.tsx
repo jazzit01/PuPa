@@ -4,7 +4,7 @@ import {
   ScrollView, Platform, Alert, RefreshControl, ActivityIndicator, Share
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { Ionicons } from '@expo/vector-icons';
+import { Heart, MessageCircle } from 'lucide-react-native'; // <--- NEW ICONS
 import axios from 'axios';
 import PostCard from '../components/PostCard';
 import TrendingPill from '../components/TrendingPill';
@@ -41,6 +41,7 @@ export default function HomeScreen() {
   // ACTIONS
   const handlePraise = async (postId: number) => {
     try {
+      // Optimistic Update
       setPosts(currentPosts => 
         currentPosts.map(p => 
           p.id === postId ? { ...p, is_liked: !p.is_liked, likes_count: p.is_liked ? p.likes_count - 1 : p.likes_count + 1 } : p
@@ -118,12 +119,12 @@ export default function HomeScreen() {
         <View style={styles.headerIcons}>
           {/* NOTIFICATION BUTTON */}
           <TouchableOpacity style={styles.iconBtn} onPress={handleNotificationPress}>
-            <Ionicons name="heart-outline" size={26} color="#333" />
+            <Heart size={28} color="#333" strokeWidth={2} />
           </TouchableOpacity>
           
           {/* INBOX BUTTON */}
           <TouchableOpacity style={styles.iconBtn} onPress={handleInboxPress}>
-            <Ionicons name="chatbubble-ellipses-outline" size={26} color="#333" />
+            <MessageCircle size={28} color="#333" strokeWidth={2} />
           </TouchableOpacity>
         </View>
       </View>
@@ -160,7 +161,10 @@ export default function HomeScreen() {
                 hasLocation={!!post.location_lat} 
                 locationName={post.location_name}
 
-                onUserPress={() => navigation.navigate('UserProfile', { userId: post.owner.id })} // Ensure backend sends owner.id in feed
+                onUserPress={() => {
+                    // @ts-ignore
+                    navigation.navigate('UserProfile', { userId: post.owner.id })
+                }}
                 
                 onOptions={() => handleOptions(post)}
                 onPraise={() => handlePraise(post.id)}

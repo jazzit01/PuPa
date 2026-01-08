@@ -5,18 +5,14 @@ import {
 } from 'react-native';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext'; 
-<<<<<<< HEAD
 import { API_URL } from '../config';
-=======
-import { API_URL } from '../config'; // <--- 1. Using Central Config
->>>>>>> 7485fa343b1a9a2a1101c9617c5760f618e37cc7
 
+// Fix: Remove onNavigate, only accept navigation
 interface Props {
-  onNavigate: (screen: 'login' | 'signup') => void;
   navigation: any; 
 }
 
-export default function LoginScreen({ onNavigate, navigation }: Props) {
+export default function LoginScreen({ navigation }: Props) {
   const [identifier, setIdentifier] = useState(''); 
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -93,7 +89,7 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           <Text style={styles.label}>Username or Email</Text>
           <TextInput
             style={styles.input}
-            placeholder="@username or email 📧" // <--- Gen Z preserved
+            placeholder="@username or email 🦅"
             placeholderTextColor="#999"
             value={identifier}
             onChangeText={setIdentifier}
@@ -105,7 +101,7 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           <Text style={styles.label}>Password</Text>
           <TextInput
             style={styles.input}
-            placeholder="The secret handshake 🤫" // <--- Gen Z preserved
+            placeholder="The secret handshake 🤫"
             placeholderTextColor="#999"
             value={password}
             onChangeText={setPassword}
@@ -114,11 +110,11 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
         </View>
 
         <TouchableOpacity 
-          onPress={() => navigation.navigate('ForgotPassword')} 
+          onPress={() => navigation.navigate('ForgotPassword')} // Assuming you have this screen, or remove if not
           style={{ alignSelf: 'flex-end', marginBottom: 20 }}
         >
           <Text style={{ color: '#008080', fontWeight: '600' }}>
-            Forgot the handshake? 💀 
+            Forgot the handshake? 🤞 
           </Text>
         </TouchableOpacity>
 
@@ -130,7 +126,8 @@ export default function LoginScreen({ onNavigate, navigation }: Props) {
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => onNavigate('signup')} style={{ marginTop: 20 }}>
+        {/* Fix: Use navigation.navigate instead of onNavigate */}
+        <TouchableOpacity onPress={() => navigation.navigate('Signup')} style={{ marginTop: 20 }}>
           <Text style={styles.footerText}>
             New here? <Text style={{color: '#008080', fontWeight: 'bold'}}>Join the vibe</Text>
           </Text>

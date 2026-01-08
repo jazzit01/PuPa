@@ -27,11 +27,16 @@ try:
 except Exception as e:
     print(f"❌ Failed to load Chat Router: {e}")
 
+try:
+    from routers.notifications import router as notifications_router
+except Exception as e:
+    print(f"❌ Failed to load Notifications Router: {e}")
+
 
 # Create Tables
 Base.metadata.create_all(bind=engine)
 
-print("\n\n 🔥🔥🔥 STARTING PUPA SERVER - VERSION: FINAL FIX 🔥🔥🔥 \n\n")
+print("\n\n 🔥🔥🔥 STARTING PUPA SERVER - VERSION: NOTIFICATIONS ADDED 🔥🔥🔥 \n\n")
 
 app = FastAPI()
 
@@ -54,6 +59,7 @@ if 'auth_router' in locals(): app.include_router(auth_router)
 if 'users_router' in locals(): app.include_router(users_router)
 if 'posts_router' in locals(): app.include_router(posts_router)
 if 'chat_router' in locals(): app.include_router(chat_router)
+if 'notifications_router' in locals(): app.include_router(notifications_router)
 
 @app.get("/")
 def read_root():

@@ -1,7 +1,7 @@
 from database import SessionLocal, engine
 from models import Base, User, Post, Notification, Follow
 from passlib.context import CryptContext
-import datetime
+from datetime import datetime
 
 # 1. Setup
 Base.metadata.create_all(bind=engine)
@@ -19,12 +19,12 @@ db.commit()
 
 admin = User(
     username="pupa_admin", email="admin@pupa.com", password_hash=get_hash("1234"),
-    full_name="PuPa Team", dob=datetime.date(2000, 1, 1), gender="Other", user_type="partner",
+    full_name="PuPa Team", dob=datetime(2000, 1, 1), gender="Other", user_type="partner",
     college_name="COEP", profile_image_url="/uploads/default.jpg", is_active=True
 )
 tester = User(
     username="pupa_tester", email="tester@pupa.com", password_hash=get_hash("1234"),
-    full_name="Beta Tester", dob=datetime.date(2000, 1, 1), gender="Male", user_type="normal",
+    full_name="Beta Tester", dob=datetime(2000, 1, 1), gender="Male", user_type="normal",
     college_name="MIT", is_active=True
 )
 
@@ -36,14 +36,14 @@ db.refresh(tester)
 print(f"✅ Users Created: IDs {admin.id}, {tester.id}")
 
 # 3. Create a HOTSPOT POST (By Admin)
-# COEP Location: 18.5293, 73.8565
+# Fix: Use utcnow() to match server time
 post = Post(
     content="Welcome to the PuPa Hotspot Map! 📍 This is a test pin.",
     user_id=admin.id,
     location_lat=18.5293,
     location_long=73.8565,
     location_name="COEP Main Gate",
-    created_at=datetime.datetime.now()
+    created_at=datetime.utcnow() # <--- FIXED: UTC Time
 )
 db.add(post)
 db.commit()
@@ -51,15 +51,14 @@ db.refresh(post)
 print("✅ Hotspot Pin Created at COEP")
 
 # 4. Create NOTIFICATIONS (For Admin)
-# Tester follows Admin
+# Fix: Use utcnow()
 notif1 = Notification(
     type="follow", receiver_id=admin.id, sender_id=tester.id, 
-    created_at=datetime.datetime.now()
+    created_at=datetime.utcnow() # <--- FIXED
 )
-# Tester likes Admin's post
 notif2 = Notification(
     type="like", receiver_id=admin.id, sender_id=tester.id, post_id=post.id,
-    created_at=datetime.datetime.now()
+    created_at=datetime.utcnow() # <--- FIXED
 )
 
 db.add(notif1)

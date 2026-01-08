@@ -9,16 +9,16 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../config'; 
 
+// Fix: Remove onNavigate
 interface Props {
   navigation: any;
-  onNavigate: (screen: 'login' | 'signup') => void;
 }
 
 const COLLEGE_LIST = ["MIT Pune", "COEP", "Symbiosis", "Sinhgad Institute", "Other"];
 const CATEGORY_LIST = ["Food & Cafe", "Stationery & Books", "Hostel & PG", "Hangout Spots", "College"];
 const GENDER_LIST = ["Male", "Female", "Other", "Prefer not to say"];
 
-export default function SignupScreen({ onNavigate, navigation }: Props) {
+export default function SignupScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(false);
   const [isPartnerMode, setIsPartnerMode] = useState(false);
 
@@ -161,7 +161,8 @@ export default function SignupScreen({ onNavigate, navigation }: Props) {
         await axios.post(`${API_URL}/auth/signup`, payload);
         setLoading(false);
         Alert.alert("Welcome! 🎉", "Account created successfully.");
-        onNavigate('login');
+        // Fix: Use navigation.navigate
+        navigation.navigate('Login');
     } catch (error: any) {
         setLoading(false);
         const msg = error.response?.data?.detail || "Signup Failed";
@@ -293,7 +294,8 @@ export default function SignupScreen({ onNavigate, navigation }: Props) {
             {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Create Account</Text>}
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => onNavigate('login')} style={styles.footer}>
+          {/* Fix: Use navigation.navigate */}
+          <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.footer}>
             <Text style={styles.linkText}>Already have an account? <Text style={{color: '#008080', fontWeight: 'bold'}}>Login</Text></Text>
           </TouchableOpacity>
         </View>

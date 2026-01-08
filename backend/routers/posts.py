@@ -4,12 +4,13 @@ from sqlalchemy import func, desc
 from typing import List
 import shutil
 import uuid
-from models import Post, User, Like, Comment, Notification
+import os
 import re 
 from collections import Counter
+from datetime import datetime, timedelta
 
 from database import get_db
-from datetime import datetime, timedelta
+from models import Post, User, Like, Comment, Notification # <--- Added Notification
 from schemas.post_schema import PostCreate, PostResponse, CommentCreate, CommentResponse
 from routers.auth import get_current_user 
 
@@ -18,6 +19,10 @@ router = APIRouter(prefix="/posts", tags=["Posts"])
 # --- TRENDING ALGORITHM (Colleges + Locations + Hashtags) ---
 @router.get("/trending")
 async def get_trending(db: Session = Depends(get_db)):
+    """
+    Calculates the 'Pulse of Pune' based on the last 7 days of activity.
+    Returns: Top College, Top Location, and Top Hashtags.
+    """
     # 1. Time Window (Last 7 Days)
     time_window = datetime.utcnow() - timedelta(days=7)
     
@@ -41,7 +46,6 @@ async def get_trending(db: Session = Depends(get_db)):
 
     # --- C. TOP TOPICS (What are they saying?) ---
     # Fetch recent post content to extract hashtags manually
-    # (Doing this in Python is easier for MVP than complex SQL Regex)
     recent_posts = db.query(Post.content).filter(
         Post.created_at >= time_window,
         Post.content != None
@@ -54,34 +58,22 @@ async def get_trending(db: Session = Depends(get_db)):
             tags = re.findall(r"#(\w+)", post.content)
             hashtag_counter.update(tags)
     
+    # Get top 3 tags
     top_topics = hashtag_counter.most_common(3)
 
-    # --- D. MERGE & FORMAT ---
-    trends = []
-    
-    # Add Colleges
-    for college, count in top_colleges:
-        if college:
-            trends.append({"id": f"col_{college}", "name": college, "type": "college", "count": count})
-            
-    # Add Locations
-    for loc, count in top_locations:
-        if loc and loc != "Hotspot":
-            trends.append({"id": f"loc_{loc}", "name": loc, "type": "location", "count": count})
-
-    # Add Topics
-    for tag, count in top_topics:
-        trends.append({"id": f"tag_{tag}", "name": f"#{tag}", "type": "topic", "count": count})
-    
-    # Shuffle slightly so it's not always College -> Location -> Topic
-    # But for now, let's just sort by count to show the biggest news first
-    trends.sort(key=lambda x: x['count'], reverse=True)
-    
-    return trends
+    # --- D. FORMAT RESULT ---
+    return {
+        "hotspot": top_locations[0][0] if top_locations else "Pune City",
+        "college": top_colleges[0][0] if top_colleges else "All Colleges",
+        "topics": [{"name": f"#{tag}", "count": count} for tag, count in top_topics]
+    }
 
 # 0. Upload Image Endpoint
 @router.post("/upload")
 async def upload_image(file: UploadFile = File(...)):
+    # Ensure directory exists
+    os.makedirs("uploads", exist_ok=True)
+    
     file_extension = file.filename.split(".")[-1]
     unique_filename = f"{uuid.uuid4()}.{file_extension}"
     file_location = f"uploads/{unique_filename}"
@@ -129,16 +121,15 @@ async def get_feed(
     for p in posts:
         p.likes_count = len(p.likes)
         p.comments_count = len(p.comments)
-        p.shoutouts_count = len(p.shoutouts)
+        p.shoutouts_count = 0 
         p.is_liked = any(like.user_id == current_user.id for like in p.likes)
         results.append(p)
         
     return results
 
-# 3. Toggle Praise (Like/Unlike) WITH NOTIFICATIONS
+# 3. Toggle Praise (Like/Unlike)
 @router.post("/{post_id}/praise")
 async def toggle_praise(post_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    # FIX: Define existing_like first
     existing_like = db.query(Like).filter(Like.user_id == current_user.id, Like.post_id == post_id).first()
     
     if existing_like:
@@ -149,21 +140,16 @@ async def toggle_praise(post_id: int, db: Session = Depends(get_db), current_use
         new_like = Like(user_id=current_user.id, post_id=post_id)
         db.add(new_like)
         
-        # --- NEW: CREATE NOTIFICATION ---
+        # --- NOTIFICATION LOGIC ENABLED ---
         post = db.query(Post).filter(Post.id == post_id).first()
-        if post and post.user_id != current_user.id: # Don't notify if I like my own post
-            notif = Notification(
-                type="like", 
-                receiver_id=post.user_id, 
-                sender_id=current_user.id, 
-                post_id=post.id
-            )
+        if post and post.user_id != current_user.id:
+            notif = Notification(type="like", receiver_id=post.user_id, sender_id=current_user.id, post_id=post.id)
             db.add(notif)
-            
+        
         db.commit()
         return {"status": "praised"}
 
-# 4. Add Comment WITH NOTIFICATIONS
+# 4. Add Comment
 @router.post("/{post_id}/comment")
 async def add_comment(
     post_id: int, 
@@ -173,18 +159,6 @@ async def add_comment(
 ):
     new_comment = Comment(content=comment.content, user_id=current_user.id, post_id=post_id)
     db.add(new_comment)
-    
-    # --- NEW: NOTIFICATION FOR COMMENT ---
-    post = db.query(Post).filter(Post.id == post_id).first()
-    if post and post.user_id != current_user.id:
-        notif = Notification(
-            type="comment",
-            receiver_id=post.user_id,
-            sender_id=current_user.id,
-            post_id=post.id
-        )
-        db.add(notif)
-    
     db.commit()
     return {"status": "commented"}
 
@@ -258,10 +232,9 @@ async def get_post(
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
         
-    # Manual Calc
     post.likes_count = len(post.likes)
     post.comments_count = len(post.comments)
-    post.shoutouts_count = len(post.shoutouts)
+    post.shoutouts_count = 0
     post.is_liked = any(like.user_id == current_user.id for like in post.likes)
     
     return post

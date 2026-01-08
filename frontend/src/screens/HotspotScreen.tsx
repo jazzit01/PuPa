@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import React, { useState, useCallback, useRef } from 'react';
 import { 
   StyleSheet, View, Text, Dimensions, ActivityIndicator, 
@@ -59,61 +58,10 @@ export default function HotspotScreen() {
       latitudeDelta: 0.02, // Zoom in closer
       longitudeDelta: 0.02,
     });
-=======
-import React, { useState, useEffect, useCallback } from 'react';
-import { StyleSheet, View, Text, ActivityIndicator } from 'react-native';
-import MapView, { Marker, Callout } from 'react-native-maps';
-import * as Location from 'expo-location';
-import axios from 'axios';
-import { useFocusEffect } from '@react-navigation/native';
-import { API_URL } from '../config';
-import { useAuth } from '../context/AuthContext';
-
-export default function HotspotScreen() {
-  const { userToken } = useAuth();
-  const [location, setLocation] = useState<any>(null);
-  const [hotspots, setHotspots] = useState<any[]>([]);
-
-  // 1. Get User Location (Simple)
-  useEffect(() => {
-    (async () => {
-      let { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') return;
-      
-      let loc = await Location.getCurrentPositionAsync({});
-      setLocation({
-        latitude: loc.coords.latitude,
-        longitude: loc.coords.longitude,
-        latitudeDelta: 0.0922,
-        longitudeDelta: 0.0421,
-      });
-    })();
-  }, []);
-
-  // 2. Fetch Pins (The Sprint 4 Logic)
-  const fetchHotspots = async () => {
-    try {
-      console.log("Fetching Hotspots...");
-      const res = await axios.get(`${API_URL}/posts/feed`, { 
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
-      
-      // Filter posts that have a location
-      const validPins = res.data.filter((p: any) => p.location_lat && p.location_long);
-      
-      console.log(`Pins Found: ${validPins.length}`);
-      setHotspots(validPins);
-    } catch (e) { 
-        console.log("Map Error:", e); 
-    }
->>>>>>> 7485fa343b1a9a2a1101c9617c5760f618e37cc7
   };
-
-  useFocusEffect(useCallback(() => { fetchHotspots(); }, []));
 
   return (
     <View style={styles.container}>
-<<<<<<< HEAD
       {loading ? (
         <View style={styles.loader}><ActivityIndicator size="large" color="#008080" /></View>
       ) : (
@@ -167,36 +115,8 @@ export default function HotspotScreen() {
               </Callout>
             </Marker>
           ))}
-=======
-      {location ? (
-        <MapView 
-            style={styles.map} 
-            initialRegion={location}
-            showsUserLocation={true}
-        >
-            {hotspots.map((h) => (
-                <Marker
-                    key={h.id}
-                    coordinate={{ 
-                      latitude: Number(h.location_lat), 
-                      longitude: Number(h.location_long) 
-                    }}
-                    pinColor="teal"
-                >
-                    <Callout>
-                        <View style={{width: 150, padding: 5}}>
-                            <Text style={{fontWeight:'bold', color:'#008080'}}>@{h.owner.username}</Text>
-                            <Text numberOfLines={2}>{h.content}</Text>
-                        </View>
-                    </Callout>
-                </Marker>
-            ))}
->>>>>>> 7485fa343b1a9a2a1101c9617c5760f618e37cc7
         </MapView>
-      ) : (
-        <View style={styles.center}><ActivityIndicator size="large" color="#008080" /></View>
       )}
-<<<<<<< HEAD
       
       {/* Floating Header */}
       <View style={styles.titleBox}>
@@ -207,14 +127,11 @@ export default function HotspotScreen() {
       <TouchableOpacity style={styles.fab} onPress={handleRecenter}>
         <Ionicons name="locate" size={28} color="#008080" />
       </TouchableOpacity>
-=======
->>>>>>> 7485fa343b1a9a2a1101c9617c5760f618e37cc7
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-<<<<<<< HEAD
   container: { flex: 1, backgroundColor: '#fff' },
   map: { width: Dimensions.get('window').width, height: Dimensions.get('window').height },
   loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
@@ -263,9 +180,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
     elevation: 5, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 5,
   }
-=======
-  container: { flex: 1 },
-  map: { width: '100%', height: '100%' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' }
->>>>>>> 7485fa343b1a9a2a1101c9617c5760f618e37cc7
 });

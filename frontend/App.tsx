@@ -1,12 +1,13 @@
 import React from 'react';
+import { View, Platform } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Ionicons } from '@expo/vector-icons';
+import { Home, Search, Plus, MapPin, User } from 'lucide-react-native'; // <--- NEW ICONS
 
 // Contexts
 import { AuthProvider, useAuth } from './src/context/AuthContext';
-import { UnreadProvider, useUnread } from './src/context/UnreadContext';
+import { UnreadProvider } from './src/context/UnreadContext';
 
 // Screens
 import LoginScreen from './src/screens/LoginScreen';
@@ -15,48 +16,93 @@ import HomeScreen from './src/screens/HomeScreen';
 import ExploreScreen from './src/screens/ExploreScreen';
 import HotspotScreen from './src/screens/HotspotScreen';
 import CreatePostScreen from './src/screens/CreatePostScreen';
-import NotificationsScreen from './src/screens/NotificationsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import EditProfileScreen from './src/screens/EditProfileScreen';
 import InboxScreen from './src/screens/InboxScreen';
 import ChatScreen from './src/screens/ChatScreen';
 import PostDetailsScreen from './src/screens/PostDetailsScreen';
+import NotificationsScreen from './src/screens/NotificationsScreen';
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 
-// --- 1. The Bottom Tabs ---
+// --- 1. The Tab Navigator (Home - Explore - Create - Hotspot - Profile) ---
 function AppTabs() {
-  const { unreadChat, unreadNotif } = useUnread();
-
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
+      screenOptions={{
         headerShown: false,
-        tabBarShowLabel: false,
-        tabBarActiveTintColor: '#008080',
-        tabBarInactiveTintColor: '#999',
-        tabBarIcon: ({ color, size, focused }) => {
-          let iconName: any;
-          if (route.name === 'Feed') iconName = focused ? 'home' : 'home-outline';
-          else if (route.name === 'Explore') iconName = focused ? 'search' : 'search-outline';
-          else if (route.name === 'Hotspot') iconName = focused ? 'map' : 'map-outline';
-          else if (route.name === 'Activity') iconName = focused ? 'heart' : 'heart-outline';
-          else if (route.name === 'Inbox') iconName = focused ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline';
-
-          return <Ionicons name={iconName} size={size} color={color} />;
+        tabBarShowLabel: false, // Clean look (Icons only)
+        tabBarActiveTintColor: '#008080', // Teal
+        tabBarInactiveTintColor: '#999',  // Grey
+        tabBarStyle: {
+          height: Platform.OS === 'ios' ? 85 : 65, // Taller for modern look
+          paddingTop: 10,
+          backgroundColor: '#fff',
+          borderTopWidth: 1,
+          borderTopColor: '#f0f0f0',
+          elevation: 10, // Android shadow
+          shadowColor: '#000', // iOS shadow
+          shadowOpacity: 0.1,
+          shadowRadius: 10,
         },
-        // Red Badges
-        tabBarBadge: 
-            (route.name === 'Inbox' && unreadChat > 0) ? unreadChat : 
-            (route.name === 'Activity' && unreadNotif > 0) ? unreadNotif : undefined,
-      })}
+      }}
     >
-      <Tab.Screen name="Feed" component={HomeScreen} />
-      <Tab.Screen name="Explore" component={ExploreScreen} />
-      <Tab.Screen name="Hotspot" component={HotspotScreen} />
-      <Tab.Screen name="Activity" component={NotificationsScreen} />
-      <Tab.Screen name="Inbox" component={InboxScreen} />
+      {/* Tab 1: Home */}
+      <Tab.Screen 
+        name="Home" 
+        component={HomeScreen} 
+        options={{
+          tabBarIcon: ({ color }) => <Home color={color} size={28} />,
+        }}
+      />
+
+      {/* Tab 2: Explore */}
+      <Tab.Screen 
+        name="Explore" 
+        component={ExploreScreen} 
+        options={{
+          tabBarIcon: ({ color }) => <Search color={color} size={28} />,
+        }}
+      />
+
+      {/* Tab 3: Create (Floating Button) */}
+      <Tab.Screen 
+        name="Create" 
+        component={CreatePostScreen} 
+        options={{
+          tabBarIcon: () => (
+            <View style={{
+              top: -20, // Float upwards
+              width: 55, height: 55,
+              borderRadius: 30,
+              backgroundColor: '#008080', // PuPa Teal
+              justifyContent: 'center', alignItems: 'center',
+              shadowColor: '#008080', shadowOpacity: 0.4, shadowRadius: 8, elevation: 6
+            }}>
+              <Plus color="#fff" size={32} strokeWidth={3} />
+            </View>
+          ),
+        }}
+      />
+
+      {/* Tab 4: Hotspot */}
+      <Tab.Screen 
+        name="Hotspot" 
+        component={HotspotScreen} 
+        options={{
+          tabBarIcon: ({ color }) => <MapPin color={color} size={28} />,
+        }}
+      />
+
+      {/* Tab 5: Profile */}
+      <Tab.Screen 
+        name="Profile" 
+        component={ProfileScreen} 
+        options={{
+          tabBarIcon: ({ color }) => <User color={color} size={28} />,
+        }}
+      />
     </Tab.Navigator>
   );
 }
@@ -77,13 +123,16 @@ function AppNavigator() {
         ) : (
           // APP STACK
           <>
+            {/* The Tabs are the main entry point */}
             <Stack.Screen name="HomeTabs" component={AppTabs} />
             
+            {/* Other Screens pushed on top */}
             <Stack.Screen name="CreatePost" component={CreatePostScreen} />
             <Stack.Screen name="PostDetails" component={PostDetailsScreen} />
             <Stack.Screen name="UserProfile" component={ProfileScreen} />
             <Stack.Screen name="EditProfile" component={EditProfileScreen} />
             <Stack.Screen name="Chat" component={ChatScreen} />
+            <Stack.Screen name="Inbox" component={InboxScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
           </>
         )}

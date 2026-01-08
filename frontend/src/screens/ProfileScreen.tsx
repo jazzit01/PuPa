@@ -1,216 +1,239 @@
 import React, { useState, useCallback } from 'react';
 import { 
-  StyleSheet, Text, View, TouchableOpacity, SafeAreaView, 
-  ScrollView, Platform, ActivityIndicator, Image, Alert
+  StyleSheet, Text, View, Image, TouchableOpacity, FlatList, 
+  ActivityIndicator, SafeAreaView, Platform, Dimensions, RefreshControl 
 } from 'react-native';
-import { useAuth } from '../context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
+import { Grid, AlignLeft, Bookmark } from 'lucide-react-native';
 import axios from 'axios';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import PostCard from '../components/PostCard';
-import { timeAgo } from '../utils/timeAgo';
+import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+
+const { width } = Dimensions.get('window');
 
 export default function ProfileScreen({ route }: any) {
-  const { logout, userToken, userData } = useAuth();
+  const { userData, userToken, logout } = useAuth();
   const navigation = useNavigation();
   
-  // Params Logic
-  const paramUserId = route.params?.userId;
-  
-  // 🟢 FORCE BOOLEAN: Ensure this is strictly true or false
-  const isMyProfile = !paramUserId || (!!userData?.user_id && paramUserId == userData.user_id);
+  const targetUserId = route?.params?.userId || userData?.user_id;
+  const isMe = !route?.params?.userId || route?.params?.userId === userData?.user_id;
 
-  const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<any>(null);
-  const [isFollowing, setIsFollowing] = useState(false);
+  const [posts, setPosts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<'grid' | 'text' | 'saved'>('grid');
 
-  // 1. Fetch Profile
   const fetchProfile = async () => {
-    setLoading(true);
     try {
-      const endpoint = isMyProfile ? `${API_URL}/users/me` : `${API_URL}/users/${paramUserId}`;
-      const response = await axios.get(endpoint, {
+      const userRes = await axios.get(`${API_URL}/users/${targetUserId}`, {
         headers: { Authorization: `Bearer ${userToken}` }
       });
-      
-      setProfile(response.data);
-      if (!isMyProfile) {
-        setIsFollowing(response.data.is_following);
-      }
-    } catch (error: any) {
-      console.log("Profile Error", error);
-      if (error.response?.status === 401) logout();
+      setProfile(userRes.data);
+
+      const feedRes = await axios.get(`${API_URL}/posts/feed`, {
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
+      const userPosts = feedRes.data.filter((p: any) => p.owner.id.toString() === targetUserId.toString());
+      setPosts(userPosts);
+
+    } catch (e) {
+      console.log("Profile Error", e);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
-  useFocusEffect(useCallback(() => { fetchProfile(); }, [paramUserId]));
+  useFocusEffect(useCallback(() => { fetchProfile(); }, [targetUserId]));
+  const onRefresh = () => { setRefreshing(true); fetchProfile(); };
 
-  // 2. Actions
-  const handleFollow = async () => {
-    setIsFollowing(!isFollowing); // Optimistic UI
-    try {
-      await axios.post(`${API_URL}/users/${profile.id}/follow`, {}, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
-    } catch (e) { setIsFollowing(!isFollowing); }
+  // DATA SEGMENTATION
+  const imagePosts = posts.filter(p => p.image_url);
+  const textPosts = posts.filter(p => !p.image_url);
+  const savedPosts: any[] = []; 
+
+  const getActiveData = () => {
+    if (activeTab === 'grid') return imagePosts;
+    if (activeTab === 'text') return textPosts;
+    return savedPosts;
   };
 
-  const handleMessage = () => {
-    // @ts-ignore
-    navigation.navigate('Chat', { otherUserId: profile.id, otherUsername: profile.username });
-  };
+  // HEADER COMPONENT
+  const ListHeader = () => (
+    <View style={styles.headerContainer}>
+      
+      {/* 1. Top Bar */}
+      <View style={styles.topBar}>
+        <Text style={styles.username}>@{profile?.username || 'Loading...'}</Text>
+        {isMe ? (
+           <TouchableOpacity onPress={logout}><Ionicons name="log-out-outline" size={26} color="#000" /></TouchableOpacity>
+        ) : (
+           <TouchableOpacity><Ionicons name="ellipsis-horizontal" size={26} color="#000" /></TouchableOpacity>
+        )}
+      </View>
 
-  const handleEditProfile = () => {
-    // @ts-ignore
-    navigation.navigate('EditProfile', { currentProfile: profile });
-  };
+      {/* 2. Avatar & Stats Row (Flex Layout) */}
+      <View style={styles.profileRow}>
+        <Image 
+          source={{ uri: profile?.profile_image_url ? `${API_URL}${profile.profile_image_url}` : 'https://via.placeholder.com/80' }} 
+          style={styles.avatar} 
+        />
+        
+        {/* Stats take remaining space and space evenly */}
+        <View style={styles.statsContainer}>
+            <View style={styles.statBox}>
+                <Text style={styles.statNum}>{posts.length}</Text>
+                <Text style={styles.statLabel}>Posts</Text>
+            </View>
+            <View style={styles.statBox}>
+                <Text style={styles.statNum}>120</Text>
+                <Text style={styles.statLabel}>Followers</Text>
+            </View>
+            <View style={styles.statBox}>
+                <Text style={styles.statNum}>85</Text>
+                <Text style={styles.statLabel}>Following</Text>
+            </View>
+        </View>
+      </View>
 
-  const handleDeletePost = async (postId: number) => {
-    try {
-      setProfile((prev: any) => ({ ...prev, posts: prev.posts.filter((p: any) => p.id !== postId) }));
-      await axios.delete(`${API_URL}/posts/${postId}`, { headers: { Authorization: `Bearer ${userToken}` } });
-    } catch (e) { fetchProfile(); }
-  };
+      {/* 3. Bio Section */}
+      <View style={styles.bioContainer}>
+        <Text style={styles.fullName}>{profile?.full_name}</Text>
+        <Text style={styles.bioText}>{profile?.bio || "Just vibing on PuPa 🎓"}</Text>
+        {profile?.college_name && (
+            <Text style={styles.collegeText}>🏫 {profile.college_name}</Text>
+        )}
+      </View>
 
-  if (loading) {
-    return <View style={styles.center}><ActivityIndicator size="large" color="#008080" /></View>;
-  }
+      {/* 4. Action Buttons */}
+      <View style={styles.actionRow}>
+        {isMe ? (
+            <TouchableOpacity 
+                style={styles.editBtn} 
+                // @ts-ignore
+                onPress={() => navigation.navigate('EditProfile')}
+            >
+                <Text style={styles.editBtnText}>Edit Profile</Text>
+            </TouchableOpacity>
+        ) : (
+            <>
+                <TouchableOpacity style={[styles.editBtn, styles.primaryBtn]}>
+                    <Text style={styles.primaryBtnText}>Follow</Text>
+                </TouchableOpacity>
+                <TouchableOpacity 
+                    style={[styles.editBtn, {flex: 1, marginLeft: 8}]}
+                    // @ts-ignore
+                    onPress={() => navigation.navigate('Chat', { receiverId: profile.id, receiverName: profile.username, receiverPic: profile.profile_image_url })}
+                >
+                    <Text style={styles.editBtnText}>Message</Text>
+                </TouchableOpacity>
+            </>
+        )}
+      </View>
+
+      {/* 5. TABS */}
+      <View style={styles.tabRow}>
+        <TouchableOpacity style={[styles.tabItem, activeTab === 'grid' && styles.activeTab]} onPress={() => setActiveTab('grid')}>
+            <Grid size={24} color={activeTab === 'grid' ? '#000' : '#ccc'} />
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.tabItem, activeTab === 'text' && styles.activeTab]} onPress={() => setActiveTab('text')}>
+            <AlignLeft size={24} color={activeTab === 'text' ? '#000' : '#ccc'} />
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.tabItem, activeTab === 'saved' && styles.activeTab]} onPress={() => setActiveTab('saved')}>
+            <Bookmark size={24} color={activeTab === 'saved' ? '#000' : '#ccc'} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const renderItem = ({ item }: { item: any }) => {
+    if (activeTab === 'grid') {
+        return (
+            <TouchableOpacity 
+              style={styles.gridItem}
+              // @ts-ignore
+              onPress={() => navigation.navigate('PostDetails', { post: item })}
+            >
+              <Image source={{ uri: `${API_URL}${item.image_url}` }} style={styles.gridImage} />
+            </TouchableOpacity>
+        );
+    } else {
+        return (
+            <TouchableOpacity 
+              style={styles.textCard}
+              // @ts-ignore
+              onPress={() => navigation.navigate('PostDetails', { post: item })}
+            >
+              <Text style={styles.textContent} numberOfLines={3}>{item.content}</Text>
+              <Text style={styles.textDate}>{new Date(item.created_at).toLocaleDateString()}</Text>
+            </TouchableOpacity>
+        );
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* HEADER */}
-      <View style={styles.navBar}>
-        {!isMyProfile ? (
-            <TouchableOpacity onPress={() => navigation.goBack()}>
-                <Ionicons name="arrow-back" size={24} color="#333" />
-            </TouchableOpacity>
-        ) : <View style={{width: 24}} />}
-        
-        <Text style={styles.navTitle}>@{profile?.username}</Text>
-        
-        <TouchableOpacity onPress={() => isMyProfile ? logout() : Alert.alert("Report", "Report this user?")}>
-            <Ionicons name={isMyProfile ? "log-out-outline" : "ellipsis-horizontal"} size={24} color="#333" />
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
-        
-        {/* PROFILE CARD */}
-        <View style={styles.header}>
-          <View style={styles.avatarContainer}>
-            {profile?.profile_image_url ? (
-               <Image source={{ uri: `${API_URL}${profile.profile_image_url}` }} style={styles.realAvatar} />
-            ) : (
-               <View style={styles.placeholderAvatar}>
-                   <Text style={styles.avatarText}>{profile?.username?.charAt(0).toUpperCase() || "U"}</Text>
-               </View>
-            )}
-          </View>
-          
-          <Text style={styles.name}>{profile?.full_name}</Text>
-          <Text style={styles.bio}>{profile?.bio || "No bio yet ✨"}</Text>
-          
-          {(profile?.college || profile?.partner_details) && (
-              <View style={styles.tagsRow}>
-                  {profile.college && <View style={styles.tag}><Text style={styles.tagText}>🎓 {profile.college}</Text></View>}
-                  {profile.partner_details && <View style={styles.tag}><Text style={styles.tagText}>📚 {profile.partner_details}</Text></View>}
-              </View>
-          )}
-
-          {/* Stats */}
-          <View style={styles.statsRow}>
-            <View style={styles.stat}><Text style={styles.statNumber}>{profile?.stats?.posts || 0}</Text><Text style={styles.statLabel}>Posts</Text></View>
-            <View style={styles.stat}><Text style={styles.statNumber}>{profile?.stats?.followers || 0}</Text><Text style={styles.statLabel}>Followers</Text></View>
-            <View style={styles.stat}><Text style={styles.statNumber}>{profile?.stats?.following || 0}</Text><Text style={styles.statLabel}>Following</Text></View>
-          </View>
-
-          {/* ACTION BUTTONS */}
-          <View style={styles.actionButtons}>
-            {isMyProfile ? (
-                <>
-                    <TouchableOpacity style={styles.primaryBtn} onPress={handleEditProfile}>
-                        <Text style={styles.primaryBtnText}>Edit Profile</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.secondaryBtn} onPress={() => Alert.alert("Share", "Link copied!")}>
-                        <Text style={styles.secondaryBtnText}>Share Profile</Text>
-                    </TouchableOpacity>
-                </>
-            ) : (
-                <>
-                    <TouchableOpacity style={[styles.primaryBtn, isFollowing && styles.followingBtn]} onPress={handleFollow}>
-                        <Text style={[styles.primaryBtnText, isFollowing && styles.followingBtnText]}>{isFollowing ? "Following" : "Follow"}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.secondaryBtn} onPress={handleMessage}>
-                        <Text style={styles.secondaryBtnText}>Message</Text>
-                    </TouchableOpacity>
-                </>
-            )}
-          </View>
-        </View>
-
-        {/* POSTS FEED */}
-        <View style={styles.feedContainer}>
-          {profile?.posts?.length > 0 ? (
-            profile.posts.map((post: any) => (
-              <PostCard 
-                key={post.id}
-                id={post.id}
-                username={profile.username}
-                time={timeAgo(post.created_at)}
-                ownerImage={profile.profile_image_url}
-                content={post.content}
-                likes={post.likes_count}
-                comments={post.comments_count}
-                shoutouts={post.shoutouts_count}
-                isLiked={post.is_liked}
-                hasImage={!!post.image_url}
-                imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
-                hasLocation={!!post.location_lat}
-                locationName={post.location_name}
-                // 🟢 PASSING STRICT BOOLEAN
-                isOwner={!!isMyProfile} 
-                onDelete={() => handleDeletePost(post.id)}
-                onPraise={() => {}} onComment={() => {}} onShoutout={() => {}} onShare={() => {}} onOptions={() => {}}
-              />
-            ))
-          ) : (
-            <Text style={styles.emptyText}>No posts yet.</Text>
-          )}
-        </View>
-      </ScrollView>
+      {loading ? (
+        <View style={styles.center}><ActivityIndicator size="large" color="#008080" /></View>
+      ) : (
+        <FlatList
+          data={getActiveData()}
+          keyExtractor={(item) => item.id.toString()}
+          numColumns={activeTab === 'grid' ? 3 : 1}
+          key={activeTab} 
+          renderItem={renderItem}
+          ListHeaderComponent={ListHeader}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+                <Text style={{color:'#ccc'}}>No posts here yet.</Text>
+            </View>
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
+  container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 35 : 0 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  navBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
-  navTitle: { fontSize: 16, fontWeight: 'bold' },
-  header: { alignItems: 'center', padding: 20 },
-  avatarContainer: { marginBottom: 15 },
-  realAvatar: { width: 90, height: 90, borderRadius: 45, borderWidth: 1, borderColor: '#eee' },
-  placeholderAvatar: { width: 90, height: 90, borderRadius: 45, backgroundColor: '#e0f2f1', justifyContent: 'center', alignItems: 'center' },
-  avatarText: { fontSize: 36, color: '#008080', fontWeight: 'bold' },
-  name: { fontSize: 20, fontWeight: '800', color: '#333', marginBottom: 4 },
-  bio: { fontSize: 14, color: '#444', textAlign: 'center', lineHeight: 20, maxWidth: '80%' },
-  tagsRow: { flexDirection: 'row', marginTop: 10, flexWrap: 'wrap', justifyContent: 'center' },
-  tag: { backgroundColor: '#f5f5f5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, marginHorizontal: 4, marginBottom: 4 },
-  tagText: { fontSize: 12, color: '#666', fontWeight: '500' },
-  statsRow: { flexDirection: 'row', justifyContent: 'space-around', width: '100%', marginVertical: 20, paddingHorizontal: 20 },
-  stat: { alignItems: 'center' },
-  statNumber: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-  statLabel: { fontSize: 12, color: '#888' },
-  actionButtons: { flexDirection: 'row', width: '100%', paddingHorizontal: 10 },
-  primaryBtn: { flex: 1, backgroundColor: '#008080', paddingVertical: 10, borderRadius: 8, alignItems: 'center', marginRight: 10 },
-  primaryBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 14 },
-  secondaryBtn: { flex: 1, backgroundColor: '#fff', borderWidth: 1, borderColor: '#ccc', paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
-  secondaryBtnText: { color: '#333', fontWeight: 'bold', fontSize: 14 },
-  followingBtn: { backgroundColor: '#e0f2f1', borderWidth: 1, borderColor: '#008080' },
-  followingBtnText: { color: '#008080' },
-  feedContainer: { backgroundColor: '#fff', flex: 1 },
-  emptyText: { textAlign: 'center', color: '#999', marginTop: 30 },
+  
+  headerContainer: { paddingHorizontal: 20, paddingTop: 10, backgroundColor: '#fff' },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
+  username: { fontSize: 22, fontWeight: '800', color: '#000' },
+  
+  // NEW FLEX LAYOUT
+  profileRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 15 },
+  avatar: { width: 86, height: 86, borderRadius: 43 },
+  statsContainer: { flex: 1, flexDirection: 'row', justifyContent: 'space-around', marginLeft: 20 },
+  statBox: { alignItems: 'center' },
+  statNum: { fontSize: 18, fontWeight: 'bold', color: '#000' },
+  statLabel: { fontSize: 13, color: '#666' },
+  
+  bioContainer: { marginBottom: 20 },
+  fullName: { fontWeight: 'bold', fontSize: 16, marginBottom: 4 },
+  bioText: { color: '#333', fontSize: 14, lineHeight: 20 },
+  collegeText: { color: '#008080', fontSize: 13, marginTop: 4, fontWeight: '500' },
+  
+  actionRow: { flexDirection: 'row', marginBottom: 20 },
+  editBtn: { flex: 1, backgroundColor: '#f0f0f0', paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
+  editBtnText: { fontWeight: '600', color: '#000', fontSize: 14 },
+  primaryBtn: { backgroundColor: '#008080', flex: 1, marginRight: 8 },
+  primaryBtnText: { fontWeight: '600', color: '#fff', fontSize: 14 },
+  
+  tabRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#eee' },
+  tabItem: { flex: 1, alignItems: 'center', paddingVertical: 12 },
+  activeTab: { borderBottomWidth: 2, borderBottomColor: '#000' },
+  
+  gridItem: { width: width / 3, height: width / 3, borderColor: '#fff', borderWidth: 1 },
+  gridImage: { width: '100%', height: '100%' },
+  
+  textCard: { padding: 20, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  textContent: { fontSize: 16, marginBottom: 8, lineHeight: 22 },
+  textDate: { fontSize: 12, color: '#999' },
+  
+  empty: { padding: 50, alignItems: 'center' }
 });

@@ -4,10 +4,10 @@ import {
   ScrollView, Platform, Alert, RefreshControl, ActivityIndicator, Share
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { Heart, MessageCircle } from 'lucide-react-native'; // <--- NEW ICONS
+import { Heart, MessageCircle } from 'lucide-react-native'; 
 import axios from 'axios';
 import PostCard from '../components/PostCard';
-import TrendingPill from '../components/TrendingPill';
+import TrendingPill from '../components/TrendingPill'; // Import remains same
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { timeAgo } from '../utils/timeAgo';
 import { API_URL } from '../config';
@@ -41,7 +41,6 @@ export default function HomeScreen() {
   // ACTIONS
   const handlePraise = async (postId: number) => {
     try {
-      // Optimistic Update
       setPosts(currentPosts => 
         currentPosts.map(p => 
           p.id === postId ? { ...p, is_liked: !p.is_liked, likes_count: p.is_liked ? p.likes_count - 1 : p.likes_count + 1 } : p
@@ -91,7 +90,6 @@ export default function HomeScreen() {
     try { await Share.share({ message: `Check this out: ${content}` }); } catch (e) {}
   };
 
-  // --- NAVIGATION HANDLERS ---
   const handleInboxPress = () => {
     // @ts-ignore
     navigation.navigate('Inbox');
@@ -102,34 +100,29 @@ export default function HomeScreen() {
     navigation.navigate('Notifications');
   };
 
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "Good Morning,";
-    if (hour < 16) return "Good Afternoon,";
-    return "Good Evening,";
-  };
-
   return (
     <SafeAreaView style={styles.container}>
+      {/* HEADER RE-DESIGN */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>{getGreeting()}</Text>
-          <Text style={styles.username}>@{userData?.username || "Guest"}</Text>
-        </View>
+        {/* Left: Branding */}
+        <Text style={styles.brandText}>PuPa</Text>
+
+        {/* Center: Dynamic Trending Pill */}
+        <TrendingPill compact={true} />
+
+        {/* Right: Icons */}
         <View style={styles.headerIcons}>
-          {/* NOTIFICATION BUTTON */}
           <TouchableOpacity style={styles.iconBtn} onPress={handleNotificationPress}>
-            <Heart size={28} color="#333" strokeWidth={2} />
+            <Heart size={26} color="#333" strokeWidth={2} />
           </TouchableOpacity>
           
-          {/* INBOX BUTTON */}
           <TouchableOpacity style={styles.iconBtn} onPress={handleInboxPress}>
-            <MessageCircle size={28} color="#333" strokeWidth={2} />
+            <MessageCircle size={26} color="#333" strokeWidth={2} />
           </TouchableOpacity>
         </View>
       </View>
 
-      <TrendingPill />
+      {/* Note: Removed the old TrendingPill from here */}
 
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color="#008080" /></View>
@@ -184,11 +177,23 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 15, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
-  greeting: { fontSize: 14, color: '#666' },
-  username: { fontSize: 20, fontWeight: 'bold', color: '#008080' },
+  header: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    paddingHorizontal: 20, 
+    paddingBottom: 15, 
+    borderBottomWidth: 1, 
+    borderBottomColor: '#f0f0f0' 
+  },
+  brandText: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#008080',
+    letterSpacing: -1, // Tight tracking for modern logo feel
+  },
   headerIcons: { flexDirection: 'row' },
-  iconBtn: { marginLeft: 20 },
+  iconBtn: { marginLeft: 15 },
   feed: { flexGrow: 1, backgroundColor: '#f8f8f8' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });

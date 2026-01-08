@@ -8,29 +8,30 @@ import { useAuth } from '../context/AuthContext';
 // --- THE HYPE DICTIONARY ---
 const HYPE_PHRASES = {
   college: [
-    "{name} is killing it! 🚀",
-    "{name} students woke up 😳",
-    "Big W for {name} today 🏆",
-    "{name} is taking over 😤",
-    "Anyone from {name}? 👀"
+    "{name} is 🚀",
+    "{name} woke up 😳",
+    "Big W for {name} 🏆",
+    "{name} taking over 😤",
+    "Rep {name}? 👀"
   ],
   location: [
-    "Everyone's at {name} ✨",
-    "{name} is the main character 📍",
-    "Meet up at {name}? 🤝",
-    "{name} is popping off 🔥",
-    "Vibes at {name} are immaculate 🌊"
+    "All at {name} ✨",
+    "{name} is the MC 📍",
+    "Meet at {name}? 🤝",
+    "{name} popping 🔥",
+    "Vibes at {name} 🌊"
   ],
   topic: [
-    "{name} is trending everywhere 📈",
-    "Spilling tea on {name} ☕",
-    "We need to talk about {name} 🗣️",
-    "{name} got everyone talking 🤯",
-    "Living for {name} rn 💅"
+    "{name} trending 📈",
+    "Tea on {name} ☕",
+    "Talk about {name} 🗣️",
+    "{name} is wild 🤯",
+    "Living for {name} 💅"
   ]
 };
 
-export default function TrendingPill() {
+// New Prop: compact
+export default function TrendingPill({ compact = false }: { compact?: boolean }) {
   const { userToken } = useAuth();
   const [trends, setTrends] = useState<any[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -47,21 +48,13 @@ export default function TrendingPill() {
         const raw = res.data;
         const formattedData = [];
 
-        if (raw.hotspot) {
-            formattedData.push({ type: 'location', name: raw.hotspot, count: 100 });
-        }
-        if (raw.college) {
-            formattedData.push({ type: 'college', name: raw.college, count: 100 });
-        }
+        if (raw.hotspot) formattedData.push({ type: 'location', name: raw.hotspot, count: 100 });
+        if (raw.college) formattedData.push({ type: 'college', name: raw.college, count: 100 });
         if (raw.topics && Array.isArray(raw.topics)) {
-            raw.topics.forEach((t: any) => {
-                formattedData.push({ type: 'topic', name: t.name, count: t.count });
-            });
+            raw.topics.forEach((t: any) => formattedData.push({ type: 'topic', name: t.name, count: t.count }));
         }
 
-        if (formattedData.length > 0) {
-            setTrends(formattedData);
-        }
+        if (formattedData.length > 0) setTrends(formattedData);
       } catch (e) {
         console.log("Trending Error", e);
       }
@@ -93,21 +86,18 @@ export default function TrendingPill() {
     return () => clearInterval(interval);
   }, [trends]);
 
-  // 3. Helper to generate the text
   const getDisplayContent = (item: any) => {
-    if (!item) return { text: "Loading Pulse...", IconComponent: Zap };
+    if (!item) return { text: "Loading...", IconComponent: Zap };
 
     const type = item.type as keyof typeof HYPE_PHRASES;
     const templates = HYPE_PHRASES[type] || HYPE_PHRASES['topic'];
-    
     const hash = item.name.length + (item.count || 0); 
     const template = templates[hash % templates.length];
     
+    // Shorten text for header
     const text = template.replace("{name}", item.name.replace('#', ''));
     
-    // FIX: Explicitly type this as 'any' to satisfy TypeScript
     let IconComponent: any = Flame;
-    
     if (type === 'college') IconComponent = GraduationCap;
     if (type === 'location') IconComponent = Flame;
     if (type === 'topic') IconComponent = Hash;
@@ -121,15 +111,15 @@ export default function TrendingPill() {
   const { text, IconComponent } = getDisplayContent(currentItem);
 
   return (
-    <View style={styles.container}>
-      <Animated.View style={[styles.pill, { opacity: fadeAnim }]}>
+    <View style={[styles.container, compact && styles.compactContainer]}>
+      <Animated.View style={[styles.pill, compact && styles.compactPill, { opacity: fadeAnim }]}>
         <IconComponent 
-          size={16} 
+          size={compact ? 20 : 16} 
           color="#008080" 
-          style={{marginRight: 8}}
+          style={{marginRight: 6}}
           strokeWidth={2.5}
         />
-        <Text style={styles.text}>
+        <Text style={[styles.text, compact && styles.compactText]} numberOfLines={1}>
           {text}
         </Text>
       </Animated.View>
@@ -143,6 +133,12 @@ const styles = StyleSheet.create({
     marginTop: 15,
     marginBottom: 5,
     zIndex: 10
+  },
+  compactContainer: {
+    marginTop: 0,
+    marginBottom: 0,
+    flex: 1, // Take available space
+    marginHorizontal: 10,
   },
   pill: {
     flexDirection: 'row',
@@ -159,10 +155,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E0F2F1'
   },
+  compactPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    elevation: 0, // Flat look for header
+    backgroundColor: '#F0FDFD', // Very light teal
+    borderColor: '#B2DFDB',
+  },
   text: {
     color: '#004D40',
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.3
+  },
+  compactText: {
+    fontSize: 13,
   }
 });

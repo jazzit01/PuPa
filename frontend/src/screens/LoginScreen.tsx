@@ -5,9 +5,7 @@ import {
 } from 'react-native';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext'; 
-
-// ⚠️ IMPORTANT: CHANGE THIS TO YOUR LAPTOP IP!
-const API_URL = 'http://10.67.94.150:8000'; 
+import { API_URL } from '../config';
 
 interface Props {
   onNavigate: (screen: 'login' | 'signup') => void;

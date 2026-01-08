@@ -6,9 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import { useNavigation } from '@react-navigation/native'; // <--- 1. Import Navigation Hook
-
-// ⚠️ REPLACE WITH YOUR LAPTOP IP
-const API_URL = 'http://10.67.94.150:8000'; 
+import { API_URL } from '../config'; 
 
 export default function ExploreScreen() {
   const [query, setQuery] = useState('');

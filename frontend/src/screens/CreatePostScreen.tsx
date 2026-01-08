@@ -9,9 +9,7 @@ import axios from 'axios';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker'; // <--- NEW TOOL
 import { useAuth } from '../context/AuthContext';
-
-// ⚠️ REPLACE WITH YOUR LAPTOP IP
-const API_URL = 'http://10.67.94.150:8000'; 
+import { API_URL } from '../config';
 
 export default function CreatePostScreen({ navigation }: any) {
   const [content, setContent] = useState('');

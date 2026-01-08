@@ -6,9 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
-
-// ⚠️ REPLACE WITH YOUR LAPTOP IP
-const API_URL = 'http://10.67.94.150:8000'; 
+import { API_URL } from '../config';
 
 // PUNE DEFAULT
 const PUNE_REGION = {

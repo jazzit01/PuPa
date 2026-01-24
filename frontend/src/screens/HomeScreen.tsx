@@ -7,14 +7,19 @@ import { useAuth } from '../context/AuthContext';
 import { Heart, MessageCircle } from 'lucide-react-native'; 
 import axios from 'axios';
 import PostCard from '../components/PostCard';
-import TrendingPill from '../components/TrendingPill'; // Import remains same
+import TrendingPill from '../components/TrendingPill'; 
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { timeAgo } from '../utils/timeAgo';
 import { API_URL } from '../config';
+import { useUnread } from '../context/UnreadContext';
 
 export default function HomeScreen() {
   const { userData, userToken } = useAuth();
   const navigation = useNavigation();
+  
+  // Get Badge Counts
+  const { unreadChat, unreadNotif } = useUnread();
+
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -38,7 +43,7 @@ export default function HomeScreen() {
 
   const onRefresh = () => { setRefreshing(true); fetchPosts(); };
 
-  // ACTIONS
+  // --- HANDLERS ---
   const handlePraise = async (postId: number) => {
     try {
       setPosts(currentPosts => 
@@ -102,27 +107,34 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* HEADER RE-DESIGN */}
       <View style={styles.header}>
-        {/* Left: Branding */}
         <Text style={styles.brandText}>PuPa</Text>
-
-        {/* Center: Dynamic Trending Pill */}
         <TrendingPill compact={true} />
 
-        {/* Right: Icons */}
         <View style={styles.headerIcons}>
+          {/* ACTIVITY ICON (DOT BADGE) */}
           <TouchableOpacity style={styles.iconBtn} onPress={handleNotificationPress}>
-            <Heart size={26} color="#333" strokeWidth={2} />
+            <View>
+              <Heart size={26} color="#333" strokeWidth={2} />
+              {unreadNotif > 0 && <View style={styles.dotBadge} />}
+            </View>
           </TouchableOpacity>
           
+          {/* CHAT ICON (NUMBER BADGE) */}
           <TouchableOpacity style={styles.iconBtn} onPress={handleInboxPress}>
-            <MessageCircle size={26} color="#333" strokeWidth={2} />
+            <View>
+              <MessageCircle size={26} color="#333" strokeWidth={2} />
+              {unreadChat > 0 && (
+                <View style={styles.numberBadge}>
+                  <Text style={styles.badgeText}>
+                    {unreadChat > 99 ? '99+' : unreadChat}
+                  </Text>
+                </View>
+              )}
+            </View>
           </TouchableOpacity>
         </View>
       </View>
-
-      {/* Note: Removed the old TrendingPill from here */}
 
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color="#008080" /></View>
@@ -153,12 +165,10 @@ export default function HomeScreen() {
                 imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
                 hasLocation={!!post.location_lat} 
                 locationName={post.location_name}
-
-                onUserPress={() => {
+                onUserPress={() => { 
                     // @ts-ignore
-                    navigation.navigate('UserProfile', { userId: post.owner.id })
+                    navigation.navigate('UserProfile', { userId: post.owner.id }) 
                 }}
-                
                 onOptions={() => handleOptions(post)}
                 onPraise={() => handlePraise(post.id)}
                 // @ts-ignore
@@ -186,14 +196,37 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, 
     borderBottomColor: '#f0f0f0' 
   },
-  brandText: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#008080',
-    letterSpacing: -1, // Tight tracking for modern logo feel
-  },
+  brandText: { fontSize: 24, fontWeight: '900', color: '#008080', letterSpacing: -1 },
   headerIcons: { flexDirection: 'row' },
   iconBtn: { marginLeft: 15 },
   feed: { flexGrow: 1, backgroundColor: '#f8f8f8' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+
+  // [PuPa FIX] NEW BADGE STYLES
+  dotBadge: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#FF3B30',
+    borderWidth: 1.5,
+    borderColor: '#fff',
+  },
+  numberBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -6,
+    backgroundColor: '#FF3B30',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: '#fff',
+  },
+  badgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold' }
 });

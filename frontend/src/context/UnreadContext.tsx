@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useAuth } from './AuthContext';
 import { API_URL } from '../config';
 
+// Define the shape of our context data
 interface UnreadContextData {
   unreadChat: number;
   unreadNotif: number;
@@ -13,26 +14,41 @@ const UnreadContext = createContext<UnreadContextData>({} as UnreadContextData);
 
 export const UnreadProvider = ({ children }: any) => {
   const { userToken } = useAuth();
+  
+  // State to hold the badge numbers
   const [unreadChat, setUnreadChat] = useState(0);
   const [unreadNotif, setUnreadNotif] = useState(0);
 
+  // [PuPa LOGIC] Function to fetch current counts from Backend
   const fetchCounts = async () => {
-    if (!userToken) return;
+    if (!userToken) return; // Don't fetch if not logged in
+
     try {
-      const chatRes = await axios.get(`${API_URL}/chat/unread_count`, { headers: { Authorization: `Bearer ${userToken}` }});
+      // 1. Fetch Chat Count
+      const chatRes = await axios.get(`${API_URL}/chat/unread_count`, { 
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
       setUnreadChat(chatRes.data.count);
       
-      // For Notifications, since we don't have is_read in DB yet, we can skip or implement later.
-      // const notifRes = await axios.get(`${API_URL}/users/notifications/unread_count`, ...);
-      // setUnreadNotif(notifRes.data.count);
+      // 2. Fetch Notification Count
+      const notifRes = await axios.get(`${API_URL}/notifications/unread_count`, { 
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
+      setUnreadNotif(notifRes.data.count);
+
     } catch (e) {
-      // silent fail
+      // Silent fail: If this fails, we just don't show badges. 
+      // We don't want to crash the app over a red dot.
+      console.log("Badge fetch error (silenced)");
     }
   };
 
   useEffect(() => {
     fetchCounts();
-    const interval = setInterval(fetchCounts, 5000); // Check every 5s
+    
+    // [PuPa LOGIC] Poll every 3 seconds to keep badges fresh
+    const interval = setInterval(fetchCounts, 3000); 
+    
     return () => clearInterval(interval);
   }, [userToken]);
 

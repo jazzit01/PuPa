@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  SafeAreaView, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, Keyboard 
+  SafeAreaView, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, Keyboard, Share 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
@@ -11,7 +11,7 @@ import { timeAgo } from '../utils/timeAgo';
 import { API_URL } from '../config';
 
 export default function PostDetailsScreen({ route, navigation }: any) {
-  const { userToken } = useAuth();
+  const { userToken, userData } = useAuth();
   
   // Handle both scenarios: Passed Object OR Passed ID
   const initialPost = route.params?.post;
@@ -20,6 +20,10 @@ export default function PostDetailsScreen({ route, navigation }: any) {
   const [post, setPost] = useState<any>(initialPost || null);
   const [comments, setComments] = useState<any[]>([]);
   const [newComment, setNewComment] = useState('');
+
+  const [replyToCommentId, setReplyToCommentId] = useState<number | null>(null);
+  const [replyToUsername, setReplyToUsername] = useState<string | null>(null);
+  
   const [loading, setLoading] = useState(!initialPost); // Load if no data yet
   const [sending, setSending] = useState(false);
 
@@ -57,9 +61,11 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     setSending(true);
     try {
       await axios.post(`${API_URL}/posts/${postId}/comment`, 
-        { content: newComment },
+        { content: newComment, parent_id: replyToCommentId },
         { headers: { Authorization: `Bearer ${userToken}` } }
       );
+      setReplyToCommentId(null);
+      setReplyToUsername(null);
       setNewComment('');
       Keyboard.dismiss();
       fetchData(); // Refresh list
@@ -135,14 +141,77 @@ export default function PostDetailsScreen({ route, navigation }: any) {
           renderItem={({ item }) => (
             <View style={styles.commentItem}>
               <View style={styles.avatarSmall}>
-                <Text style={styles.avatarTextSmall}>{item.username?.charAt(0).toUpperCase() || "U"}</Text>
+                <Text style={styles.avatarTextSmall}>
+                  {item.username?.charAt(0).toUpperCase() || "U"}
+                </Text>
               </View>
+
               <View style={styles.commentBubble}>
-                <View style={{flexDirection:'row', justifyContent:'space-between'}}>
-                    <Text style={styles.commentUser}>@{item.username}</Text>
-                    <Text style={styles.commentTime}>{timeAgo(item.created_at)}</Text>
+                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                  <Text style={styles.commentUser}>@{item.username}</Text>
+                  <Text style={styles.commentTime}>{timeAgo(item.created_at)}</Text>
                 </View>
+
                 <Text style={styles.commentText}>{item.content}</Text>
+
+                {/* ✅ ACTIONS ROW (Praise / Reply / Remove) */}
+                <View style={styles.commentActionsRow}>
+                  {/* 🔥 PRAISE */}
+                  <TouchableOpacity
+                    style={styles.commentActionBtn}
+                    onPress={async () => {
+                      try {
+                        if (item.is_liked) {
+                          await axios.delete(
+                            `${API_URL}/posts/comments/${item.id}/praise`,
+                            { headers: { Authorization: `Bearer ${userToken}` } }
+                          );
+                        } else {
+                          await axios.post(
+                            `${API_URL}/posts/comments/${item.id}/praise`,
+                            {},
+                            { headers: { Authorization: `Bearer ${userToken}` } }
+                          );
+                        }
+                        fetchData();
+                      } catch {
+                        Alert.alert("Error", "Could not praise this comment");
+                      }
+                    }}
+                  >
+                    <Text style={styles.commentActionText}>🔥 {item.likes_count || 0}</Text>
+                  </TouchableOpacity>
+
+                  {/* 💬 REPLY */}
+                  <TouchableOpacity
+                    style={styles.commentActionBtn}
+                    onPress={() => {
+                      setReplyToCommentId(item.id);
+                      setReplyToUsername(item.username);
+                    }}
+                  >
+                    <Text style={styles.commentActionText}>Reply</Text>
+                  </TouchableOpacity>
+
+                  {/* 🧹 REMOVE */}
+                  <TouchableOpacity
+                    style={styles.commentActionBtn}
+                    onPress={async () => {
+                      try {
+                        await axios.delete(`${API_URL}/posts/comments/${item.id}`, {
+                          headers: { Authorization: `Bearer ${userToken}` },
+                        });
+                        fetchData();
+                      } catch {
+                        Alert.alert("Not allowed", "You can’t remove this comment");
+                      }
+                    }}
+                  >
+                    <Text style={[styles.commentActionText, { color: "red" }]}>
+                      Remove
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
           )}
@@ -184,4 +253,7 @@ const styles = StyleSheet.create({
   emptyText: { textAlign: 'center', color: '#999', marginTop: 20 },
   inputBar: { flexDirection: 'row', alignItems: 'center', padding: 10, borderTopWidth: 1, borderTopColor: '#f0f0f0', backgroundColor: '#fff' },
   input: { flex: 1, backgroundColor: '#f0f2f5', borderRadius: 20, paddingHorizontal: 15, paddingVertical: 10, marginRight: 10, maxHeight: 100 },
+  commentActionsRow: {  flexDirection: "row",  gap: 16,  marginTop: 8,  alignItems: "center",},
+  commentActionBtn: {  paddingVertical: 4,},
+  commentActionText: {  fontSize: 13,  color: "#444",  fontWeight: "600",},
 });

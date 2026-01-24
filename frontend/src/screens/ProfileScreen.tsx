@@ -16,6 +16,7 @@ export default function ProfileScreen({ route }: any) {
   const { userData, userToken, logout } = useAuth();
   const navigation = useNavigation();
   
+  // Logic: If no userId passed, it's ME.
   const targetUserId = route?.params?.userId || userData?.user_id;
   const isMe = !route?.params?.userId || route?.params?.userId === userData?.user_id;
 
@@ -27,11 +28,14 @@ export default function ProfileScreen({ route }: any) {
 
   const fetchProfile = async () => {
     try {
+      // 1. Get Profile Info (Stats, Bio, etc.)
       const userRes = await axios.get(`${API_URL}/users/${targetUserId}`, {
         headers: { Authorization: `Bearer ${userToken}` }
       });
       setProfile(userRes.data);
 
+      // 2. Get All Posts (Filter for this user)
+      // Note: Ideally backend should have /users/{id}/posts, but this works for now
       const feedRes = await axios.get(`${API_URL}/posts/feed`, {
         headers: { Authorization: `Bearer ${userToken}` }
       });
@@ -52,7 +56,7 @@ export default function ProfileScreen({ route }: any) {
   // DATA SEGMENTATION
   const imagePosts = posts.filter(p => p.image_url);
   const textPosts = posts.filter(p => !p.image_url);
-  const savedPosts: any[] = []; 
+  const savedPosts: any[] = []; // Future feature
 
   const getActiveData = () => {
     if (activeTab === 'grid') return imagePosts;
@@ -74,25 +78,25 @@ export default function ProfileScreen({ route }: any) {
         )}
       </View>
 
-      {/* 2. Avatar & Stats Row (Flex Layout) */}
+      {/* 2. Avatar & Stats Row */}
       <View style={styles.profileRow}>
         <Image 
           source={{ uri: profile?.profile_image_url ? `${API_URL}${profile.profile_image_url}` : 'https://via.placeholder.com/80' }} 
           style={styles.avatar} 
         />
         
-        {/* Stats take remaining space and space evenly */}
+        {/* [PuPa FIX] Real Stats from Backend */}
         <View style={styles.statsContainer}>
             <View style={styles.statBox}>
-                <Text style={styles.statNum}>{posts.length}</Text>
+                <Text style={styles.statNum}>{profile?.stats?.posts || 0}</Text>
                 <Text style={styles.statLabel}>Posts</Text>
             </View>
             <View style={styles.statBox}>
-                <Text style={styles.statNum}>120</Text>
+                <Text style={styles.statNum}>{profile?.stats?.followers || 0}</Text>
                 <Text style={styles.statLabel}>Followers</Text>
             </View>
             <View style={styles.statBox}>
-                <Text style={styles.statNum}>85</Text>
+                <Text style={styles.statNum}>{profile?.stats?.following || 0}</Text>
                 <Text style={styles.statLabel}>Following</Text>
             </View>
         </View>
@@ -112,20 +116,22 @@ export default function ProfileScreen({ route }: any) {
         {isMe ? (
             <TouchableOpacity 
                 style={styles.editBtn} 
+                // [CRASH WARNING] If this crashes, 'EditProfile' is missing in App.tsx
                 // @ts-ignore
-                onPress={() => navigation.navigate('EditProfile')}
+                onPress={() => navigation.navigate('EditProfile', { existingProfile: profile })}
             >
                 <Text style={styles.editBtnText}>Edit Profile</Text>
             </TouchableOpacity>
         ) : (
             <>
+                {/* We use UserProfileScreen for others, so this is just a fallback UI */}
                 <TouchableOpacity style={[styles.editBtn, styles.primaryBtn]}>
                     <Text style={styles.primaryBtnText}>Follow</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                     style={[styles.editBtn, {flex: 1, marginLeft: 8}]}
                     // @ts-ignore
-                    onPress={() => navigation.navigate('Chat', { receiverId: profile.id, receiverName: profile.username, receiverPic: profile.profile_image_url })}
+                    onPress={() => navigation.navigate('Chat', { otherUserId: profile.id, otherUsername: profile.username })}
                 >
                     <Text style={styles.editBtnText}>Message</Text>
                 </TouchableOpacity>
@@ -205,7 +211,7 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   username: { fontSize: 22, fontWeight: '800', color: '#000' },
   
-  // NEW FLEX LAYOUT
+  // FLEX LAYOUT
   profileRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 15 },
   avatar: { width: 86, height: 86, borderRadius: 43 },
   statsContainer: { flex: 1, flexDirection: 'row', justifyContent: 'space-around', marginLeft: 20 },

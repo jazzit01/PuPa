@@ -14,6 +14,22 @@ class UserOut(BaseModel):
 # 2. Comments
 class CommentCreate(BaseModel):
     content: str
+    parent_id: int | None = None
+
+class CommentOut(BaseModel):
+    id: int
+    content: str
+    username: str
+    user_id: int
+    created_at: datetime
+    parent_id: int | None = None
+    likes_count: int = 0
+    is_liked: bool = False
+    replies: list["CommentOut"] = []
+
+    class Config:
+        from_attributes = True
+
 
 class CommentResponse(BaseModel):
     id: int
@@ -56,3 +72,4 @@ class PostResponse(BaseModel):
 
 # Resolve circular reference
 PostResponse.model_rebuild()
+CommentOut.model_rebuild()

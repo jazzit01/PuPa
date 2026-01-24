@@ -69,8 +69,12 @@ export default function PostCard(props: PostCardProps) {
       {/* REST OF THE COMPONENT (Same as before) */}
       {props.content && <Text style={styles.content}>{props.content}</Text>}
       {props.hasImage && props.imageUrl && (
-        <Image source={{ uri: props.imageUrl }} style={styles.postImage} resizeMode="cover" />
+        <Image source={{ uri: props.imageUrl.startsWith("http://") ||
+          props.imageUrl.startsWith("https://")? props.imageUrl: `${API_URL}${props.imageUrl}`,
+        }}
+      style={styles.postImage}resizeMode="cover"/>
       )}
+
       {props.originalPost && (
         <View style={styles.repostWrapper}>
           <View style={styles.repostContainer}>
@@ -80,7 +84,10 @@ export default function PostCard(props: PostCardProps) {
               </View>
               {props.originalPost.content && <Text style={styles.repostContent}>{props.originalPost.content}</Text>}
               {props.originalPost.full_image_url && (
-                  <Image source={{ uri: props.originalPost.full_image_url }} style={styles.repostImage} />
+                <Image
+                  source={{ uri:props.originalPost.full_image_url.startsWith("http://") ||
+                      props.originalPost.full_image_url.startsWith("https://")? props.originalPost.full_image_url: `${API_URL}${props.originalPost.full_image_url}`,
+                  }}style={styles.repostImage}/>
               )}
           </View>
         </View>

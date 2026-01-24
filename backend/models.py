@@ -32,8 +32,6 @@ class User(Base):
     sent_messages = relationship("Message", foreign_keys="Message.sender_id", back_populates="sender")
     received_messages = relationship("Message", foreign_keys="Message.receiver_id", back_populates="receiver")
     
-    # --- FIXED LINE BELOW ---
-    # We specify foreign_keys="Notification.receiver_id" so SQLAlchemy knows which path to take
     notifications = relationship(
         "Notification", 
         back_populates="receiver", 
@@ -65,13 +63,28 @@ class Like(Base):
 
 class Comment(Base):
     __tablename__ = "comments"
+
     id = Column(Integer, primary_key=True, index=True)
+
+    parent_id = Column(Integer, ForeignKey("comments.id"), nullable=True)
+    parent = relationship("Comment", remote_side=[id], backref="replies")
+
     content = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     user_id = Column(Integer, ForeignKey("users.id"))
     post_id = Column(Integer, ForeignKey("posts.id"))
+
     user = relationship("User", back_populates="comments")
     post = relationship("Post", back_populates="comments")
+
+
+class CommentLike(Base):
+    __tablename__ = "comment_likes"
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    comment_id = Column(Integer, ForeignKey("comments.id"), primary_key=True)
+
+    user = relationship("User")
+    comment = relationship("Comment")
 
 class Follow(Base):
     __tablename__ = "follows"
@@ -91,11 +104,9 @@ class Message(Base):
     sender = relationship("User", foreign_keys=[sender_id], back_populates="sent_messages")
     receiver = relationship("User", foreign_keys=[receiver_id], back_populates="received_messages")
 
-    # --- NEW FIELDS FOR PRO FEATURES ---
     deleted_by_sender = Column(Boolean, default=False)
     deleted_by_receiver = Column(Boolean, default=False)
     
-    # Reply Logic (Self-referential)
     reply_to_id = Column(Integer, ForeignKey("messages.id"), nullable=True)
     reply_to = relationship("Message", remote_side=[id])
 
@@ -105,15 +116,14 @@ class Notification(Base):
     type = Column(String, nullable=False) # "like", "comment", "follow"
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     
-    # Who gets the alert?
+    # [PuPa FIX] ADDED THIS MISSING COLUMN
+    is_read = Column(Boolean, default=False)
+
     receiver_id = Column(Integer, ForeignKey("users.id"))
     receiver = relationship("User", foreign_keys=[receiver_id], back_populates="notifications")
     
-    # Who caused it?
     sender_id = Column(Integer, ForeignKey("users.id"))
     sender = relationship("User", foreign_keys=[sender_id])
     
-    # Optional: Which post was it?
     post_id = Column(Integer, ForeignKey("posts.id"), nullable=True)
-    # 👇 THIS WAS MISSING 👇
     post = relationship("Post")

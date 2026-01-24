@@ -12,17 +12,19 @@ import { API_URL } from '../config';
 const COLLEGES = ["MIT Pune", "COEP", "Symbiosis", "Sinhgad", "PICT", "VIIT", "Modern College", "Other"];
 
 export default function EditProfileScreen({ route, navigation }: any) {
-  const { currentProfile } = route.params;
+  // [PuPa FIX] 1. Match the name sent from ProfileScreen ('existingProfile')
+  const { existingProfile } = route.params || {}; 
   const { userToken } = useAuth();
   
-  const [fullName, setFullName] = useState(currentProfile?.full_name || '');
-  const [username, setUsername] = useState(currentProfile?.username || '');
-  const [bio, setBio] = useState(currentProfile?.bio || '');
-  const [college, setCollege] = useState(currentProfile?.college || 'Select Campus');
-  const [course, setCourse] = useState(currentProfile?.partner_details || ''); 
+  // Use 'existingProfile' for initial state
+  const [fullName, setFullName] = useState(existingProfile?.full_name || '');
+  const [username, setUsername] = useState(existingProfile?.username || '');
+  const [bio, setBio] = useState(existingProfile?.bio || '');
+  const [college, setCollege] = useState(existingProfile?.college_name || 'Select Campus'); // Fixed: college_name
+  const [course, setCourse] = useState(existingProfile?.partner_details || ''); 
   
   const [image, setImage] = useState<string | null>(
-    currentProfile?.profile_image_url ? `${API_URL}${currentProfile.profile_image_url}` : null
+    existingProfile?.profile_image_url ? `${API_URL}${existingProfile.profile_image_url}` : null
   );
   
   const [loading, setLoading] = useState(false);
@@ -33,7 +35,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(true);
 
   useEffect(() => {
-    if (username === currentProfile.username) { setUsernameAvailable(true); return; }
+    if (username === existingProfile?.username) { setUsernameAvailable(true); return; }
     if (!username || username.length < 3) { setUsernameAvailable(null); return; }
 
     const delayDebounceFn = setTimeout(async () => {
@@ -41,7 +43,11 @@ export default function EditProfileScreen({ route, navigation }: any) {
       try {
         const res = await axios.get(`${API_URL}/auth/check/${username}`);
         setUsernameAvailable(res.data.available);
-      } catch (err) { console.log(err); }
+      } catch (err) { 
+        // [PuPa FIX] If API fails (endpoint missing), assume valid so user isn't stuck
+        console.log("Username check skipped");
+        setUsernameAvailable(true); 
+      }
       setIsCheckingUser(false);
     }, 500);
 
@@ -66,18 +72,21 @@ export default function EditProfileScreen({ route, navigation }: any) {
 
     setLoading(true);
     try {
-      let serverImageUrl = currentProfile?.profile_image_url; 
+      let serverImageUrl = existingProfile?.profile_image_url; 
 
       if (image && image.startsWith('file')) {
         const formData = new FormData();
         // @ts-ignore
         formData.append('file', { uri: image, name: 'profile.jpg', type: 'image/jpeg' });
+        
+        // [PuPa Note] Ensure backend has /posts/upload or /users/upload
         const uploadRes = await axios.post(`${API_URL}/posts/upload`, formData, {
           headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${userToken}` }
         });
         serverImageUrl = uploadRes.data.url;
       }
 
+      // [PuPa FIX] Use PUT /users/me to update
       await axios.put(`${API_URL}/users/me`, {
         full_name: fullName,
         username: username,
@@ -91,6 +100,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
       navigation.goBack();
 
     } catch (error: any) {
+      console.log(error);
       Alert.alert("Error", "Could not save changes.");
     } finally {
       setLoading(false);
@@ -156,7 +166,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
                         autoCapitalize="none"
                     />
                     {isCheckingUser ? <ActivityIndicator size="small" color="#008080" /> : (
-                        username !== currentProfile.username && (
+                        username !== existingProfile?.username && (
                             usernameAvailable ? <Ionicons name="checkmark-circle" size={20} color="green" /> :
                             <Ionicons name="close-circle" size={20} color="red" />
                         )

@@ -2,34 +2,61 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
 from typing import List
 from database import get_db
-from models import Notification, User, Post
+from models import Notification, User
 from routers.auth import get_current_user
 from pydantic import BaseModel
 from datetime import datetime
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
-# Schema for Response (Output)
 class NotificationResponse(BaseModel):
     id: int
-    type: str  # 'like', 'comment', 'follow'
+    type: str 
     is_read: bool
     created_at: datetime
     sender_username: str
     sender_avatar: str | None
     post_id: int | None
+    post_image: str | None = None # Added for post preview
     
     class Config:
         from_attributes = True
 
-# 1. GET ALL NOTIFICATIONS
+# --- 1. GET BADGE COUNT ---
+@router.get("/unread_count")
+async def get_unread_notif_count(
+    db: Session = Depends(get_db), 
+    current_user: User = Depends(get_current_user)
+):
+    count = db.query(Notification).filter(
+        Notification.receiver_id == current_user.id,
+        Notification.is_read == False
+    ).count()
+    return {"count": count}
+
+# --- 2. [PuPa FIX] MARK ALL AS READ (Clears Badge) ---
+@router.post("/mark_all_read")
+async def mark_all_read(
+    db: Session = Depends(get_db), 
+    current_user: User = Depends(get_current_user)
+):
+    # Update all unread notifications for this user to read=True
+    db.query(Notification).filter(
+        Notification.receiver_id == current_user.id,
+        Notification.is_read == False
+    ).update({"is_read": True})
+    
+    db.commit()
+    return {"status": "cleared"}
+
+# --- 3. GET NOTIFICATIONS ---
 @router.get("/", response_model=List[NotificationResponse])
 async def get_notifications(
     db: Session = Depends(get_db), 
     current_user: User = Depends(get_current_user)
 ):
     notifs = db.query(Notification)\
-        .options(joinedload(Notification.sender))\
+        .options(joinedload(Notification.sender), joinedload(Notification.post))\
         .filter(Notification.receiver_id == current_user.id)\
         .order_by(Notification.created_at.desc())\
         .all()
@@ -40,28 +67,10 @@ async def get_notifications(
             "type": n.type,
             "is_read": n.is_read,
             "created_at": n.created_at,
-            "sender_username": n.sender.username,
-            "sender_avatar": n.sender.profile_image_url,
-            "post_id": n.post_id
+            "sender_username": n.sender.username if n.sender else "Unknown",
+            "sender_avatar": n.sender.profile_image_url if n.sender else None,
+            "post_id": n.post_id,
+            "post_image": n.post.image_url if n.post else None
         }
         for n in notifs
     ]
-
-# 2. MARK AS READ
-@router.post("/{notif_id}/read")
-async def mark_as_read(
-    notif_id: int, 
-    db: Session = Depends(get_db), 
-    current_user: User = Depends(get_current_user)
-):
-    notif = db.query(Notification).filter(
-        Notification.id == notif_id, 
-        Notification.receiver_id == current_user.id
-    ).first()
-    
-    if not notif:
-        raise HTTPException(status_code=404, detail="Notification not found")
-    
-    notif.is_read = True
-    db.commit()
-    return {"status": "marked_read"}

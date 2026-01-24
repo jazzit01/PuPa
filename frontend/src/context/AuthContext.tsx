@@ -10,31 +10,32 @@ interface UserData {
 interface AuthContextType {
   isLoading: boolean;
   userToken: string | null;
-  userData: UserData | null; // <--- NEW: Holds the user details
-  login: (token: string, data: UserData) => void; // <--- UPDATED: Accepts data
+  userData: UserData | null; 
+  login: (token: string, data: UserData) => void;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true); // Default to loading to check storage
   const [userToken, setUserToken] = useState<string | null>(null);
-  const [userData, setUserData] = useState<UserData | null>(null); // <--- NEW
+  const [userData, setUserData] = useState<UserData | null>(null);
 
   const isLoggedIn = async () => {
     try {
-      setIsLoading(true);
+      // Check storage for existing session
       let foundToken = await AsyncStorage.getItem('userToken');
-      let foundData = await AsyncStorage.getItem('userData'); // <--- CHECK STORAGE
+      let foundData = await AsyncStorage.getItem('userData'); 
       
-      setUserToken(foundToken);
-      if (foundData) {
+      if (foundToken && foundData) {
+        setUserToken(foundToken);
         setUserData(JSON.parse(foundData));
       }
     } catch (e) {
       console.log(`isLoggedIn Error: ${e}`);
     }
+    // Always stop loading, even if no token found
     setIsLoading(false);
   };
 
@@ -42,27 +43,29 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     isLoggedIn();
   }, []);
 
-  // UPDATED LOGIN: Saves both Token and Data
   const login = async (token: string, data: UserData) => {
-    setIsLoading(true);
-    
-    // 1. Set State
-    setUserToken(token);
-    setUserData(data);
-    
-    // 2. Save to Storage
+    // 1. Save to Storage
     await AsyncStorage.setItem('userToken', token);
     await AsyncStorage.setItem('userData', JSON.stringify(data));
-    
-    setIsLoading(false);
+
+    // 2. Update State (Triggers App Navigation)
+    setUserToken(token);
+    setUserData(data);
   };
 
   const logout = async () => {
     setIsLoading(true);
-    setUserToken(null);
-    setUserData(null);
-    await AsyncStorage.removeItem('userToken');
-    await AsyncStorage.removeItem('userData');
+    try {
+        // 1. Clear Storage
+        await AsyncStorage.removeItem('userToken');
+        await AsyncStorage.removeItem('userData');
+        
+        // 2. Clear State
+        setUserToken(null);
+        setUserData(null);
+    } catch(e) {
+        console.log("Logout Error", e);
+    }
     setIsLoading(false);
   };
 

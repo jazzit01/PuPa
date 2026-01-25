@@ -1,7 +1,8 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, Image, TouchableOpacity, FlatList, 
-  ActivityIndicator, SafeAreaView, Platform, Dimensions, RefreshControl 
+  ActivityIndicator, SafeAreaView, Platform, Dimensions, RefreshControl,
+  Modal, TouchableWithoutFeedback, Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Grid, AlignLeft, Bookmark } from 'lucide-react-native';
@@ -18,13 +19,15 @@ export default function ProfileScreen({ route }: any) {
   
   // Logic: If no userId passed, it's ME.
   const targetUserId = route?.params?.userId || userData?.user_id;
-  const isMe = !route?.params?.userId || route?.params?.userId === userData?.user_id;
+  const isMe = !route?.params?.userId || route?.params?.userId?.toString() === userData?.user_id?.toString();
 
   const [profile, setProfile] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [savedPosts, setSavedPosts] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<'grid' | 'text' | 'saved'>('grid');
+  const [menuVisible, setMenuVisible] = useState(false);
 
   const fetchProfile = async () => {
     try {
@@ -50,19 +53,113 @@ export default function ProfileScreen({ route }: any) {
     }
   };
 
+  const fetchSavedPosts = async () => {
+    try {
+      const res = await axios.get(`${API_URL}/posts/saved`, {
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
+      setSavedPosts(res.data);
+    } catch (e) {
+      console.log("Error fetching saved posts", e);
+    }
+  };
+
   useFocusEffect(useCallback(() => { fetchProfile(); }, [targetUserId]));
+  
+  // Fetch saved posts when tab changes to 'saved'
+  useEffect(() => { if (activeTab === 'saved') fetchSavedPosts(); }, [activeTab]);
+
   const onRefresh = () => { setRefreshing(true); fetchProfile(); };
 
   // DATA SEGMENTATION
   const imagePosts = posts.filter(p => p.image_url);
   const textPosts = posts.filter(p => !p.image_url);
-  const savedPosts: any[] = []; // Future feature
 
   const getActiveData = () => {
     if (activeTab === 'grid') return imagePosts;
     if (activeTab === 'text') return textPosts;
     return savedPosts;
   };
+
+  const handleLogout = () => {
+    setMenuVisible(false);
+    Alert.alert("Log Out", "Are you sure?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Log Out", style: "destructive", onPress: logout }
+    ]);
+  };
+
+  const handleFollow = async () => {
+    if (!profile || !userData) return;
+    
+    const isFollowing = profile.is_following;
+    
+    // Optimistic Update
+    setProfile((prev: any) => ({
+      ...prev,
+      is_following: !isFollowing,
+      stats: prev.stats ? {
+        ...prev.stats,
+        followers: isFollowing ? (prev.stats.followers - 1) : (prev.stats.followers + 1)
+      } : prev.stats
+    }));
+
+    try {
+      const url = `${API_URL}/users/${targetUserId}/follow`;
+      const config = { headers: { Authorization: `Bearer ${userToken}` } };
+      
+      if (isFollowing) {
+        await axios.delete(url, config);
+      } else {
+        await axios.post(url, {}, config);
+      }
+    } catch (error) {
+      console.error("Follow action failed", error);
+      // Revert on failure
+      setProfile((prev: any) => ({ ...prev, is_following: isFollowing, stats: prev.stats ? { 
+        ...prev.stats, 
+        followers: isFollowing ? (prev.stats.followers + 1) : (prev.stats.followers - 1) 
+      } : prev.stats 
+      }));
+      Alert.alert("Error", "Failed to update follow status.");
+    }
+  };
+
+  const menuOptions = [
+    { 
+      label: profile?.is_private ? 'Make Public' : 'Make Private', 
+      icon: profile?.is_private ? 'lock-open-outline' : 'lock-closed-outline', 
+      action: async () => { 
+        setMenuVisible(false); 
+        if (!profile) return;
+        if (!userData) return;
+        const newStatus = !profile.is_private;
+        
+        // 1. Optimistic Update (Update UI immediately)
+        setProfile((prev: any) => prev ? ({...prev, is_private: newStatus}) : prev);
+
+        try {
+          // 2. Persist to Backend
+          await axios.put(`${API_URL}/users/${userData.user_id}`, { is_private: newStatus }, {
+            headers: { Authorization: `Bearer ${userToken}` }
+          });
+          Alert.alert("Privacy", `Account is now ${newStatus ? 'Private' : 'Public'}`);
+        } catch (error) {
+          console.error("Privacy update failed", error);
+          // 3. Revert on Failure
+          setProfile((prev: any) => prev ? ({...prev, is_private: !newStatus}) : prev);
+          Alert.alert("Error", "Failed to update privacy settings.");
+        }
+      } 
+    },
+    { label: 'Settings', icon: 'settings-outline', action: () => { 
+      setMenuVisible(false); 
+      // @ts-ignore
+      navigation.navigate('Settings'); 
+    } },
+    { label: 'Saved', icon: 'bookmark-outline', action: () => { setMenuVisible(false); setActiveTab('saved'); } },
+    { label: 'Log Out', icon: 'log-out-outline', action: handleLogout, isDestructive: true },
+  ];
 
   // HEADER COMPONENT
   const ListHeader = () => (
@@ -72,9 +169,9 @@ export default function ProfileScreen({ route }: any) {
       <View style={styles.topBar}>
         <Text style={styles.username}>@{profile?.username || 'Loading...'}</Text>
         {isMe ? (
-           <TouchableOpacity onPress={logout}><Ionicons name="log-out-outline" size={26} color="#000" /></TouchableOpacity>
+           <TouchableOpacity onPress={() => setMenuVisible(true)}><Ionicons name="ellipsis-vertical" size={26} color="#000" /></TouchableOpacity>
         ) : (
-           <TouchableOpacity><Ionicons name="ellipsis-horizontal" size={26} color="#000" /></TouchableOpacity>
+           <TouchableOpacity><Ionicons name="ellipsis-vertical" size={26} color="#000" /></TouchableOpacity>
         )}
       </View>
 
@@ -91,14 +188,22 @@ export default function ProfileScreen({ route }: any) {
                 <Text style={styles.statNum}>{profile?.stats?.posts || 0}</Text>
                 <Text style={styles.statLabel}>Posts</Text>
             </View>
-            <View style={styles.statBox}>
+            <TouchableOpacity 
+                style={styles.statBox}
+                // @ts-ignore
+                onPress={() => navigation.navigate('FollowList', { userId: profile.id, type: 'followers' })}
+            >
                 <Text style={styles.statNum}>{profile?.stats?.followers || 0}</Text>
                 <Text style={styles.statLabel}>Followers</Text>
-            </View>
-            <View style={styles.statBox}>
+            </TouchableOpacity>
+            <TouchableOpacity 
+                style={styles.statBox}
+                // @ts-ignore
+                onPress={() => navigation.navigate('FollowList', { userId: profile.id, type: 'following' })}
+            >
                 <Text style={styles.statNum}>{profile?.stats?.following || 0}</Text>
                 <Text style={styles.statLabel}>Following</Text>
-            </View>
+            </TouchableOpacity>
         </View>
       </View>
 
@@ -125,8 +230,11 @@ export default function ProfileScreen({ route }: any) {
         ) : (
             <>
                 {/* We use UserProfileScreen for others, so this is just a fallback UI */}
-                <TouchableOpacity style={[styles.editBtn, styles.primaryBtn]}>
-                    <Text style={styles.primaryBtnText}>Follow</Text>
+                <TouchableOpacity 
+                    style={[styles.editBtn, profile?.is_following ? { marginRight: 8 } : styles.primaryBtn]}
+                    onPress={handleFollow}
+                >
+                    <Text style={profile?.is_following ? styles.editBtnText : styles.primaryBtnText}>{profile?.is_following ? 'Following' : 'Follow'}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                     style={[styles.editBtn, {flex: 1, marginLeft: 8}]}
@@ -155,14 +263,14 @@ export default function ProfileScreen({ route }: any) {
   );
 
   const renderItem = ({ item }: { item: any }) => {
-    if (activeTab === 'grid') {
+    if (activeTab === 'grid' || activeTab === 'saved') {
         return (
             <TouchableOpacity 
               style={styles.gridItem}
               // @ts-ignore
               onPress={() => navigation.navigate('PostDetails', { post: item })}
             >
-              <Image source={{ uri: `${API_URL}${item.image_url}` }} style={styles.gridImage} />
+              <Image source={{ uri: item.image_url ? `${API_URL}${item.image_url}` : 'https://via.placeholder.com/150' }} style={styles.gridImage} />
             </TouchableOpacity>
         );
     } else {
@@ -187,7 +295,7 @@ export default function ProfileScreen({ route }: any) {
         <FlatList
           data={getActiveData()}
           keyExtractor={(item) => item.id.toString()}
-          numColumns={activeTab === 'grid' ? 3 : 1}
+          numColumns={(activeTab === 'grid' || activeTab === 'saved') ? 3 : 1}
           key={activeTab} 
           renderItem={renderItem}
           ListHeaderComponent={ListHeader}
@@ -199,6 +307,27 @@ export default function ProfileScreen({ route }: any) {
           }
         />
       )}
+
+      {/* Settings / Options Modal */}
+      <Modal
+        visible={menuVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setMenuVisible(false)}
+      >
+        <TouchableWithoutFeedback onPress={() => setMenuVisible(false)}>
+          <View style={styles.modalOverlay}>
+            <View style={styles.menuContainer}>
+              {menuOptions.map((option, index) => (
+                <TouchableOpacity key={index} style={styles.menuItem} onPress={option.action}>
+                  <Ionicons name={option.icon as any} size={20} color={option.isDestructive ? 'red' : '#333'} />
+                  <Text style={[styles.menuText, option.isDestructive && {color: 'red'}]}>{option.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -241,5 +370,10 @@ const styles = StyleSheet.create({
   textContent: { fontSize: 16, marginBottom: 8, lineHeight: 22 },
   textDate: { fontSize: 12, color: '#999' },
   
-  empty: { padding: 50, alignItems: 'center' }
+  empty: { padding: 50, alignItems: 'center' },
+
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.2)' },
+  menuContainer: { position: 'absolute', top: 50, right: 20, backgroundColor: '#fff', borderRadius: 8, elevation: 5, shadowColor: '#000', shadowOffset: {width:0, height:2}, shadowOpacity:0.2, shadowRadius:4, paddingVertical: 5, width: 180 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 15 },
+  menuText: { fontSize: 16, marginLeft: 10, color: '#333' },
 });

@@ -58,6 +58,24 @@ export default function ChatScreen({ route, navigation }: any) {
     } catch (e) { console.log("Send Failed"); }
   };
 
+  const handleReaction = async (emoji: string) => {
+    if (!selectedMsg) return;
+    const msgId = selectedMsg.id;
+    const newReaction = selectedMsg.reaction === emoji ? null : emoji; // Toggle
+
+    setMessages(prev => prev.map(m => 
+      m.id === msgId ? { ...m, reaction: newReaction } : m
+    ));
+    setSelectedMsg(null);
+
+    try {
+      await axios.post(`${API_URL}/chat/message/${msgId}/react`, 
+        { reaction: newReaction }, 
+        { headers: { Authorization: `Bearer ${userToken}` } }
+      );
+    } catch (e) { console.log("Reaction Error"); }
+  };
+
   // --- ACTIONS ---
   const handleReply = () => { setReplyingTo(selectedMsg); setSelectedMsg(null); };
   const handleCopy = () => { Clipboard.setString(selectedMsg.content); setSelectedMsg(null); };
@@ -78,7 +96,7 @@ export default function ChatScreen({ route, navigation }: any) {
 
     return (
       <TouchableOpacity 
-        style={[styles.row, isMe ? styles.rowMe : styles.rowThem]}
+        style={[styles.row, isMe ? styles.rowMe : styles.rowThem, { marginBottom: item.reaction ? 15 : 2 }]}
         onLongPress={() => setSelectedMsg(item)}
         activeOpacity={0.8}
       >
@@ -94,6 +112,12 @@ export default function ChatScreen({ route, navigation }: any) {
             <Text style={[styles.msgText, isMe ? styles.textMe : styles.textThem]}>
                 {item.content}
             </Text>
+
+            {item.reaction && (
+                <View style={[styles.reactionBadge, isMe ? styles.reactionMe : styles.reactionThem]}>
+                    <Text style={styles.reactionEmoji}>{item.reaction}</Text>
+                </View>
+            )}
             
             <View style={styles.metaRow}>
                 <Text style={[styles.timeText, isMe ? {color:'#E0F2F1'} : {color:'#999'}]}>
@@ -173,6 +197,15 @@ export default function ChatScreen({ route, navigation }: any) {
         <TouchableOpacity style={styles.modalOverlay} onPress={() => setSelectedMsg(null)} activeOpacity={1}>
             <View style={styles.modalContent}>
                 <View style={styles.modalHandle} />
+                
+                <View style={styles.emojiRow}>
+                    {["❤️", "😂", "🔥", "😮", "😢", "👍"].map(emoji => (
+                        <TouchableOpacity key={emoji} onPress={() => handleReaction(emoji)} style={styles.emojiBtn}>
+                            <Text style={styles.emojiText}>{emoji}</Text>
+                        </TouchableOpacity>
+                    ))}
+                </View>
+
                 <Text style={styles.modalTitle}>Message Options</Text>
                 
                 <TouchableOpacity style={styles.optionRow} onPress={handleReply}>
@@ -227,6 +260,11 @@ const styles = StyleSheet.create({
   bubbleMe: { backgroundColor: '#008080', borderBottomRightRadius: 2 },
   bubbleThem: { backgroundColor: '#f0f0f0', borderBottomLeftRadius: 2 },
   
+  reactionBadge: { position: 'absolute', bottom: -10, backgroundColor: '#fff', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 12, borderWidth: 1, borderColor: '#f0f0f0', elevation: 2, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 2 },
+  reactionMe: { left: -5 },
+  reactionThem: { right: -5 },
+  reactionEmoji: { fontSize: 14 },
+
   // --- ADDED THIS MISSING STYLE ---
   msgText: { fontSize: 16, marginBottom: 2, lineHeight: 22 },
 
@@ -253,6 +291,9 @@ const styles = StyleSheet.create({
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 25, borderTopRightRadius: 25, padding: 20, paddingBottom: 40 },
   modalHandle: { width: 40, height: 4, backgroundColor: '#ddd', borderRadius: 2, alignSelf: 'center', marginBottom: 20 },
+  emojiRow: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: 20, paddingBottom: 15, borderBottomWidth: 1, borderBottomColor: '#f5f5f5' },
+  emojiBtn: { padding: 8, backgroundColor: '#f9f9f9', borderRadius: 20 },
+  emojiText: { fontSize: 24 },
   modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 20, textAlign: 'center', color: '#333' },
   optionRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: '#f5f5f5' },
   iconCircle: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginRight: 15 },

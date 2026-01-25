@@ -82,12 +82,39 @@ export default function HomeScreen() {
     } catch (e) { onRefresh(); }
   };
 
+  const handleSave = async (postId: number) => {
+    // Optimistic Update
+    setPosts(current => current.map(p => 
+      p.id === postId ? { ...p, is_saved: !p.is_saved } : p
+    ));
+
+    try {
+      await axios.post(`${API_URL}/posts/${postId}/save`, {}, {
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
+    } catch (e) {
+      // Revert on failure
+      setPosts(current => current.map(p => 
+        p.id === postId ? { ...p, is_saved: !p.is_saved } : p
+      ));
+      Alert.alert("Error", "Could not save post.");
+    }
+  };
+
   const handleOptions = (post: any) => {
     const isOwner = userData?.username === post.owner.username;
     if (isOwner) {
-      Alert.alert("Options", "", [{ text: "Delete", style: "destructive", onPress: () => handleDelete(post.id) }, { text: "Cancel", style: "cancel" }]);
+      Alert.alert("Options", "", [
+        { text: "Delete", style: "destructive", onPress: () => handleDelete(post.id) },
+        { text: "Save", onPress: () => handleSave(post.id) },
+        { text: "Cancel", style: "cancel" }
+      ]);
     } else {
-      Alert.alert("Options", "", [{ text: "Report", onPress: () => Alert.alert("Reported") }, { text: "Cancel", style: "cancel" }]);
+      Alert.alert("Options", "", [
+        { text: "Report", onPress: () => Alert.alert("Reported") },
+        { text: "Save", onPress: () => handleSave(post.id) },
+        { text: "Cancel", style: "cancel" }
+      ]);
     }
   };
 
@@ -161,6 +188,7 @@ export default function HomeScreen() {
                 comments={post.comments_count}
                 shoutouts={post.shoutouts_count}
                 isLiked={post.is_liked}
+                isSaved={post.is_saved}
                 hasImage={!!post.image_url}
                 imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
                 hasLocation={!!post.location_lat} 
@@ -175,6 +203,7 @@ export default function HomeScreen() {
                 onComment={() => navigation.navigate('PostDetails', { post })}
                 onShoutout={() => handleShoutout(post.id)}
                 onShare={() => handleShare(post.content || "Check this out!")}
+                onSave={() => handleSave(post.id)}
               />
             );
           })}

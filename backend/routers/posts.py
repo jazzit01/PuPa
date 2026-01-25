@@ -9,7 +9,7 @@ import re
 from collections import Counter
 from datetime import datetime, timedelta
 from database import get_db
-from models import Post, User, Like, Comment, Notification, CommentLike # <--- Added Notification
+from models import Post, User, Like, Comment, Notification, CommentLike, SavedPost
 from schemas.post_schema import PostCreate, PostResponse, CommentCreate, CommentResponse, CommentOut
 from routers.auth import get_current_user 
 
@@ -116,15 +116,101 @@ async def get_feed(
         joinedload(Post.original_post).joinedload(Post.owner)
     ).order_by(Post.created_at.desc()).all()
     
+    saved_ids = {s.post_id for s in db.query(SavedPost.post_id).filter(SavedPost.user_id == current_user.id).all()}
+    
     results = []
     for p in posts:
         p.likes_count = len(p.likes)
         p.comments_count = len(p.comments)
         p.shoutouts_count = 0 
         p.is_liked = any(like.user_id == current_user.id for like in p.likes)
+        p.is_saved = p.id in saved_ids
         results.append(p)
         
     return results
+
+# 2.1 Get Saved Posts
+@router.get("/saved", response_model=List[PostResponse])
+async def get_saved_posts(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # Join Post with SavedPost to get posts saved by current_user
+    posts = db.query(Post).join(SavedPost, Post.id == SavedPost.post_id).options(
+        joinedload(Post.owner),
+        joinedload(Post.likes),
+        joinedload(Post.comments),
+        joinedload(Post.original_post).joinedload(Post.owner)
+    ).filter(SavedPost.user_id == current_user.id).order_by(SavedPost.id.desc()).all()
+    
+    results = []
+    for p in posts:
+        p.likes_count = len(p.likes)
+        p.comments_count = len(p.comments)
+        p.shoutouts_count = 0 
+        p.is_liked = any(like.user_id == current_user.id for like in p.likes)
+        p.is_saved = True
+        results.append(p)
+        
+    return results
+
+# 2.3 Get Popular Posts (Sorted by Engagement)
+@router.get("/popular", response_model=List[PostResponse])
+async def get_popular_posts(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Returns posts sorted by a popularity score:
+    Score = (Likes * 1) + (Comments * 2)
+    """
+    posts = db.query(Post).options(
+        joinedload(Post.owner),
+        joinedload(Post.likes),
+        joinedload(Post.comments),
+        joinedload(Post.original_post).joinedload(Post.owner)
+    ).all()
+    
+    saved_ids = {s.post_id for s in db.query(SavedPost.post_id).filter(SavedPost.user_id == current_user.id).all()}
+    
+    results = []
+    for p in posts:
+        p.likes_count = len(p.likes)
+        p.comments_count = len(p.comments)
+        p.shoutouts_count = 0 
+        p.is_liked = any(like.user_id == current_user.id for like in p.likes)
+        p.is_saved = p.id in saved_ids
+        
+        # Calculate Score
+        p.popularity_score = p.likes_count + (p.comments_count * 2)
+        results.append(p)
+        
+    # Sort by popularity score descending
+    results.sort(key=lambda x: x.popularity_score, reverse=True)
+        
+    return results
+
+# 2.2 Toggle Save Post
+@router.post("/{post_id}/save")
+async def toggle_save(
+    post_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    existing = db.query(SavedPost).filter(
+        SavedPost.user_id == current_user.id,
+        SavedPost.post_id == post_id
+    ).first()
+    
+    if existing:
+        db.delete(existing)
+        db.commit()
+        return {"status": "unsaved"}
+    
+    new_save = SavedPost(user_id=current_user.id, post_id=post_id)
+    db.add(new_save)
+    db.commit()
+    return {"status": "saved"}
 
 # 3. Toggle Praise (Like/Unlike)
 @router.post("/{post_id}/praise")
@@ -362,5 +448,11 @@ async def get_post(
     post.comments_count = len(post.comments)
     post.shoutouts_count = 0
     post.is_liked = any(like.user_id == current_user.id for like in post.likes)
+    
+    is_saved = db.query(SavedPost).filter(
+        SavedPost.user_id == current_user.id, 
+        SavedPost.post_id == post_id
+    ).first() is not None
+    post.is_saved = is_saved
     
     return post

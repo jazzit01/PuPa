@@ -52,8 +52,12 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     }
   };
 
-  useEffect(() => { 
-      if (postId) fetchData(); 
+  useEffect(() => {
+      if (postId) {
+        fetchData();
+      } else {
+        setLoading(false);
+      }
   }, [postId]);
 
   const handleSendComment = async () => {
@@ -73,6 +77,51 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       Alert.alert("Error", "Failed to comment.");
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!post) return;
+    
+    const newStatus = !post.is_saved;
+    setPost((prev: any) => ({ ...prev, is_saved: newStatus }));
+
+    try {
+      await axios.post(`${API_URL}/posts/${post.id}/save`, {}, {
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
+    } catch (e) {
+      setPost((prev: any) => ({ ...prev, is_saved: !newStatus }));
+      Alert.alert("Error", "Could not save post.");
+    }
+  };
+
+  const handleOptions = () => {
+    if (!post) return;
+    const isOwner = userData?.username === post.owner?.username;
+    if (isOwner) {
+      Alert.alert("Options", "", [
+        { text: "Delete", style: "destructive", onPress: () => { /* Delete logic if needed here */ } },
+        { text: "Save", onPress: handleSave },
+        { text: "Cancel", style: "cancel" }
+      ]);
+    } else {
+      Alert.alert("Options", "", [
+        { text: "Report", onPress: () => Alert.alert("Reported") },
+        { text: "Save", onPress: handleSave },
+        { text: "Cancel", style: "cancel" }
+      ]);
+    }
+  };
+
+  const handleShare = async () => {
+    if (!post) return;
+    try {
+      await Share.share({
+        message: `Check out this post by @${post.owner?.username}: ${post.content} - via PuPa`,
+      });
+    } catch (error) {
+      console.log(error);
     }
   };
 
@@ -100,6 +149,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             comments={post.comments_count}
             shoutouts={post.shoutouts_count}
             isLiked={post.is_liked}
+            isSaved={post.is_saved}
             hasImage={!!post.image_url}
             imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
             hasLocation={!!post.location_lat}
@@ -109,8 +159,9 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             onComment={() => {}} 
             onPraise={() => {}} 
             onShoutout={() => {}}
-            onShare={() => {}}
-            onOptions={() => {}}
+            onShare={handleShare}
+            onOptions={handleOptions}
+            onSave={handleSave}
           />
           <View style={styles.divider}>
             <Text style={styles.sectionTitle}>Comments</Text>
@@ -253,7 +304,7 @@ const styles = StyleSheet.create({
   emptyText: { textAlign: 'center', color: '#999', marginTop: 20 },
   inputBar: { flexDirection: 'row', alignItems: 'center', padding: 10, borderTopWidth: 1, borderTopColor: '#f0f0f0', backgroundColor: '#fff' },
   input: { flex: 1, backgroundColor: '#f0f2f5', borderRadius: 20, paddingHorizontal: 15, paddingVertical: 10, marginRight: 10, maxHeight: 100 },
-  commentActionsRow: {  flexDirection: "row",  gap: 16,  marginTop: 8,  alignItems: "center",},
-  commentActionBtn: {  paddingVertical: 4,},
+  commentActionsRow: {  flexDirection: "row", marginTop: 8,  alignItems: "center",},
+  commentActionBtn: {  paddingVertical: 4, marginRight: 16 },
   commentActionText: {  fontSize: 13,  color: "#444",  fontWeight: "600",},
 });

@@ -127,3 +127,12 @@ class Notification(Base):
     
     post_id = Column(Integer, ForeignKey("posts.id"), nullable=True)
     post = relationship("Post")
+
+class SavedPost(Base):
+    __tablename__ = "saved_posts"
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    post_id = Column(Integer, ForeignKey("posts.id"), primary_key=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User")
+    post = relationship("Post")

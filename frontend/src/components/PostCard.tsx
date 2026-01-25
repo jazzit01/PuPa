@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Image, Dimensions } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { StyleSheet, Text, View, TouchableOpacity, Image, Dimensions, TouchableWithoutFeedback, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_URL } from '../config';
 
@@ -13,6 +13,7 @@ interface PostCardProps {
   comments: number;
   shoutouts: number;
   isLiked: boolean;
+  isSaved?: boolean;
   hasImage: boolean;
   imageUrl?: string;
   hasLocation: boolean;
@@ -29,9 +30,31 @@ interface PostCardProps {
   onShare: () => void;
   onOptions: () => void;
   onDelete?: () => void;
+  onSave?: () => void;
 }
 
 export default function PostCard(props: PostCardProps) {
+  const lastTap = useRef<number>(0);
+  const [showHeart, setShowHeart] = useState(false);
+  const heartScale = useRef(new Animated.Value(0)).current;
+
+  const handleDoubleTap = () => {
+    const now = Date.now();
+    const DOUBLE_PRESS_DELAY = 300;
+    if (now - lastTap.current < DOUBLE_PRESS_DELAY) {
+      if (!props.isLiked) {
+        props.onPraise();
+      }
+      setShowHeart(true);
+      Animated.sequence([
+        Animated.spring(heartScale, { toValue: 1, useNativeDriver: true, speed: 50, bounciness: 10 }),
+        Animated.delay(500),
+        Animated.timing(heartScale, { toValue: 0, duration: 150, useNativeDriver: true })
+      ]).start(() => setShowHeart(false));
+    }
+    lastTap.current = now;
+  };
+
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -60,6 +83,7 @@ export default function PostCard(props: PostCardProps) {
 
         <View style={styles.headerRight}>
             <Text style={styles.time}>{props.time}</Text>
+            {props.isSaved && <Ionicons name="bookmark" size={16} color="#008080" style={{marginLeft: 5}} />}
             <TouchableOpacity onPress={props.isOwner && props.onDelete ? props.onDelete : props.onOptions}>
                 <Ionicons name="ellipsis-horizontal" size={20} color="#999" style={{marginLeft: 10}} />
             </TouchableOpacity>
@@ -69,10 +93,21 @@ export default function PostCard(props: PostCardProps) {
       {/* REST OF THE COMPONENT (Same as before) */}
       {props.content && <Text style={styles.content}>{props.content}</Text>}
       {props.hasImage && props.imageUrl && (
-        <Image source={{ uri: props.imageUrl.startsWith("http://") ||
-          props.imageUrl.startsWith("https://")? props.imageUrl: `${API_URL}${props.imageUrl}`,
-        }}
-      style={styles.postImage}resizeMode="cover"/>
+        <TouchableWithoutFeedback onPress={handleDoubleTap}>
+          <View>
+            <Image source={{ uri: props.imageUrl.startsWith("http://") ||
+              props.imageUrl.startsWith("https://")? props.imageUrl: `${API_URL}${props.imageUrl}`,
+            }}
+            style={styles.postImage} resizeMode="cover"/>
+            {showHeart && (
+              <View style={styles.overlayHeart}>
+                <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+                  <Ionicons name="heart" size={80} color="rgba(255,255,255,0.9)" />
+                </Animated.View>
+              </View>
+            )}
+          </View>
+        </TouchableWithoutFeedback>
       )}
 
       {props.originalPost && (
@@ -109,6 +144,11 @@ export default function PostCard(props: PostCardProps) {
         <TouchableOpacity style={styles.iconBtn} onPress={props.onShare}>
           <Ionicons name="share-social-outline" size={24} color="#333" />
         </TouchableOpacity>
+        {props.onSave && (
+          <TouchableOpacity style={[styles.iconBtn, { marginRight: 0, marginLeft: 'auto' }]} onPress={props.onSave}>
+            <Ionicons name={props.isSaved ? "bookmark" : "bookmark-outline"} size={24} color={props.isSaved ? "#008080" : "#333"} />
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -137,5 +177,6 @@ const styles = StyleSheet.create({
   repostImage: { width: '100%', height: 150, borderRadius: 4, backgroundColor: '#eee' },
   footer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, marginTop: 5 },
   iconBtn: { flexDirection: 'row', alignItems: 'center', marginRight: 20 },
-  count: { marginLeft: 6, fontWeight: '600', fontSize: 14, color: '#444' }
+  count: { marginLeft: 6, fontWeight: '600', fontSize: 14, color: '#444' },
+  overlayHeart: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', zIndex: 10 }
 });

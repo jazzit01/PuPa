@@ -14,6 +14,7 @@ import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import ExploreScreen from './src/screens/ExploreScreen';
+import FollowListScreen from './src/screens/FollowListScreen';
 import HotspotScreen from './src/screens/HotspotScreen';
 import CreatePostScreen from './src/screens/CreatePostScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
@@ -128,6 +129,7 @@ function AppNavigator() {
             
             {/* Other Screens pushed on top */}
             <Stack.Screen name="CreatePost" component={CreatePostScreen} />
+            <Stack.Screen name="FollowList" component={FollowListScreen} options={{ headerShown: false }} />
             <Stack.Screen name="PostDetails" component={PostDetailsScreen} />
             <Stack.Screen name="UserProfile" component={ProfileScreen} />
             <Stack.Screen name="EditProfile" component={EditProfileScreen} />

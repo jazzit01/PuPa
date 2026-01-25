@@ -189,7 +189,9 @@ export default function PostDetailsScreen({ route, navigation }: any) {
           data={comments}
           keyExtractor={(item) => item.id.toString()}
           ListHeaderComponent={renderHeader}
-          renderItem={({ item }) => (
+          renderItem={({ item }) => {
+            const isOwner = post?.owner?.username === item.username;
+            return (
             <View style={styles.commentItem}>
               <View style={styles.avatarSmall}>
                 <Text style={styles.avatarTextSmall}>
@@ -198,8 +200,15 @@ export default function PostDetailsScreen({ route, navigation }: any) {
               </View>
 
               <View style={styles.commentBubble}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <Text style={styles.commentUser}>@{item.username}</Text>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: 'center' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Text style={styles.commentUser}>@{item.username}</Text>
+                    {isOwner && (
+                      <View style={{ backgroundColor: '#E0F2F1', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, marginLeft: 6 }}>
+                        <Text style={{ fontSize: 10, color: '#008080', fontWeight: 'bold' }}>Author</Text>
+                      </View>
+                    )}
+                  </View>
                   <Text style={styles.commentTime}>{timeAgo(item.created_at)}</Text>
                 </View>
 
@@ -209,7 +218,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                 <View style={styles.commentActionsRow}>
                   {/* 🔥 PRAISE */}
                   <TouchableOpacity
-                    style={styles.commentActionBtn}
+                    style={[styles.commentActionBtn, { flexDirection: 'row', alignItems: 'center' }]}
                     onPress={async () => {
                       try {
                         if (item.is_liked) {
@@ -230,7 +239,8 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                       }
                     }}
                   >
-                    <Text style={styles.commentActionText}>🔥 {item.likes_count || 0}</Text>
+                    <Ionicons name={item.is_liked ? "heart" : "heart-outline"} size={14} color={item.is_liked ? "#E91E63" : "#666"} />
+                    <Text style={[styles.commentActionText, { marginLeft: 4, color: item.is_liked ? "#E91E63" : "#444" }]}>{item.likes_count || 0}</Text>
                   </TouchableOpacity>
 
                   {/* 💬 REPLY */}
@@ -265,7 +275,8 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                 </View>
               </View>
             </View>
-          )}
+            );
+          }}
           ListEmptyComponent={<Text style={styles.emptyText}>No comments yet.</Text>}
           contentContainerStyle={{ paddingBottom: 100 }}
         />

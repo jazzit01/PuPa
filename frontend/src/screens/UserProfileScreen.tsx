@@ -52,15 +52,10 @@ export default function UserProfileScreen({ route, navigation }: any) {
     }));
 
     try {
-      if (newStatus) {
-        await axios.post(`${API_URL}/users/${userId}/follow`, {}, {
-          headers: { Authorization: `Bearer ${userToken}` }
-        });
-      } else {
-        await axios.delete(`${API_URL}/users/${userId}/follow`, {
-          headers: { Authorization: `Bearer ${userToken}` }
-        });
-      }
+      // Backend handles toggle logic on POST (Follow <-> Unfollow)
+      await axios.post(`${API_URL}/users/${userId}/follow`, {}, {
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
     } catch (error) {
       // Revert if API fails
       setIsFollowing(!newStatus);
@@ -160,7 +155,7 @@ export default function UserProfileScreen({ route, navigation }: any) {
             <TouchableOpacity 
                 style={styles.stat}
                 // @ts-ignore
-                onPress={() => navigation.navigate('FollowList', { userId: profile.id, type: 'followers' })}
+                onPress={() => navigation.navigate('FollowList', { userId: userId, type: 'followers' })}
             >
                 <Text style={styles.statNumber}>{profile?.stats?.followers || 0}</Text>
                 <Text style={styles.statLabel}>Followers</Text>
@@ -168,7 +163,7 @@ export default function UserProfileScreen({ route, navigation }: any) {
             <TouchableOpacity 
                 style={styles.stat}
                 // @ts-ignore
-                onPress={() => navigation.navigate('FollowList', { userId: profile.id, type: 'following' })}
+                onPress={() => navigation.navigate('FollowList', { userId: userId, type: 'following' })}
             >
                 <Text style={styles.statNumber}>{profile?.stats?.following || 0}</Text>
                 <Text style={styles.statLabel}>Following</Text>

@@ -141,7 +141,7 @@ async def get_saved_posts(
         joinedload(Post.likes),
         joinedload(Post.comments),
         joinedload(Post.original_post).joinedload(Post.owner)
-    ).filter(SavedPost.user_id == current_user.id).order_by(SavedPost.id.desc()).all()
+    ).filter(SavedPost.user_id == current_user.id).order_by(SavedPost.created_at.desc()).all()
     
     results = []
     for p in posts:

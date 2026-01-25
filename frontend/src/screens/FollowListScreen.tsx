@@ -35,7 +35,7 @@ export default function FollowListScreen({ route, navigation }: any) {
   const renderItem = ({ item }: { item: any }) => (
     <TouchableOpacity 
       style={styles.userItem}
-      onPress={() => navigation.push('UserProfile', { userId: item.id })}
+      onPress={() => navigation.navigate('UserProfile', { userId: item.id })}
     >
       <Image 
         source={{ uri: item.profile_image_url ? `${API_URL}${item.profile_image_url}` : 'https://via.placeholder.com/50' }} 

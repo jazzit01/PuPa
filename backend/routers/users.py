@@ -64,6 +64,12 @@ async def search_users(query: str, db: Session = Depends(get_db)):
     ).limit(10).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "type": u.user_type, "profile_image_url": u.profile_image_url} for u in users]
 
+# --- [PuPa FIX] GET ALL USERS (For Explore) ---
+@router.get("/")
+async def get_all_users(db: Session = Depends(get_db)):
+    users = db.query(User).order_by(User.id.desc()).limit(50).all()
+    return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in users]
+
 # --- 4. MY PROFILE ---
 @router.get("/me")
 async def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -98,6 +104,7 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
     follower_count = db.query(Follow).filter(Follow.followed_id == user_id).count()
     following_count = db.query(Follow).filter(Follow.follower_id == user_id).count()
     is_following = db.query(Follow).filter(Follow.follower_id == current_user.id, Follow.followed_id == user_id).first() is not None
+    follows_you = db.query(Follow).filter(Follow.follower_id == user_id, Follow.followed_id == current_user.id).first() is not None
     
     posts = db.query(Post).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all()
     posts_data = [{
@@ -111,9 +118,21 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
         "id": user.id, "username": user.username, "full_name": user.full_name,
         "college": user.college_name, "bio": user.bio, "profile_image_url": user.profile_image_url,
         "is_following": is_following,
+        "follows_you": follows_you,
         "stats": {"posts": post_count, "followers": follower_count, "following": following_count},
         "posts": posts_data
     }
+
+# --- [PuPa FIX] FOLLOW LISTS ---
+@router.get("/{user_id}/followers")
+async def get_followers(user_id: int, db: Session = Depends(get_db)):
+    followers = db.query(User).join(Follow, Follow.follower_id == User.id).filter(Follow.followed_id == user_id).all()
+    return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in followers]
+
+@router.get("/{user_id}/following")
+async def get_following(user_id: int, db: Session = Depends(get_db)):
+    following = db.query(User).join(Follow, Follow.followed_id == User.id).filter(Follow.follower_id == user_id).all()
+    return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in following]
 
 # --- 6. FOLLOW ---
 @router.post("/{user_id}/follow")

@@ -105,14 +105,10 @@ export default function ProfileScreen({ route }: any) {
     }));
 
     try {
-      const url = `${API_URL}/users/${targetUserId}/follow`;
       const config = { headers: { Authorization: `Bearer ${userToken}` } };
       
-      if (isFollowing) {
-        await axios.delete(url, config);
-      } else {
-        await axios.post(url, {}, config);
-      }
+      // Backend handles toggle logic on POST (Follow <-> Unfollow)
+      await axios.post(`${API_URL}/users/${targetUserId}/follow`, {}, config);
     } catch (error) {
       console.error("Follow action failed", error);
       // Revert on failure
@@ -191,7 +187,7 @@ export default function ProfileScreen({ route }: any) {
             <TouchableOpacity 
                 style={styles.statBox}
                 // @ts-ignore
-                onPress={() => navigation.navigate('FollowList', { userId: profile.id, type: 'followers' })}
+                onPress={() => navigation.navigate('FollowList', { userId: targetUserId, type: 'followers' })}
             >
                 <Text style={styles.statNum}>{profile?.stats?.followers || 0}</Text>
                 <Text style={styles.statLabel}>Followers</Text>
@@ -199,7 +195,7 @@ export default function ProfileScreen({ route }: any) {
             <TouchableOpacity 
                 style={styles.statBox}
                 // @ts-ignore
-                onPress={() => navigation.navigate('FollowList', { userId: profile.id, type: 'following' })}
+                onPress={() => navigation.navigate('FollowList', { userId: targetUserId, type: 'following' })}
             >
                 <Text style={styles.statNum}>{profile?.stats?.following || 0}</Text>
                 <Text style={styles.statLabel}>Following</Text>
@@ -234,7 +230,7 @@ export default function ProfileScreen({ route }: any) {
                     style={[styles.editBtn, profile?.is_following ? { marginRight: 8 } : styles.primaryBtn]}
                     onPress={handleFollow}
                 >
-                    <Text style={profile?.is_following ? styles.editBtnText : styles.primaryBtnText}>{profile?.is_following ? 'Following' : 'Follow'}</Text>
+                    <Text style={profile?.is_following ? styles.editBtnText : styles.primaryBtnText}>{profile?.is_following ? 'Following' : (profile?.follows_you ? 'Follow Back' : 'Follow')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
                     style={[styles.editBtn, {flex: 1, marginLeft: 8}]}

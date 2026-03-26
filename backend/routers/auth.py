@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from passlib.context import CryptContext
 from datetime import timedelta, datetime
@@ -8,7 +9,7 @@ from typing import Optional
 
 from database import get_db
 from models import User
-from schemas.auth_schema import UserSignup, TokenResponse
+from schemas.auth_schema import UserSignup, TokenResponse, ForgotPasswordReset
 
 # CONFIG
 SECRET_KEY = "supersecretkey"
@@ -87,7 +88,9 @@ async def signup(user: UserSignup, db: Session = Depends(get_db)):
 
 @router.post("/token", response_model=TokenResponse)
 async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.username == form_data.username).first()
+    user = db.query(User).filter(
+        or_(User.username == form_data.username, User.email == form_data.username)
+    ).first()
     if not user or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -113,6 +116,16 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
 async def check_username(username: str, db: Session = Depends(get_db)):
     exists = db.query(User).filter(User.username == username).first()
     return {"available": not exists}
+
+@router.post("/forgot-password")
+async def forgot_password_reset(payload: ForgotPasswordReset, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="No account found with that email")
+
+    user.password_hash = get_password_hash(payload.new_password)
+    db.commit()
+    return {"status": "password_reset"}
 
 # --- DEBUG PRINT ---
 print("✅ Auth Router has been defined with endpoints!")

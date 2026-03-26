@@ -111,7 +111,7 @@ export default function InboxScreen({ navigation }: any) {
           <Ionicons name="arrow-back" size={24} color="#333" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Messages</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('Explore')}>
+        <TouchableOpacity onPress={() => navigation.navigate('HomeTabs', { screen: 'Explore' })}>
             <Ionicons name="create-outline" size={24} color="#333" /> 
         </TouchableOpacity>
       </View>

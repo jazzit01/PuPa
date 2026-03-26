@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { 
   StyleSheet, Text, View, FlatList, Image, TouchableOpacity, 
   SafeAreaView, ActivityIndicator, Platform 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { useUnread } from '../context/UnreadContext';
 import { API_URL } from '../config';
@@ -19,21 +20,19 @@ export default function NotificationsScreen({ navigation }: any) {
 
   const fetchNotifications = async () => {
     try {
-      const response = await axios.get(`${API_URL}/users/notifications`, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
-      setNotifications(response.data);
-      
-      // [PuPa FIX] Mark all as read when opening screen
-      await axios.post(`${API_URL}/notifications/mark_all_read`, {}, {
+      const response = await axios.get(`${API_URL}/notifications`, {
         headers: { Authorization: `Bearer ${userToken}` }
       });
       
-      // Update the global badge count (remove the dot)
-      refreshUnread();
-
-      // ✅ FIX: Update UI locally so green highlight disappears
-      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      try {
+        await axios.post(`${API_URL}/notifications/mark_all_read`, {}, {
+          headers: { Authorization: `Bearer ${userToken}` }
+        });
+        refreshUnread();
+        setNotifications((response.data || []).map((item: any) => ({ ...item, is_read: true })));
+      } catch {
+        setNotifications(response.data || []);
+      }
 
     } catch (error) {
       console.log("Notif Error");
@@ -42,9 +41,12 @@ export default function NotificationsScreen({ navigation }: any) {
     }
   };
 
-  useEffect(() => {
-    fetchNotifications();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      setLoading(true);
+      fetchNotifications();
+    }, [userToken])
+  );
 
   const getIcon = (type: string) => {
     switch(type) {
@@ -71,22 +73,21 @@ export default function NotificationsScreen({ navigation }: any) {
       onPress={() => {
         if (item.post_id) {
             navigation.navigate("PostDetails", { postId: item.post_id });
-            // For now, just placeholder or navigation logic
-        } else if (item.sender?.id) {
-            navigation.navigate("UserProfile", { userId: item.sender.id });
+        } else if (item.sender_id) {
+            navigation.navigate("UserProfile", { userId: item.sender_id });
         }
       }}
     >
       {/* Sender Avatar */}
       <Image 
-        source={{ uri: item.sender.profile_image_url ? `${API_URL}${item.sender.profile_image_url}` : 'https://via.placeholder.com/50' }} 
+        source={{ uri: item.sender_avatar ? `${API_URL}${item.sender_avatar}` : 'https://via.placeholder.com/50' }} 
         style={styles.avatar} 
       />
       
       {/* Content */}
       <View style={styles.content}>
         <View style={styles.textRow}>
-            <Text style={styles.username}>{item.sender.username}</Text>
+            <Text style={styles.username}>{item.sender_username}</Text>
             <Text style={styles.message}> {getMessage(item)}</Text>
         </View>
         <Text style={styles.time}>{timeAgo(item.created_at)}</Text>

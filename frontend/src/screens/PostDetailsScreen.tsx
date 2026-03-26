@@ -96,12 +96,79 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     }
   };
 
+  const handlePraise = async () => {
+    if (!post) return;
+
+    const wasLiked = post.is_liked;
+    setPost((prev: any) => prev ? ({
+      ...prev,
+      is_liked: !wasLiked,
+      likes_count: wasLiked ? prev.likes_count - 1 : prev.likes_count + 1,
+    }) : prev);
+
+    try {
+      await axios.post(`${API_URL}/posts/${post.id}/praise`, {}, {
+        headers: { Authorization: `Bearer ${userToken}` }
+      });
+    } catch (error) {
+      setPost((prev: any) => prev ? ({
+        ...prev,
+        is_liked: wasLiked,
+        likes_count: wasLiked ? prev.likes_count + 1 : prev.likes_count - 1,
+      }) : prev);
+      Alert.alert("Error", "Could not update praise.");
+    }
+  };
+
+  const handleShoutout = async () => {
+    if (!post) return;
+
+    Alert.alert("Shoutout", "Repost this?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Yes",
+        onPress: async () => {
+          try {
+            await axios.post(`${API_URL}/posts/${post.id}/shoutout`, {}, {
+              headers: { Authorization: `Bearer ${userToken}` }
+            });
+            setPost((prev: any) => prev ? ({ ...prev, shoutouts_count: prev.shoutouts_count + 1 }) : prev);
+          } catch (error) {
+            Alert.alert("Error", "Could not create shoutout.");
+          }
+        }
+      }
+    ]);
+  };
+
   const handleOptions = () => {
     if (!post) return;
     const isOwner = userData?.username === post.owner?.username;
     if (isOwner) {
       Alert.alert("Options", "", [
-        { text: "Delete", style: "destructive", onPress: () => { /* Delete logic if needed here */ } },
+        { 
+          text: "Delete",
+          style: "destructive",
+          onPress: () => {
+            Alert.alert("Delete Post", "This post will be removed permanently.", [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "Delete",
+                style: "destructive",
+                onPress: async () => {
+                  try {
+                    await axios.delete(`${API_URL}/posts/${post.id}`, {
+                      headers: { Authorization: `Bearer ${userToken}` }
+                    });
+                    navigation.goBack();
+                  } catch (error: any) {
+                    Alert.alert("Error", error.response?.data?.detail || "Could not delete post.");
+                  }
+                }
+              }
+            ]);
+          }
+        },
         { text: "Save", onPress: handleSave },
         { text: "Cancel", style: "cancel" }
       ]);
@@ -157,8 +224,8 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             
             // Interaction Handlers (Simplified for Detail View)
             onComment={() => {}} 
-            onPraise={() => {}} 
-            onShoutout={() => {}}
+            onPraise={handlePraise} 
+            onShoutout={handleShoutout}
             onShare={handleShare}
             onOptions={handleOptions}
             onSave={handleSave}
@@ -282,9 +349,17 @@ export default function PostDetailsScreen({ route, navigation }: any) {
         />
 
         <View style={styles.inputBar}>
+          {replyToUsername && (
+            <View style={styles.replyBanner}>
+              <Text style={styles.replyBannerText}>Replying to @{replyToUsername}</Text>
+              <TouchableOpacity onPress={() => { setReplyToCommentId(null); setReplyToUsername(null); }}>
+                <Ionicons name="close" size={16} color="#666" />
+              </TouchableOpacity>
+            </View>
+          )}
           <TextInput 
             style={styles.input} 
-            placeholder="Add a comment..." 
+            placeholder={replyToUsername ? `Reply to @${replyToUsername}...` : "Add a comment..."} 
             value={newComment}
             onChangeText={setNewComment}
             multiline
@@ -315,6 +390,22 @@ const styles = StyleSheet.create({
   emptyText: { textAlign: 'center', color: '#999', marginTop: 20 },
   inputBar: { flexDirection: 'row', alignItems: 'center', padding: 10, borderTopWidth: 1, borderTopColor: '#f0f0f0', backgroundColor: '#fff' },
   input: { flex: 1, backgroundColor: '#f0f2f5', borderRadius: 20, paddingHorizontal: 15, paddingVertical: 10, marginRight: 10, maxHeight: 100 },
+  replyBanner: {
+    position: 'absolute',
+    top: -38,
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#f7f7f7',
+    borderWidth: 1,
+    borderColor: '#ececec',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  replyBannerText: { color: '#444', fontSize: 12, fontWeight: '600' },
   commentActionsRow: {  flexDirection: "row", marginTop: 8,  alignItems: "center",},
   commentActionBtn: {  paddingVertical: 4, marginRight: 16 },
   commentActionText: {  fontSize: 13,  color: "#444",  fontWeight: "600",},

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Platform } from 'react-native';
+import { View, Platform, ActivityIndicator, SafeAreaView, Text, StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -12,6 +12,8 @@ import { UnreadProvider } from './src/context/UnreadContext';
 // Screens
 import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
+import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
+import SelectPlanScreen from './src/screens/SelectPlanScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import ExploreScreen from './src/screens/ExploreScreen';
 import FollowListScreen from './src/screens/FollowListScreen';
@@ -23,6 +25,7 @@ import InboxScreen from './src/screens/InboxScreen';
 import ChatScreen from './src/screens/ChatScreen';
 import PostDetailsScreen from './src/screens/PostDetailsScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -110,7 +113,17 @@ function AppTabs() {
 
 // --- 2. The Main Stack Logic ---
 function AppNavigator() {
-  const { userToken } = useAuth();
+  const { userToken, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#008080" />
+        <Text style={styles.loadingBrand}>PuPa</Text>
+        <Text style={styles.loadingText}>Restoring your session...</Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <NavigationContainer>
@@ -120,6 +133,8 @@ function AppNavigator() {
           <>
             <Stack.Screen name="Login" component={LoginScreen} />
             <Stack.Screen name="Signup" component={SignupScreen} />
+            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+            <Stack.Screen name="SelectPlan" component={SelectPlanScreen} />
           </>
         ) : (
           // APP STACK
@@ -136,6 +151,7 @@ function AppNavigator() {
             <Stack.Screen name="Chat" component={ChatScreen} />
             <Stack.Screen name="Inbox" component={InboxScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
+            <Stack.Screen name="Settings" component={SettingsScreen} />
           </>
         )}
       </Stack.Navigator>
@@ -153,3 +169,25 @@ export default function App() {
     </AuthProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+  loadingBrand: {
+    marginTop: 18,
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#008080',
+    letterSpacing: -0.8,
+  },
+  loadingText: {
+    marginTop: 8,
+    fontSize: 14,
+    color: '#667085',
+  },
+});

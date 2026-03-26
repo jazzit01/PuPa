@@ -45,6 +45,10 @@ class UserChangePassword(BaseModel):
     old_password: str
     new_password: str
 
+class ForgotPasswordReset(BaseModel):
+    email: str
+    new_password: str
+
 # --- THE FIX: EVERYTHING IS OPTIONAL ---
 class NotificationResponse(BaseModel):
     id: int

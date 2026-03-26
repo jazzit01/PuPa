@@ -1,62 +1,16 @@
 from fastapi import APIRouter, HTTPException, Depends
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 from typing import List, Optional
 from sqlalchemy import or_
 
 from database import get_db
-from models import User, Post, Follow, Notification, Like, Comment, Message
+from models import User, Post, Follow, Like, Comment, Message
 from schemas.auth_schema import UserUpdate, UserChangePassword
 from routers.auth import get_current_user, verify_password, get_password_hash
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
-# --- 1. NOTIFICATIONS (Robust) ---
-@router.get("/notifications") 
-async def get_notifications(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    notifs = db.query(Notification).options(
-        joinedload(Notification.sender),
-        joinedload(Notification.post)
-    ).filter(
-        Notification.receiver_id == current_user.id
-    ).order_by(Notification.created_at.desc()).all()
-    
-    results = []
-    for n in notifs:
-        sender_data = {"id": 0, "username": "Unknown", "profile_image_url": None}
-        if n.sender:
-            sender_data = {
-                "id": n.sender.id,
-                "username": n.sender.username,
-                "profile_image_url": n.sender.profile_image_url
-            }
-
-        post_img = None
-        if n.post and n.post.image_url:
-            post_img = n.post.image_url
-
-        results.append({
-            "id": n.id,
-            "type": n.type,
-            "created_at": n.created_at.isoformat(),
-            "sender": sender_data,
-            "post_id": n.post_id if n.post_id else None,
-            "post_image": post_img
-        })
-            
-    return results
-
-# --- 2. NOTIFICATION COUNT (NEW) ---
-@router.get("/notifications/unread_count")
-async def get_unread_notif_count(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    # For MVP, we count total notifications. In Sprint 6, we can add 'is_read' to Notification table.
-    count = db.query(Notification).filter(Notification.receiver_id == current_user.id).count()
-    # Or purely unread: filter(is_read=False) if you added that column
-    return {"count": count} 
-
-# --- 3. SEARCH ---
+# --- 1. SEARCH ---
 @router.get("/search/{query}")
 async def search_users(query: str, db: Session = Depends(get_db)):
     users = db.query(User).filter(
@@ -70,7 +24,7 @@ async def get_all_users(db: Session = Depends(get_db)):
     users = db.query(User).order_by(User.id.desc()).limit(50).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in users]
 
-# --- 4. MY PROFILE ---
+# --- 2. MY PROFILE ---
 @router.get("/me")
 async def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     post_count = db.query(Post).filter(Post.user_id == current_user.id).count()
@@ -94,7 +48,7 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
         "posts": posts_data
     }
 
-# --- 5. PUBLIC PROFILE ---
+# --- 3. PUBLIC PROFILE ---
 @router.get("/{user_id}")
 async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     user = db.query(User).filter(User.id == user_id).first()
@@ -134,7 +88,7 @@ async def get_following(user_id: int, db: Session = Depends(get_db)):
     following = db.query(User).join(Follow, Follow.followed_id == User.id).filter(Follow.follower_id == user_id).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in following]
 
-# --- 6. FOLLOW ---
+# --- 4. FOLLOW ---
 @router.post("/{user_id}/follow")
 async def toggle_follow(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     if user_id == current_user.id: raise HTTPException(status_code=400, detail="Cannot follow self")
@@ -151,7 +105,7 @@ async def toggle_follow(user_id: int, db: Session = Depends(get_db), current_use
     db.commit()
     return {"status": "followed"}
 
-# --- 7. UPDATE PROFILE (Corrected with Username) ---
+# --- 5. UPDATE PROFILE (Corrected with Username) ---
 @router.put("/me")
 async def update_user_me(
     user_update: UserUpdate,

@@ -14,6 +14,7 @@ class NotificationResponse(BaseModel):
     type: str 
     is_read: bool
     created_at: datetime
+    sender_id: int | None
     sender_username: str
     sender_avatar: str | None
     post_id: int | None
@@ -67,6 +68,7 @@ async def get_notifications(
             "type": n.type,
             "is_read": n.is_read,
             "created_at": n.created_at,
+            "sender_id": n.sender.id if n.sender else None,
             "sender_username": n.sender.username if n.sender else "Unknown",
             "sender_avatar": n.sender.profile_image_url if n.sender else None,
             "post_id": n.post_id,

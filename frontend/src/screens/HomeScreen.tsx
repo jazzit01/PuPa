@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { 
   StyleSheet, Text, View, TouchableOpacity, SafeAreaView, 
   ScrollView, Platform, Alert, RefreshControl, ActivityIndicator, Share
@@ -24,7 +24,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchPosts = async () => {
+  const fetchPosts = useCallback(async () => {
     try {
       const response = await axios.get(`${API_URL}/posts/feed`, {
         headers: { Authorization: `Bearer ${userToken}` }
@@ -36,25 +36,37 @@ export default function HomeScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [userToken]);
 
-  useEffect(() => { fetchPosts(); }, []);
-  useFocusEffect(useCallback(() => { fetchPosts(); }, []));
+  useFocusEffect(useCallback(() => { fetchPosts(); }, [fetchPosts]));
 
   const onRefresh = () => { setRefreshing(true); fetchPosts(); };
 
   // --- HANDLERS ---
   const handlePraise = async (postId: number) => {
+    const targetPost = posts.find(p => p.id === postId);
+    if (!targetPost) return;
+
+    const wasLiked = !!targetPost.is_liked;
+    const previousLikesCount = targetPost.likes_count;
+
     try {
       setPosts(currentPosts => 
         currentPosts.map(p => 
-          p.id === postId ? { ...p, is_liked: !p.is_liked, likes_count: p.is_liked ? p.likes_count - 1 : p.likes_count + 1 } : p
+          p.id === postId ? { ...p, is_liked: !wasLiked, likes_count: wasLiked ? previousLikesCount - 1 : previousLikesCount + 1 } : p
         )
       );
       await axios.post(`${API_URL}/posts/${postId}/praise`, {}, {
         headers: { Authorization: `Bearer ${userToken}` }
       });
-    } catch (e) { console.log(e); }
+    } catch (e) {
+      setPosts(currentPosts =>
+        currentPosts.map(p =>
+          p.id === postId ? { ...p, is_liked: wasLiked, likes_count: previousLikesCount } : p
+        )
+      );
+      Alert.alert("Error", "Could not update praise.");
+    }
   };
 
   const handleShoutout = async (postId: number) => {

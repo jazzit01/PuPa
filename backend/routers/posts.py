@@ -117,12 +117,25 @@ async def get_feed(
     ).order_by(Post.created_at.desc()).all()
     
     saved_ids = {s.post_id for s in db.query(SavedPost.post_id).filter(SavedPost.user_id == current_user.id).all()}
+    post_ids = [p.id for p in posts]
+    shoutout_counts = {}
+    if post_ids:
+        shoutout_counts = {
+            original_post_id: count
+            for original_post_id, count in db.query(
+                Post.repost_of_id,
+                func.count(Post.id)
+            ).filter(
+                Post.repost_of_id.in_(post_ids)
+            ).group_by(Post.repost_of_id).all()
+            if original_post_id is not None
+        }
     
     results = []
     for p in posts:
         p.likes_count = len(p.likes)
         p.comments_count = len(p.comments)
-        p.shoutouts_count = 0 
+        p.shoutouts_count = shoutout_counts.get(p.id, 0)
         p.is_liked = any(like.user_id == current_user.id for like in p.likes)
         p.is_saved = p.id in saved_ids
         results.append(p)
@@ -142,12 +155,25 @@ async def get_saved_posts(
         joinedload(Post.comments),
         joinedload(Post.original_post).joinedload(Post.owner)
     ).filter(SavedPost.user_id == current_user.id).order_by(SavedPost.created_at.desc()).all()
+    post_ids = [p.id for p in posts]
+    shoutout_counts = {}
+    if post_ids:
+        shoutout_counts = {
+            original_post_id: count
+            for original_post_id, count in db.query(
+                Post.repost_of_id,
+                func.count(Post.id)
+            ).filter(
+                Post.repost_of_id.in_(post_ids)
+            ).group_by(Post.repost_of_id).all()
+            if original_post_id is not None
+        }
     
     results = []
     for p in posts:
         p.likes_count = len(p.likes)
         p.comments_count = len(p.comments)
-        p.shoutouts_count = 0 
+        p.shoutouts_count = shoutout_counts.get(p.id, 0)
         p.is_liked = any(like.user_id == current_user.id for like in p.likes)
         p.is_saved = True
         results.append(p)
@@ -172,12 +198,25 @@ async def get_popular_posts(
     ).all()
     
     saved_ids = {s.post_id for s in db.query(SavedPost.post_id).filter(SavedPost.user_id == current_user.id).all()}
+    post_ids = [p.id for p in posts]
+    shoutout_counts = {}
+    if post_ids:
+        shoutout_counts = {
+            original_post_id: count
+            for original_post_id, count in db.query(
+                Post.repost_of_id,
+                func.count(Post.id)
+            ).filter(
+                Post.repost_of_id.in_(post_ids)
+            ).group_by(Post.repost_of_id).all()
+            if original_post_id is not None
+        }
     
     results = []
     for p in posts:
         p.likes_count = len(p.likes)
         p.comments_count = len(p.comments)
-        p.shoutouts_count = 0 
+        p.shoutouts_count = shoutout_counts.get(p.id, 0)
         p.is_liked = any(like.user_id == current_user.id for like in p.likes)
         p.is_saved = p.id in saved_ids
         
@@ -446,7 +485,7 @@ async def get_post(
         
     post.likes_count = len(post.likes)
     post.comments_count = len(post.comments)
-    post.shoutouts_count = 0
+    post.shoutouts_count = db.query(Post).filter(Post.repost_of_id == post.id).count()
     post.is_liked = any(like.user_id == current_user.id for like in post.likes)
     
     is_saved = db.query(SavedPost).filter(

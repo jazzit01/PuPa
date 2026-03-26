@@ -63,6 +63,7 @@ class PostResponse(BaseModel):
     comments_count: int = 0
     shoutouts_count: int = 0
     is_liked: bool = False
+    is_saved: bool = False
     
     # Allow recursion for reposts, but make it optional
     original_post: Optional['PostResponse'] = None

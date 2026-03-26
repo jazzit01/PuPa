@@ -4,7 +4,7 @@ from typing import List, Optional
 from sqlalchemy import or_
 
 from database import get_db
-from models import User, Post, Follow, Like, Comment, Message
+from models import User, Post, Follow, Like, Comment, Message, Notification
 from schemas.auth_schema import UserUpdate, UserChangePassword
 from routers.auth import get_current_user, verify_password, get_password_hash
 

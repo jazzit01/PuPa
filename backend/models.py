@@ -91,6 +91,14 @@ class Follow(Base):
     follower_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     followed_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
 
+class TopicFollow(Base):
+    __tablename__ = "topic_follows"
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    topic_name = Column(String, primary_key=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User")
+
 class Message(Base):
     __tablename__ = "messages"
     id = Column(Integer, primary_key=True, index=True)
@@ -109,6 +117,17 @@ class Message(Base):
     
     reply_to_id = Column(Integer, ForeignKey("messages.id"), nullable=True)
     reply_to = relationship("Message", remote_side=[id])
+    reaction_entry = relationship("MessageReaction", back_populates="message", uselist=False, cascade="all, delete-orphan")
+
+class MessageReaction(Base):
+    __tablename__ = "message_reactions"
+    message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    reaction = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    message = relationship("Message", back_populates="reaction_entry")
+    user = relationship("User")
 
 class Notification(Base):
     __tablename__ = "notifications"

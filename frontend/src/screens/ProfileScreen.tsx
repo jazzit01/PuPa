@@ -5,7 +5,7 @@ import {
   Modal, TouchableWithoutFeedback, Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Grid, AlignLeft, Bookmark } from 'lucide-react-native';
+import { Grid, AlignLeft, Bookmark, BadgeCheck, GraduationCap, Sparkles } from 'lucide-react-native';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
@@ -123,29 +123,11 @@ export default function ProfileScreen({ route }: any) {
 
   const menuOptions = [
     { 
-      label: profile?.is_private ? 'Make Public' : 'Make Private', 
-      icon: profile?.is_private ? 'lock-open-outline' : 'lock-closed-outline', 
+      label: 'Privacy Controls', 
+      icon: 'shield-checkmark-outline', 
       action: async () => { 
         setMenuVisible(false); 
-        if (!profile) return;
-        if (!userData) return;
-        const newStatus = !profile.is_private;
-        
-        // 1. Optimistic Update (Update UI immediately)
-        setProfile((prev: any) => prev ? ({...prev, is_private: newStatus}) : prev);
-
-        try {
-          // 2. Persist to Backend
-          await axios.put(`${API_URL}/users/${userData.user_id}`, { is_private: newStatus }, {
-            headers: { Authorization: `Bearer ${userToken}` }
-          });
-          Alert.alert("Privacy", `Account is now ${newStatus ? 'Private' : 'Public'}`);
-        } catch (error) {
-          console.error("Privacy update failed", error);
-          // 3. Revert on Failure
-          setProfile((prev: any) => prev ? ({...prev, is_private: !newStatus}) : prev);
-          Alert.alert("Error", "Failed to update privacy settings.");
-        }
+        Alert.alert("Coming Soon", "Advanced privacy controls will land in a later update.");
       } 
     },
     { label: 'Settings', icon: 'settings-outline', action: () => { 
@@ -172,44 +154,61 @@ export default function ProfileScreen({ route }: any) {
       </View>
 
       {/* 2. Avatar & Stats Row */}
-      <View style={styles.profileRow}>
-        <Image 
-          source={{ uri: profile?.profile_image_url ? `${API_URL}${profile.profile_image_url}` : 'https://via.placeholder.com/80' }} 
-          style={styles.avatar} 
-        />
-        
-        {/* [PuPa FIX] Real Stats from Backend */}
-        <View style={styles.statsContainer}>
-            <View style={styles.statBox}>
-                <Text style={styles.statNum}>{profile?.stats?.posts || 0}</Text>
-                <Text style={styles.statLabel}>Posts</Text>
-            </View>
-            <TouchableOpacity 
-                style={styles.statBox}
-                // @ts-ignore
-                onPress={() => navigation.navigate('FollowList', { userId: targetUserId, type: 'followers' })}
-            >
-                <Text style={styles.statNum}>{profile?.stats?.followers || 0}</Text>
-                <Text style={styles.statLabel}>Followers</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-                style={styles.statBox}
-                // @ts-ignore
-                onPress={() => navigation.navigate('FollowList', { userId: targetUserId, type: 'following' })}
-            >
-                <Text style={styles.statNum}>{profile?.stats?.following || 0}</Text>
-                <Text style={styles.statLabel}>Following</Text>
-            </TouchableOpacity>
+      <View style={styles.profileHeroCard}>
+        <View style={styles.profileRow}>
+          <Image 
+            source={{ uri: profile?.profile_image_url ? `${API_URL}${profile.profile_image_url}` : 'https://via.placeholder.com/80' }} 
+            style={styles.avatar} 
+          />
+          
+          {/* [PuPa FIX] Real Stats from Backend */}
+          <View style={styles.statsContainer}>
+              <View style={styles.statBox}>
+                  <Text style={styles.statNum}>{profile?.stats?.posts || 0}</Text>
+                  <Text style={styles.statLabel}>Posts</Text>
+              </View>
+              <TouchableOpacity 
+                  style={styles.statBox}
+                  // @ts-ignore
+                  onPress={() => navigation.navigate('FollowList', { userId: targetUserId, type: 'followers' })}
+              >
+                  <Text style={styles.statNum}>{profile?.stats?.followers || 0}</Text>
+                  <Text style={styles.statLabel}>Followers</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                  style={styles.statBox}
+                  // @ts-ignore
+                  onPress={() => navigation.navigate('FollowList', { userId: targetUserId, type: 'following' })}
+              >
+                  <Text style={styles.statNum}>{profile?.stats?.following || 0}</Text>
+                  <Text style={styles.statLabel}>Following</Text>
+              </TouchableOpacity>
+          </View>
         </View>
-      </View>
 
-      {/* 3. Bio Section */}
-      <View style={styles.bioContainer}>
-        <Text style={styles.fullName}>{profile?.full_name}</Text>
-        <Text style={styles.bioText}>{profile?.bio || "Just vibing on PuPa 🎓"}</Text>
-        {profile?.college_name && (
-            <Text style={styles.collegeText}>🏫 {profile.college_name}</Text>
-        )}
+        <View style={styles.identityRow}>
+          <Text style={styles.fullName}>{profile?.full_name}</Text>
+          {(profile?.is_verified_partner || profile?.selected_plan) && (
+            <BadgeCheck size={16} color="#008080" strokeWidth={2.4} />
+          )}
+        </View>
+
+        <Text style={styles.bioText}>{profile?.bio || "Show the campus what kind of signal you bring."}</Text>
+
+        <View style={styles.identityChips}>
+          {!!(profile?.college_name || profile?.college) && (
+            <View style={styles.identityChip}>
+              <GraduationCap size={12} color="#008080" />
+              <Text style={styles.identityChipText}>{profile?.college_name || profile?.college}</Text>
+            </View>
+          )}
+          {!!profile?.user_type && (
+            <View style={styles.identityChip}>
+              <Sparkles size={12} color="#008080" />
+              <Text style={styles.identityChipText}>{profile.user_type === 'partner' ? 'Business Account' : 'Student Account'}</Text>
+            </View>
+          )}
+        </View>
       </View>
 
       {/* 4. Action Buttons */}
@@ -298,7 +297,17 @@ export default function ProfileScreen({ route }: any) {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           ListEmptyComponent={
             <View style={styles.empty}>
-                <Text style={{color:'#ccc'}}>No posts here yet.</Text>
+                <Sparkles size={26} color="#B0B8B8" />
+                <Text style={styles.emptyTitle}>
+                  {activeTab === 'saved' ? 'No saved posts yet.' : activeTab === 'text' ? 'No text posts yet.' : 'No posts here yet.'}
+                </Text>
+                <Text style={styles.emptyText}>
+                  {activeTab === 'saved'
+                    ? 'Save strong posts to build your private reference board.'
+                    : activeTab === 'text'
+                      ? 'Short-form text hits harder when it feels intentional.'
+                      : 'Image posts and text drops will start building the grid here.'}
+                </Text>
             </View>
           }
         />
@@ -337,17 +346,20 @@ const styles = StyleSheet.create({
   username: { fontSize: 22, fontWeight: '800', color: '#000' },
   
   // FLEX LAYOUT
-  profileRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 15 },
+  profileHeroCard: { marginBottom: 18, padding: 18, borderRadius: 24, backgroundColor: '#FCFCFC', borderWidth: 1, borderColor: '#ECEEEE' },
+  profileRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
   avatar: { width: 86, height: 86, borderRadius: 43 },
   statsContainer: { flex: 1, flexDirection: 'row', justifyContent: 'space-around', marginLeft: 20 },
   statBox: { alignItems: 'center' },
   statNum: { fontSize: 18, fontWeight: 'bold', color: '#000' },
   statLabel: { fontSize: 13, color: '#666' },
   
-  bioContainer: { marginBottom: 20 },
-  fullName: { fontWeight: 'bold', fontSize: 16, marginBottom: 4 },
-  bioText: { color: '#333', fontSize: 14, lineHeight: 20 },
-  collegeText: { color: '#008080', fontSize: 13, marginTop: 4, fontWeight: '500' },
+  identityRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  fullName: { fontWeight: '800', fontSize: 20, marginRight: 8, color: '#121A1A' },
+  bioText: { color: '#4C5B5A', fontSize: 14, lineHeight: 21 },
+  identityChips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 },
+  identityChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F4FBFB', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 7, marginRight: 8, marginBottom: 8 },
+  identityChipText: { color: '#006C66', fontSize: 12, fontWeight: '700', marginLeft: 5 },
   
   actionRow: { flexDirection: 'row', marginBottom: 20 },
   editBtn: { flex: 1, backgroundColor: '#f0f0f0', paddingVertical: 10, borderRadius: 8, alignItems: 'center' },
@@ -362,11 +374,13 @@ const styles = StyleSheet.create({
   gridItem: { width: width / 3, height: width / 3, borderColor: '#fff', borderWidth: 1 },
   gridImage: { width: '100%', height: '100%' },
   
-  textCard: { padding: 20, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
+  textCard: { padding: 20, borderBottomWidth: 1, borderBottomColor: '#f0f0f0', backgroundColor: '#fff' },
   textContent: { fontSize: 16, marginBottom: 8, lineHeight: 22 },
   textDate: { fontSize: 12, color: '#999' },
   
   empty: { padding: 50, alignItems: 'center' },
+  emptyTitle: { marginTop: 12, fontSize: 18, fontWeight: '800', color: '#232B2B', textAlign: 'center' },
+  emptyText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: '#667085', textAlign: 'center' },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.2)' },
   menuContainer: { position: 'absolute', top: 50, right: 20, backgroundColor: '#fff', borderRadius: 8, elevation: 5, shadowColor: '#000', shadowOffset: {width:0, height:2}, shadowOpacity:0.2, shadowRadius:4, paddingVertical: 5, width: 180 },

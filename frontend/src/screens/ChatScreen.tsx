@@ -8,10 +8,12 @@ import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
+import { useUnread } from '../context/UnreadContext';
 
 export default function ChatScreen({ route, navigation }: any) {
   const { otherUserId, otherUsername } = route.params;
   const { userToken, userData } = useAuth();
+  const { refreshUnread } = useUnread();
   
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState('');
@@ -28,6 +30,7 @@ export default function ChatScreen({ route, navigation }: any) {
         headers: { Authorization: `Bearer ${userToken}` }
       });
       setMessages(response.data);
+      refreshUnread();
     } catch (error) { console.log("Chat Error"); }
   };
 
@@ -43,7 +46,7 @@ export default function ChatScreen({ route, navigation }: any) {
     const payload = { content: newMessage, reply_to_id: replyingTo ? replyingTo.id : null };
     const tempMsg = {
         id: Math.random(), content: newMessage, sender_id: parseInt(userData?.user_id || '0'), 
-        timestamp: new Date().toISOString(), reply_to_id: payload.reply_to_id, is_read: false
+        timestamp: new Date().toISOString(), reply_to_id: payload.reply_to_id, reaction: null, is_read: false
     };
     
     setMessages(prev => [...prev, tempMsg]);
@@ -55,7 +58,11 @@ export default function ChatScreen({ route, navigation }: any) {
         headers: { Authorization: `Bearer ${userToken}` }
       });
       fetchMessages();
-    } catch (e) { console.log("Send Failed"); }
+    } catch (e) {
+      setMessages(prev => prev.filter(m => m.id !== tempMsg.id));
+      setNewMessage(payload.content);
+      Alert.alert("Error", "Message could not be sent.");
+    }
   };
 
   const handleReaction = async (emoji: string) => {

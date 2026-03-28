@@ -1,252 +1,776 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  FlatList, Image, SafeAreaView, Platform, ActivityIndicator, 
-  Dimensions, ScrollView
+import React, { useState, useCallback } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  Image,
+  SafeAreaView,
+  Platform,
+  ActivityIndicator,
+  ScrollView,
+  RefreshControl,
+  Alert,
+  Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Search, Hash, Sparkles, Users, Image as ImageIcon } from 'lucide-react-native';
+import {
+  Search,
+  Sparkles,
+  Users,
+  Hash,
+  Building2,
+  GraduationCap,
+  BadgeCheck,
+  Flame,
+  Clock3,
+} from 'lucide-react-native';
 import axios from 'axios';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
+import PostCard from '../components/PostCard';
+import { timeAgo } from '../utils/timeAgo';
 
-const { width } = Dimensions.get('window');
+type DiscoveryOverview = {
+  suggested_users: any[];
+  trending_topics: any[];
+  recommended_businesses: any[];
+  topic_catalog: any[];
+};
+
+type DiscoverySearch = {
+  people: any[];
+  topics: any[];
+  colleges: any[];
+  businesses: any[];
+};
 
 export default function ExploreScreen() {
   const { userToken, userData } = useAuth();
   const navigation = useNavigation();
-  
-  const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(false);
-  
-  const [posts, setPosts] = useState<any[]>([]);       
-  const [users, setUsers] = useState<any[]>([]);       
-  const [suggestedUsers, setSuggestedUsers] = useState<any[]>([]);
 
-  // 1. Initial Load (IMAGES ONLY)
-  const fetchExplore = async () => {
-    setLoading(true);
+  const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [searching, setSearching] = useState(false);
+
+  const [overview, setOverview] = useState<DiscoveryOverview>({
+    suggested_users: [],
+    trending_topics: [],
+    recommended_businesses: [],
+    topic_catalog: [],
+  });
+  const [searchResults, setSearchResults] = useState<DiscoverySearch>({
+    people: [],
+    topics: [],
+    colleges: [],
+    businesses: [],
+  });
+  const [trendingPosts, setTrendingPosts] = useState<any[]>([]);
+  const [latestPosts, setLatestPosts] = useState<any[]>([]);
+
+  const fetchExplore = useCallback(async () => {
     try {
-      const res = await axios.get(`${API_URL}/posts/feed`, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
-      
-      // FILTER: ONLY KEEP POSTS WITH IMAGES
-      const imagePosts = res.data.filter((p: any) => p.image_url);
-      
-      // Shuffle
-      const shuffled = imagePosts.sort(() => 0.5 - Math.random());
-      setPosts(shuffled);
-      
-      // Fetch users
-      const userRes = await axios.get(`${API_URL}/users/`, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
-      const others = userRes.data.filter((u: any) => u.username !== userData?.username);
-      setSuggestedUsers(others.slice(0, 10)); 
-    } catch (e) {
-      console.log("Explore Load Error", e);
+      const [overviewRes, postsRes] = await Promise.all([
+        axios.get(`${API_URL}/users/discovery/overview`, {
+          headers: { Authorization: `Bearer ${userToken}` },
+        }),
+        axios.get(`${API_URL}/posts/explore/discovery`, {
+          headers: { Authorization: `Bearer ${userToken}` },
+        }),
+      ]);
+
+      setOverview(overviewRes.data);
+      setTrendingPosts(postsRes.data.trending_posts || []);
+      setLatestPosts(postsRes.data.latest_posts || []);
+    } catch (error) {
+      console.log('Explore discovery error', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
+  }, [userToken]);
 
-  useEffect(() => { fetchExplore(); }, []);
+  useFocusEffect(
+    useCallback(() => {
+      setLoading(true);
+      fetchExplore();
+    }, [fetchExplore])
+  );
 
-  // 2. Search Logic
   const handleSearch = async (text: string) => {
     setQuery(text);
-    if (text.length < 2) {
-        setUsers([]);
-        if (text.length === 0) fetchExplore();
-        return; 
+    const trimmed = text.trim();
+
+    if (trimmed.length < 2) {
+      setSearchResults({ people: [], topics: [], colleges: [], businesses: [] });
+      setSearching(false);
+      return;
     }
 
+    setSearching(true);
     try {
-      const userRes = await axios.get(`${API_URL}/users/search/${text}`);
-      setUsers(userRes.data || []);
-      
-      // For search, we might still want text posts? 
-      // User said "remove text posts from this", assuming grid view.
-      // We will keep search strictly for Users to keep it clean, or filter posts too.
-      // Let's keep posts filtered by image_url for consistency in grid.
-    } catch (e) {
-      console.log("Search Error", e);
+      const response = await axios.get(`${API_URL}/users/discovery/search/${encodeURIComponent(trimmed)}`, {
+        headers: { Authorization: `Bearer ${userToken}` },
+      });
+      setSearchResults(response.data || { people: [], topics: [], colleges: [], businesses: [] });
+    } catch (error) {
+      console.log('Explore search error', error);
+    } finally {
+      setSearching(false);
     }
   };
 
-  const showSearchResults = query.trim().length >= 2;
-  const showSearchEmpty = showSearchResults && !loading && users.length === 0;
+  const isSearchMode = query.trim().length >= 2;
+  const showSearchExperience = isSearchMode || searchFocused;
+  const hasSearchResults =
+    searchResults.people.length > 0 ||
+    searchResults.topics.length > 0 ||
+    searchResults.colleges.length > 0 ||
+    searchResults.businesses.length > 0;
 
-  // 3. Render Grid Image
-  const renderPostItem = ({ item, index }: { item: any, index: number }) => (
-    <TouchableOpacity 
-      style={[styles.gridItem, { height: index % 3 === 0 ? 250 : 180 }]} 
-      // @ts-ignore
-      onPress={() => navigation.navigate('PostDetails', { post: item })}
-    >
-      <Image 
-        source={{ uri: `${API_URL}${item.image_url}` }} 
-        style={styles.gridImage} 
-        resizeMode="cover"
+  const syncPosts = (updater: (posts: any[]) => any[]) => {
+    setTrendingPosts((prev) => updater(prev));
+    setLatestPosts((prev) => updater(prev));
+  };
+
+  const syncTopicCatalog = (updater: (topics: any[]) => any[]) => {
+    setOverview((prev) => ({
+      ...prev,
+      topic_catalog: updater(prev.topic_catalog),
+    }));
+  };
+
+  const handleTopicToggle = async (topicName: string) => {
+    const previousTopics = overview.topic_catalog;
+    const normalized = topicName.replace('#', '');
+    let nextFollowing = false;
+
+    syncTopicCatalog((topics) =>
+      topics.map((topic) => {
+        if (topic.name !== topicName) return topic;
+        nextFollowing = !topic.is_following;
+        return { ...topic, is_following: !topic.is_following };
+      })
+    );
+
+    try {
+      await axios.post(
+        `${API_URL}/users/topics/${encodeURIComponent(normalized)}/follow`,
+        {},
+        { headers: { Authorization: `Bearer ${userToken}` } }
+      );
+    } catch (error) {
+      setOverview((prev) => ({
+        ...prev,
+        topic_catalog: previousTopics,
+      }));
+      Alert.alert('Error', `Could not ${nextFollowing ? 'follow' : 'unfollow'} ${topicName}.`);
+    }
+  };
+
+  const handlePraise = async (postId: number) => {
+    const allPosts = [...trendingPosts, ...latestPosts];
+    const targetPost = allPosts.find((post) => post.id === postId);
+    if (!targetPost) return;
+
+    const wasLiked = !!targetPost.is_liked;
+    const likesCount = targetPost.likes_count;
+
+    syncPosts((posts) =>
+      posts.map((post) =>
+        post.id === postId
+          ? { ...post, is_liked: !wasLiked, likes_count: wasLiked ? likesCount - 1 : likesCount + 1 }
+          : post
+      )
+    );
+
+    try {
+      await axios.post(
+        `${API_URL}/posts/${postId}/praise`,
+        {},
+        { headers: { Authorization: `Bearer ${userToken}` } }
+      );
+    } catch (error) {
+      syncPosts((posts) =>
+        posts.map((post) =>
+          post.id === postId ? { ...post, is_liked: wasLiked, likes_count: likesCount } : post
+        )
+      );
+      Alert.alert('Error', 'Could not update praise.');
+    }
+  };
+
+  const handleSave = async (postId: number) => {
+    syncPosts((posts) =>
+      posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post))
+    );
+
+    try {
+      await axios.post(
+        `${API_URL}/posts/${postId}/save`,
+        {},
+        { headers: { Authorization: `Bearer ${userToken}` } }
+      );
+    } catch (error) {
+      syncPosts((posts) =>
+        posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post))
+      );
+      Alert.alert('Error', 'Could not save post.');
+    }
+  };
+
+  const handleDelete = async (postId: number) => {
+    syncPosts((posts) => posts.filter((post) => post.id !== postId));
+    try {
+      await axios.delete(`${API_URL}/posts/${postId}`, {
+        headers: { Authorization: `Bearer ${userToken}` },
+      });
+    } catch (error) {
+      fetchExplore();
+    }
+  };
+
+  const handleShoutout = async (postId: number) => {
+    Alert.alert('Shoutout', 'Repost this?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Yes',
+        onPress: async () => {
+          try {
+            await axios.post(
+              `${API_URL}/posts/${postId}/shoutout`,
+              {},
+              { headers: { Authorization: `Bearer ${userToken}` } }
+            );
+            fetchExplore();
+          } catch (error) {
+            Alert.alert('Error', 'Could not repost this.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleOptions = (post: any) => {
+    const isOwner = userData?.username === post.owner?.username;
+    if (isOwner) {
+      Alert.alert('Options', '', [
+        { text: 'Delete', style: 'destructive', onPress: () => handleDelete(post.id) },
+        { text: 'Save', onPress: () => handleSave(post.id) },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+      return;
+    }
+
+    Alert.alert('Options', '', [
+      { text: 'Save', onPress: () => handleSave(post.id) },
+      { text: 'Report', onPress: () => Alert.alert('Reported', 'Thanks. We will review it.') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const handleShare = async (content: string) => {
+    try {
+      await Share.share({ message: `Check this out: ${content}` });
+    } catch {}
+  };
+
+  const buildHighlightReason = (owner: any) => {
+    if (owner?.is_verified_partner || owner?.selected_plan) return 'Verified partner spotlight';
+    if (owner?.user_type === 'partner') return 'Student-facing business';
+    if (owner?.college_name) return `${owner.college_name} discovery`;
+    return null;
+  };
+
+  const renderPost = (post: any) => {
+    let formattedOriginal = null;
+    if (post.original_post) {
+      formattedOriginal = {
+        ...post.original_post,
+        full_image_url: post.original_post.image_url ? `${API_URL}${post.original_post.image_url}` : null,
+      };
+    }
+
+    return (
+      <PostCard
+        key={post.id}
+        id={post.id}
+        username={post.owner.username}
+        fullName={post.owner.full_name}
+        ownerImage={post.owner.profile_image_url}
+        userType={post.owner.user_type}
+        collegeName={post.owner.college_name}
+        isVerified={!!post.owner.is_verified_partner || !!post.owner.selected_plan}
+        highlightReason={buildHighlightReason(post.owner)}
+        time={timeAgo(post.created_at)}
+        content={post.content}
+        originalPost={formattedOriginal}
+        likes={post.likes_count}
+        comments={post.comments_count}
+        shoutouts={post.shoutouts_count}
+        isLiked={post.is_liked}
+        isSaved={post.is_saved}
+        hasImage={!!post.image_url}
+        imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
+        hasLocation={!!post.location_lat}
+        locationName={post.location_name}
+        onUserPress={() => {
+          // @ts-ignore
+          navigation.navigate('UserProfile', { userId: post.owner.id });
+        }}
+        onOptions={() => handleOptions(post)}
+        onPraise={() => handlePraise(post.id)}
+        // @ts-ignore
+        onComment={() => navigation.navigate('PostDetails', { post })}
+        onShoutout={() => handleShoutout(post.id)}
+        onShare={() => handleShare(post.content || 'Check this out!')}
+        onSave={() => handleSave(post.id)}
       />
-      <View style={styles.gridOverlay} />
+    );
+  };
+
+  const renderUserCard = ({ item }: { item: any }) => (
+    <TouchableOpacity
+      style={styles.userCard}
+      // @ts-ignore
+      onPress={() => navigation.navigate('UserProfile', { userId: item.id })}
+      activeOpacity={0.9}
+    >
+      <Image
+        source={{ uri: item.profile_image_url ? `${API_URL}${item.profile_image_url}` : 'https://via.placeholder.com/60' }}
+        style={styles.userAvatar}
+      />
+      <Text style={styles.userCardName} numberOfLines={1}>
+        @{item.username}
+      </Text>
+      <Text style={styles.userCardMeta} numberOfLines={1}>
+        {item.college_name || item.full_name || 'PuPa member'}
+      </Text>
+      <View style={styles.userChip}>
+        <Text style={styles.userChipText}>View Profile</Text>
+      </View>
+    </TouchableOpacity>
+  );
+
+  const renderBusinessCard = ({ item }: { item: any }) => (
+    <TouchableOpacity
+      style={styles.businessCard}
+      // @ts-ignore
+      onPress={() => navigation.navigate('UserProfile', { userId: item.id })}
+      activeOpacity={0.9}
+    >
+      <View style={styles.businessHeader}>
+        <Image
+          source={{ uri: item.profile_image_url ? `${API_URL}${item.profile_image_url}` : 'https://via.placeholder.com/60' }}
+          style={styles.businessAvatar}
+        />
+        {(item.is_verified_partner || item.selected_plan) && <BadgeCheck size={16} color="#008080" strokeWidth={2.4} />}
+      </View>
+      <Text style={styles.businessName} numberOfLines={1}>
+        @{item.username}
+      </Text>
+      <Text style={styles.businessMeta} numberOfLines={2}>
+        {item.partner_details || item.full_name || 'Business account for students'}
+      </Text>
+      <View style={styles.businessTag}>
+        <Text style={styles.businessTagText}>Recommended</Text>
+      </View>
+    </TouchableOpacity>
+  );
+
+  const renderTopicPill = ({ item }: { item: any }) => (
+    <TouchableOpacity
+      style={styles.topicPill}
+      activeOpacity={0.9}
+      onPress={() => handleSearch(item.name.replace('#', ''))}
+    >
+      <Hash size={14} color="#008080" />
+      <Text style={styles.topicName}>{item.name}</Text>
+      <Text style={styles.topicCount}>{item.count}</Text>
+    </TouchableOpacity>
+  );
+
+  const renderSearchTopicRow = (item: any) => {
+    const topicMatch = overview.topic_catalog.find((topic) => topic.name === item.name);
+    const isFollowing = !!topicMatch?.is_following;
+
+    return (
+      <View key={item.name} style={styles.topicSearchRow}>
+        <View style={styles.topicSearchCopy}>
+          <View style={styles.topicSearchTitleRow}>
+            <Hash size={14} color="#008080" />
+            <Text style={styles.searchName}>{item.name}</Text>
+          </View>
+          <Text style={styles.searchMeta}>{item.count} recent posts using this topic</Text>
+        </View>
+        {topicMatch ? (
+          <TouchableOpacity
+            style={[styles.topicFollowButton, isFollowing && styles.topicFollowButtonActive]}
+            onPress={() => handleTopicToggle(item.name)}
+          >
+            <Text style={[styles.topicFollowButtonText, isFollowing && styles.topicFollowButtonTextActive]}>
+              {isFollowing ? 'Following' : 'Follow'}
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity style={styles.topicBrowseButton} onPress={() => handleSearch(item.name.replace('#', ''))}>
+            <Text style={styles.topicBrowseButtonText}>Browse</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  };
+
+  const renderTopicFollowCard = ({ item }: { item: any }) => (
+    <View style={styles.topicFollowCard}>
+      <TouchableOpacity
+        style={styles.topicFollowMain}
+        activeOpacity={0.88}
+        onPress={() => handleSearch(item.name.replace('#', ''))}
+      >
+        <View style={styles.topicFollowBadge}>
+          <Hash size={16} color="#008080" />
+        </View>
+        <Text style={styles.topicFollowName}>{item.name}</Text>
+        <Text style={styles.topicFollowMeta}>{item.count} posts tagged</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={[styles.topicFollowButton, item.is_following && styles.topicFollowButtonActive]}
+        onPress={() => handleTopicToggle(item.name)}
+      >
+        <Text style={[styles.topicFollowButtonText, item.is_following && styles.topicFollowButtonTextActive]}>
+          {item.is_following ? 'Following' : 'Follow'}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const renderSearchRow = (item: any, type: 'people' | 'businesses') => (
+    <TouchableOpacity
+      key={`${type}-${item.id}`}
+      style={styles.searchRow}
+      // @ts-ignore
+      onPress={() => navigation.navigate('UserProfile', { userId: item.id })}
+    >
+      <Image
+        source={{ uri: item.profile_image_url ? `${API_URL}${item.profile_image_url}` : 'https://via.placeholder.com/44' }}
+        style={styles.searchAvatar}
+      />
+      <View style={styles.searchBody}>
+        <View style={styles.searchTitleRow}>
+          <Text style={styles.searchName}>@{item.username}</Text>
+          {type === 'businesses' && (item.is_verified_partner || item.selected_plan) && (
+            <BadgeCheck size={14} color="#008080" strokeWidth={2.4} />
+          )}
+        </View>
+        <Text style={styles.searchMeta} numberOfLines={1}>
+          {type === 'businesses'
+            ? item.partner_details || item.full_name || 'Business account'
+            : item.college_name || item.full_name || 'Student account'}
+        </Text>
+      </View>
     </TouchableOpacity>
   );
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <View style={styles.searchBar}>
-            <Search size={20} color="#999" />
-            <TextInput
-                style={styles.searchInput}
-                placeholder="Search people & vibes... 🔎"
-                placeholderTextColor="#999"
-                value={query}
-                onChangeText={handleSearch}
-            />
-            {query.length > 0 && (
-                <TouchableOpacity onPress={() => handleSearch('')}>
-                    <Ionicons name="close-circle" size={18} color="#999" />
-                </TouchableOpacity>
-            )}
+        <View style={styles.searchShell}>
+          <Search size={18} color="#7A7A7A" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search people, topics, colleges, businesses"
+            placeholderTextColor="#8D8D8D"
+            value={query}
+            onChangeText={handleSearch}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => {
+              if (!query.trim()) setSearchFocused(false);
+            }}
+          />
+          {query.length > 0 && (
+            <TouchableOpacity
+              onPress={() => {
+                setSearchFocused(false);
+                handleSearch('');
+              }}
+            >
+              <Ionicons name="close-circle" size={18} color="#999" />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom: 20}}>
-        {!query && (
-          <View style={styles.heroCard}>
-            <View style={styles.heroHeader}>
-              <View style={styles.heroBadge}>
-                <Sparkles size={16} color="#008080" />
-                <Text style={styles.heroBadgeText}>Campus Discovery</Text>
-              </View>
-              <Text style={styles.heroTitle}>Find the faces, places, and visuals shaping PuPa today.</Text>
-              <Text style={styles.heroSubtitle}>
-                Student profiles stay up top, photo drops fill the grid, and the vibe stays clean even when search is empty.
+      <ScrollView
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchExplore(); }} />}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.heroCard}>
+          <View style={styles.heroBadge}>
+            <Sparkles size={15} color="#008080" />
+            <Text style={styles.heroBadgeText}>Discovery Engine</Text>
+          </View>
+          <Text style={styles.heroTitle}>
+            Explore what students are opening, saving, reposting, and talking about right now.
+          </Text>
+          <Text style={styles.heroSubtitle}>
+            This tab is now pure discovery: recommendations up top, trending content first, latest fallback after.
+          </Text>
+
+          <View style={styles.heroStats}>
+            <View style={styles.heroStatCard}>
+              <Users size={16} color="#008080" />
+              <Text style={styles.heroStatValue}>{overview.suggested_users.length}</Text>
+              <Text style={styles.heroStatLabel}>User suggestions</Text>
+            </View>
+            <View style={styles.heroStatCard}>
+              <Flame size={16} color="#008080" />
+              <Text style={styles.heroStatValue}>{trendingPosts.length}</Text>
+              <Text style={styles.heroStatLabel}>Trending posts</Text>
+            </View>
+            <View style={styles.heroStatCard}>
+              <Building2 size={16} color="#008080" />
+              <Text style={styles.heroStatValue}>{overview.recommended_businesses.length}</Text>
+              <Text style={styles.heroStatLabel}>Business picks</Text>
+            </View>
+            <View style={styles.heroStatCard}>
+              <Hash size={16} color="#008080" />
+              <Text style={styles.heroStatValue}>
+                {overview.topic_catalog.filter((topic) => topic.is_following).length}
+              </Text>
+              <Text style={styles.heroStatLabel}>Topics followed</Text>
+            </View>
+          </View>
+        </View>
+
+        {showSearchExperience ? (
+          <View>
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Universal Search</Text>
+              <Text style={styles.sectionSubtitle}>
+                Results across People, Topics, Colleges, and Business Accounts.
               </Text>
             </View>
 
-            <View style={styles.heroStats}>
-              <View style={styles.statCard}>
-                <Users size={16} color="#008080" />
-                <Text style={styles.statValue}>{suggestedUsers.length}</Text>
-                <Text style={styles.statLabel}>People to check</Text>
-              </View>
-              <View style={styles.statCard}>
-                <ImageIcon size={16} color="#008080" />
-                <Text style={styles.statValue}>{posts.length}</Text>
-                <Text style={styles.statLabel}>Visual posts</Text>
-              </View>
-            </View>
-          </View>
-        )}
-        
-        {/* SECTION 1: "Who to Follow" */}
-        {!query && (
-            <View style={styles.section}>
-                <View style={styles.sectionHeaderRow}>
-                  <View>
-                    <Text style={styles.sectionTitle}>Connect with Students 🎓</Text>
-                    <Text style={styles.sectionCaption}>Profiles worth opening right now.</Text>
+            {!isSearchMode && (
+              <View style={styles.searchHubCard}>
+                <Text style={styles.searchHubTitle}>Search Everything</Text>
+                <Text style={styles.searchHubText}>
+                  Jump into people, hashtags, colleges, and business accounts from one place.
+                </Text>
+
+                <View style={styles.searchHubGrid}>
+                  <View style={styles.searchHubItem}>
+                    <Users size={18} color="#008080" />
+                    <Text style={styles.searchHubItemText}>People</Text>
+                  </View>
+                  <View style={styles.searchHubItem}>
+                    <Hash size={18} color="#008080" />
+                    <Text style={styles.searchHubItemText}>Topics</Text>
+                  </View>
+                  <View style={styles.searchHubItem}>
+                    <GraduationCap size={18} color="#008080" />
+                    <Text style={styles.searchHubItemText}>Colleges</Text>
+                  </View>
+                  <View style={styles.searchHubItem}>
+                    <Building2 size={18} color="#008080" />
+                    <Text style={styles.searchHubItemText}>Businesses</Text>
                   </View>
                 </View>
-                <FlatList
-                    horizontal
-                    data={suggestedUsers}
-                    showsHorizontalScrollIndicator={false}
-                    keyExtractor={(item) => item.id.toString()}
-                    renderItem={({ item }) => (
-                        <TouchableOpacity 
-                            style={styles.userCard}
-                            // @ts-ignore
-                            onPress={() => navigation.navigate('UserProfile', { userId: item.id })}
-                        >
-                            <Image 
-                                source={{ uri: item.profile_image_url ? `${API_URL}${item.profile_image_url}` : 'https://via.placeholder.com/50' }} 
-                                style={styles.userAvatar} 
-                            />
-                            <Text style={styles.userCardName} numberOfLines={1}>{item.username}</Text>
-                            <Text style={styles.userCardMeta} numberOfLines={1}>{item.full_name || 'PuPa member'}</Text>
-                            <TouchableOpacity style={styles.followBtn}>
-                                <Text style={styles.followText}>View</Text>
-                            </TouchableOpacity>
-                        </TouchableOpacity>
-                    )}
-                />
-            </View>
-        )}
 
-        {/* SECTION 2: Search Results (Users) */}
-        {query.length > 0 && users.length > 0 && (
-            <View style={styles.section}>
-                <Text style={styles.sectionTitle}>People</Text>
-                <Text style={styles.sectionCaption}>{users.length} match{users.length === 1 ? '' : 'es'} for "{query}"</Text>
-                {users.map((u: any) => (
-                    <TouchableOpacity 
-                        key={u.id} 
-                        style={styles.searchRow}
-                        // @ts-ignore
-                        onPress={() => navigation.navigate('UserProfile', { userId: u.id })}
-                    >
-                        <Image 
-                            source={{ uri: u.profile_image_url ? `${API_URL}${u.profile_image_url}` : 'https://via.placeholder.com/40' }} 
-                            style={styles.smallAvatar} 
-                        />
-                        <View>
-                            <Text style={styles.searchName}>{u.username}</Text>
-                            <Text style={styles.searchFull}>{u.full_name}</Text>
+                {overview.topic_catalog.length > 0 && (
+                  <View style={{ marginTop: 16 }}>
+                    <Text style={styles.searchHubQuickTitle}>Quick topic picks</Text>
+                    <FlatList
+                      horizontal
+                      data={overview.topic_catalog.slice(0, 6)}
+                      renderItem={renderTopicFollowCard}
+                      keyExtractor={(item) => item.name}
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.horizontalListPad}
+                    />
+                  </View>
+                )}
+              </View>
+            )}
+
+            {isSearchMode && searching ? (
+              <View style={styles.loadingBlock}>
+                <ActivityIndicator size="large" color="#008080" />
+              </View>
+            ) : isSearchMode ? (
+              <>
+                {searchResults.people.length > 0 && (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>People</Text>
+                    {searchResults.people.map((item) => renderSearchRow(item, 'people'))}
+                  </View>
+                )}
+
+                {searchResults.topics.length > 0 && (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Topics</Text>
+                    {searchResults.topics.map(renderSearchTopicRow)}
+                  </View>
+                )}
+
+                {searchResults.colleges.length > 0 && (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Colleges</Text>
+                    {searchResults.colleges.map((college) => (
+                      <View key={college.name} style={styles.collegeRow}>
+                        <View style={styles.collegeIconWrap}>
+                          <GraduationCap size={16} color="#008080" />
                         </View>
-                    </TouchableOpacity>
-                ))}
-            </View>
-        )}
+                        <View style={styles.searchBody}>
+                          <Text style={styles.searchName}>{college.name}</Text>
+                          <Text style={styles.searchMeta}>{college.student_count} student accounts</Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
 
-        {showSearchEmpty && (
-          <View style={styles.searchEmpty}>
-            <Hash size={28} color="#A0A0A0" />
-            <Text style={styles.searchEmptyTitle}>No people matched that search.</Text>
-            <Text style={styles.searchEmptyText}>Try a username, a real name, or clear the search to jump back into the visual grid.</Text>
+                {searchResults.businesses.length > 0 && (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Business Accounts</Text>
+                    {searchResults.businesses.map((item) => renderSearchRow(item, 'businesses'))}
+                  </View>
+                )}
+
+                {!hasSearchResults && (
+                  <View style={styles.emptyState}>
+                    <Search size={28} color="#B5BABA" />
+                    <Text style={styles.emptyTitle}>No discovery results for that search.</Text>
+                    <Text style={styles.emptyText}>
+                      Try a username, college name, hashtag, or business category.
+                    </Text>
+                  </View>
+                )}
+              </>
+            ) : null}
+          </View>
+        ) : (
+          <View>
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>Suggestions & Recommendations</Text>
+              <Text style={styles.sectionSubtitle}>
+                Personalized entities you are most likely to open, follow, or explore next.
+              </Text>
+            </View>
+
+            <View style={styles.section}>
+              <Text style={styles.subsectionTitle}>Suggested Users</Text>
+              <Text style={styles.subsectionSubtitle}>Students from your college and related circles.</Text>
+              <FlatList
+                horizontal
+                data={overview.suggested_users}
+                renderItem={renderUserCard}
+                keyExtractor={(item) => item.id.toString()}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.horizontalListPad}
+              />
+            </View>
+
+            <View style={styles.section}>
+              <Text style={styles.subsectionTitle}>Trending Topics</Text>
+              <Text style={styles.subsectionSubtitle}>The hashtags with the strongest recent signal.</Text>
+              <FlatList
+                horizontal
+                data={overview.trending_topics}
+                renderItem={renderTopicPill}
+                keyExtractor={(item) => item.name}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.horizontalListPad}
+              />
+            </View>
+
+            <View style={styles.section}>
+              <Text style={styles.subsectionTitle}>Follow Topics</Text>
+              <Text style={styles.subsectionSubtitle}>
+                Follow predefined topics so tagged posts rise into your main feed automatically.
+              </Text>
+              <FlatList
+                horizontal
+                data={overview.topic_catalog}
+                renderItem={renderTopicFollowCard}
+                keyExtractor={(item) => item.name}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.horizontalListPad}
+              />
+            </View>
+
+            <View style={styles.section}>
+              <Text style={styles.subsectionTitle}>Recommended Business Accounts</Text>
+              <Text style={styles.subsectionSubtitle}>Verified and paid student-facing accounts worth discovering.</Text>
+              <FlatList
+                horizontal
+                data={overview.recommended_businesses}
+                renderItem={renderBusinessCard}
+                keyExtractor={(item) => item.id.toString()}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.horizontalListPad}
+              />
+            </View>
+
+            <View style={styles.section}>
+              <View style={styles.feedSectionHeader}>
+                <View>
+                  <Text style={styles.sectionTitle}>Trending Posts</Text>
+                  <Text style={styles.sectionSubtitle}>
+                    High-engagement posts from the last 24-48 hours, biased toward discovery.
+                  </Text>
+                </View>
+                <View style={styles.sectionTag}>
+                  <Flame size={14} color="#008080" />
+                  <Text style={styles.sectionTagText}>Trending</Text>
+                </View>
+              </View>
+
+              {loading ? (
+                <View style={styles.loadingBlock}>
+                  <ActivityIndicator size="large" color="#008080" />
+                </View>
+              ) : trendingPosts.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Flame size={28} color="#B5BABA" />
+                  <Text style={styles.emptyTitle}>Trending is still warming up.</Text>
+                  <Text style={styles.emptyText}>
+                    As more students interact, this section will start surfacing the sharpest posts automatically.
+                  </Text>
+                </View>
+              ) : (
+                trendingPosts.map(renderPost)
+              )}
+            </View>
+
+            {latestPosts.length > 0 && (
+              <View style={styles.section}>
+                <View style={styles.feedSectionHeader}>
+                  <View>
+                    <Text style={styles.sectionTitle}>Latest Fallback</Text>
+                    <Text style={styles.sectionSubtitle}>
+                      Fresh posts by time when you want more than the high-momentum layer.
+                    </Text>
+                  </View>
+                  <View style={styles.sectionTag}>
+                    <Clock3 size={14} color="#008080" />
+                    <Text style={styles.sectionTagText}>Latest</Text>
+                  </View>
+                </View>
+
+                {latestPosts.map(renderPost)}
+              </View>
+            )}
           </View>
         )}
-
-        {/* SECTION 3: The Grid (IMAGES ONLY) */}
-        <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{query ? "Visuals" : "Explore"}</Text>
-            <Text style={styles.sectionCaption}>
-              {query ? "The feed stays visual-first while you search for people." : "Fresh campus visuals arranged as a living moodboard."}
-            </Text>
-            {loading ? (
-                <ActivityIndicator size="large" color="#008080" style={{marginTop: 20}} />
-            ) : (
-                <View style={styles.gridContainer}>
-                    <View style={styles.column}>
-                        {posts.filter((_, i) => i % 2 === 0).map((item, index) => (
-                            <View key={item.id} style={{marginBottom: 10}}>
-                                {renderPostItem({ item, index: index * 2 })} 
-                            </View>
-                        ))}
-                    </View>
-                    <View style={styles.column}>
-                        {posts.filter((_, i) => i % 2 !== 0).map((item, index) => (
-                            <View key={item.id} style={{marginBottom: 10}}>
-                                {renderPostItem({ item, index: index * 2 + 1 })}
-                            </View>
-                        ))}
-                    </View>
-                </View>
-            )}
-            
-            {!loading && posts.length === 0 && (
-                <View style={styles.empty}>
-                    <Hash size={40} color="#ccc" />
-                    <Text style={{color: '#999', marginTop: 10}}>No visuals found.</Text>
-                </View>
-            )}
-        </View>
-
       </ScrollView>
     </SafeAreaView>
   );
@@ -254,78 +778,275 @@ export default function ExploreScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
-  header: { paddingHorizontal: 15, paddingVertical: 10, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
-  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F5F5F5', borderRadius: 10, paddingHorizontal: 12, height: 45 },
-  searchInput: { flex: 1, marginLeft: 10, fontSize: 16, color: '#333' },
-  heroCard: {
-    marginTop: 18,
-    marginHorizontal: 15,
-    padding: 18,
-    borderRadius: 20,
-    backgroundColor: '#FAFAFA',
-    borderWidth: 1,
-    borderColor: '#ECECEC',
+  header: {
+    paddingHorizontal: 15,
+    paddingTop: 10,
+    paddingBottom: 12,
+    backgroundColor: '#fff',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
   },
-  heroHeader: { marginBottom: 16 },
+  searchShell: {
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: '#F6F7F7',
+    borderWidth: 1,
+    borderColor: '#ECEEEE',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+  },
+  searchInput: { flex: 1, marginLeft: 10, fontSize: 15, color: '#243030' },
+  scrollContent: { paddingBottom: 28 },
+
+  heroCard: {
+    marginHorizontal: 15,
+    marginTop: 16,
+    padding: 18,
+    borderRadius: 24,
+    backgroundColor: '#FCFCFC',
+    borderWidth: 1,
+    borderColor: '#ECEEEE',
+  },
   heroBadge: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDFD',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    marginBottom: 12,
+  },
+  heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '700', color: '#006A64' },
+  heroTitle: { fontSize: 24, lineHeight: 30, fontWeight: '900', color: '#1F2929' },
+  heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: '#667085' },
+  heroStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
+  heroStatCard: {
+    width: '48%',
+    padding: 14,
+    borderRadius: 18,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#EEF0F0',
+  },
+  heroStatValue: { marginTop: 10, fontSize: 20, fontWeight: '900', color: '#1C2424' },
+  heroStatLabel: { marginTop: 4, fontSize: 12, color: '#667085' },
+
+  section: { marginTop: 22 },
+  sectionTitle: { fontSize: 20, fontWeight: '900', color: '#202828', marginHorizontal: 16 },
+  sectionSubtitle: { marginTop: 5, marginHorizontal: 16, fontSize: 13, lineHeight: 19, color: '#667085' },
+  subsectionTitle: { fontSize: 17, fontWeight: '800', color: '#202828', marginHorizontal: 16 },
+  subsectionSubtitle: { marginTop: 4, marginHorizontal: 16, marginBottom: 12, fontSize: 13, lineHeight: 19, color: '#667085' },
+  horizontalListPad: { paddingHorizontal: 15 },
+
+  userCard: {
+    width: 148,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#ECEEEE',
+    borderRadius: 20,
+    padding: 14,
+    marginRight: 10,
+    alignItems: 'center',
+  },
+  userAvatar: { width: 62, height: 62, borderRadius: 31, marginBottom: 10, backgroundColor: '#F0F0F0' },
+  userCardName: { fontSize: 13, fontWeight: '800', color: '#202828' },
+  userCardMeta: { marginTop: 4, fontSize: 11, color: '#667085', textAlign: 'center' },
+  userChip: { marginTop: 12, backgroundColor: '#EAF7F6', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  userChipText: { color: '#006A64', fontSize: 11, fontWeight: '800' },
+
+  topicPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: '#F7FBFB',
+    borderWidth: 1,
+    borderColor: '#E6EFEF',
+    marginRight: 10,
+  },
+  topicName: { marginLeft: 6, fontSize: 13, fontWeight: '800', color: '#203030' },
+  topicCount: { marginLeft: 8, fontSize: 11, color: '#667085', fontWeight: '700' },
+  topicFollowCard: {
+    width: 170,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#ECEEEE',
+    borderRadius: 20,
+    padding: 14,
+    marginRight: 10,
+  },
+  topicFollowMain: {
+    flex: 1,
+  },
+  topicFollowBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F0FDFD',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  topicFollowName: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#202828',
+  },
+  topicFollowMeta: {
+    marginTop: 6,
+    fontSize: 12,
+    color: '#667085',
+    minHeight: 18,
+  },
+  topicFollowButton: {
+    alignSelf: 'flex-start',
+    marginTop: 14,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: '#EAF7F6',
+  },
+  topicFollowButtonActive: {
+    backgroundColor: '#008080',
+  },
+  topicFollowButtonText: {
+    color: '#006A64',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  topicFollowButtonTextActive: {
+    color: '#fff',
+  },
+  topicBrowseButton: {
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: '#F5F7F7',
+  },
+  topicBrowseButtonText: {
+    color: '#667085',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+
+  businessCard: {
+    width: 188,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#ECEEEE',
+    borderRadius: 22,
+    padding: 15,
+    marginRight: 10,
+  },
+  businessHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
+  businessAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#F0F0F0' },
+  businessName: { fontSize: 14, fontWeight: '900', color: '#202828' },
+  businessMeta: { marginTop: 6, fontSize: 12, lineHeight: 18, color: '#667085', minHeight: 36 },
+  businessTag: { alignSelf: 'flex-start', marginTop: 12, backgroundColor: '#F0FDFD', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  businessTagText: { color: '#006A64', fontSize: 11, fontWeight: '800' },
+
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 15,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F3F3',
+  },
+  searchAvatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#F0F0F0', marginRight: 12 },
+  searchBody: { flex: 1 },
+  searchTitleRow: { flexDirection: 'row', alignItems: 'center' },
+  searchName: { fontSize: 14, fontWeight: '800', color: '#202828', marginRight: 6 },
+  searchMeta: { marginTop: 4, fontSize: 12, color: '#667085' },
+  topicSearchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 15,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F3F3',
+  },
+  topicSearchCopy: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  topicSearchTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  collegeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 15,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F3F3',
+  },
+  collegeIconWrap: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#F0FDFD',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+
+  feedSectionHeader: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  sectionTag: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F0FDFD',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#D6F2EF',
   },
-  heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '700', color: '#00695C' },
-  heroTitle: { fontSize: 22, lineHeight: 28, fontWeight: '800', color: '#222' },
-  heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: '#666' },
-  heroStats: { flexDirection: 'row', gap: 10 },
-  statCard: {
-    flex: 1,
-    padding: 14,
-    borderRadius: 16,
+  sectionTagText: { marginLeft: 6, fontSize: 11, fontWeight: '800', color: '#006A64' },
+
+  loadingBlock: { paddingVertical: 30, justifyContent: 'center', alignItems: 'center' },
+  searchHubCard: {
+    marginHorizontal: 15,
+    marginTop: 4,
+    padding: 18,
+    borderRadius: 22,
+    backgroundColor: '#FCFCFC',
+    borderWidth: 1,
+    borderColor: '#ECEEEE',
+  },
+  searchHubTitle: { fontSize: 18, fontWeight: '900', color: '#202828' },
+  searchHubText: { marginTop: 6, fontSize: 13, lineHeight: 20, color: '#667085' },
+  searchHubGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 },
+  searchHubItem: {
+    width: '48%',
     backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: '#EFEFEF',
-  },
-  statValue: { marginTop: 10, fontSize: 22, fontWeight: '800', color: '#222' },
-  statLabel: { marginTop: 4, fontSize: 12, color: '#777' },
-  section: { marginTop: 20 },
-  sectionHeaderRow: { marginBottom: 15 },
-  sectionTitle: { fontSize: 18, fontWeight: 'bold', marginLeft: 15, marginBottom: 15, color: '#333' },
-  sectionCaption: { marginTop: -10, marginLeft: 15, marginBottom: 12, fontSize: 13, color: '#777', lineHeight: 18 },
-  userCard: {
-    width: 132,
-    alignItems: 'center',
-    marginLeft: 15,
-    marginRight: 5,
-    backgroundColor: '#fff',
-    paddingHorizontal: 12,
+    borderColor: '#ECEEEE',
+    borderRadius: 18,
     paddingVertical: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#eee',
-    elevation: 2
+    paddingHorizontal: 12,
+    marginRight: '4%',
+    marginBottom: 10,
   },
-  userAvatar: { width: 58, height: 58, borderRadius: 29, marginBottom: 10 },
-  userCardName: { fontSize: 13, fontWeight: '700', marginBottom: 4, color: '#222' },
-  userCardMeta: { fontSize: 11, color: '#7A7A7A', marginBottom: 10 },
-  followBtn: { backgroundColor: '#E0F2F1', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 10 },
-  followText: { color: '#008080', fontSize: 10, fontWeight: 'bold' },
-  searchRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f3f3f3' },
-  smallAvatar: { width: 40, height: 40, borderRadius: 20, marginRight: 12 },
-  searchName: { fontWeight: 'bold', fontSize: 14 },
-  searchFull: { color: '#888', fontSize: 12 },
-  searchEmpty: { marginTop: 12, marginHorizontal: 15, padding: 20, borderRadius: 18, backgroundColor: '#FAFAFA', alignItems: 'center', borderWidth: 1, borderColor: '#EEEEEE' },
-  searchEmptyTitle: { marginTop: 12, fontSize: 16, fontWeight: '700', color: '#333' },
-  searchEmptyText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: '#777', textAlign: 'center' },
-  gridContainer: { flexDirection: 'row', paddingHorizontal: 10 },
-  column: { flex: 1, marginHorizontal: 5 },
-  gridItem: { borderRadius: 12, overflow: 'hidden', backgroundColor: '#f0f0f0', position: 'relative' },
-  gridImage: { width: '100%', height: '100%' },
-  gridOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.03)' },
-  empty: { alignItems: 'center', marginTop: 50 },
+  searchHubItemText: { marginTop: 10, fontSize: 13, fontWeight: '800', color: '#243030' },
+  searchHubQuickTitle: { marginHorizontal: 16, marginBottom: 10, fontSize: 13, fontWeight: '800', color: '#667085' },
+  emptyState: {
+    marginHorizontal: 15,
+    padding: 24,
+    borderRadius: 22,
+    backgroundColor: '#FCFCFC',
+    borderWidth: 1,
+    borderColor: '#ECEEEE',
+    alignItems: 'center',
+  },
+  emptyTitle: { marginTop: 12, fontSize: 18, fontWeight: '800', color: '#202828', textAlign: 'center' },
+  emptyText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: '#667085', textAlign: 'center' },
 });

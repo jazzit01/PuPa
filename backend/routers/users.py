@@ -1,14 +1,279 @@
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from sqlalchemy import or_
+from sqlalchemy import or_, func
+from collections import Counter
+import re
+from datetime import datetime, timedelta
 
 from database import get_db
-from models import User, Post, Follow, Like, Comment, Message, Notification
+from models import User, Post, Follow, Like, Comment, Message, Notification, TopicFollow
 from schemas.auth_schema import UserUpdate, UserChangePassword
 from routers.auth import get_current_user, verify_password, get_password_hash
 
 router = APIRouter(prefix="/users", tags=["Users"])
+
+PREDEFINED_TOPICS = [
+    "ai",
+    "python",
+    "physics",
+    "ecommerce",
+    "placements",
+    "internships",
+    "startups",
+    "design",
+    "gaming",
+    "music",
+    "punefoodie",
+    "cafes",
+]
+
+def normalize_topic_name(topic: str):
+    return topic.strip().lower().replace("#", "")
+
+def get_topic_counts(db: Session, days: int = 7, limit: int = 12):
+    time_window = datetime.utcnow() - timedelta(days=days)
+    recent_posts = db.query(Post.content).filter(
+        Post.created_at >= time_window,
+        Post.content != None
+    ).limit(500).all()
+
+    hashtag_counter = Counter()
+    for post in recent_posts:
+        if post.content:
+            tags = re.findall(r"#(\w+)", post.content)
+            hashtag_counter.update([tag.lower() for tag in tags])
+
+    return [{"name": f"#{tag}", "count": count} for tag, count in hashtag_counter.most_common(limit)]
+
+def build_topics_catalog(db: Session, current_user: User):
+    followed_topics = {
+        topic_name for (topic_name,) in db.query(TopicFollow.topic_name).filter(TopicFollow.user_id == current_user.id).all()
+    }
+    topic_counts = {item["name"].replace("#", ""): item["count"] for item in get_topic_counts(db, days=30, limit=50)}
+
+    catalog = []
+    for topic in PREDEFINED_TOPICS:
+        catalog.append({
+            "name": f"#{topic}",
+            "count": topic_counts.get(topic, 0),
+            "is_following": topic in followed_topics,
+        })
+
+    catalog.sort(key=lambda item: (item["is_following"], item["count"], item["name"]), reverse=True)
+    return catalog
+
+@router.get("/topics")
+async def get_topics_catalog(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return build_topics_catalog(db, current_user)
+
+@router.post("/topics/{topic_name}/follow")
+async def toggle_topic_follow(
+    topic_name: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    normalized = normalize_topic_name(topic_name)
+    if normalized not in PREDEFINED_TOPICS:
+        raise HTTPException(status_code=400, detail="Topic is not available")
+
+    existing = db.query(TopicFollow).filter(
+        TopicFollow.user_id == current_user.id,
+        TopicFollow.topic_name == normalized
+    ).first()
+
+    if existing:
+        db.delete(existing)
+        db.commit()
+        return {"status": "unfollowed", "topic": f"#{normalized}"}
+
+    db.add(TopicFollow(user_id=current_user.id, topic_name=normalized))
+    db.commit()
+    return {"status": "followed", "topic": f"#{normalized}"}
+
+@router.get("/discovery/overview")
+async def get_discovery_overview(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    followed_ids = {
+        followed_id for (followed_id,) in db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id).all()
+    }
+
+    college_counts = db.query(
+        User.college_name,
+        func.count(User.id).label("count")
+    ).filter(
+        User.college_name != None,
+        User.user_type != "partner"
+    ).group_by(User.college_name).order_by(func.count(User.id).desc()).all()
+
+    related_colleges = []
+    for college_name, _count in college_counts:
+        if college_name and college_name != current_user.college_name:
+            related_colleges.append(college_name)
+        if len(related_colleges) >= 3:
+            break
+
+    candidate_users = db.query(User).filter(
+        User.id != current_user.id,
+        User.user_type != "partner"
+    ).all()
+
+    suggested_users = []
+    for user in candidate_users:
+        if user.id in followed_ids:
+            continue
+
+        score = 0
+        if current_user.college_name and user.college_name == current_user.college_name:
+            score += 120
+        if user.college_name in related_colleges:
+            score += 60
+        if user.profile_image_url:
+            score += 12
+        if user.bio:
+            score += 8
+
+        if score > 0:
+            suggested_users.append({
+                "id": user.id,
+                "username": user.username,
+                "full_name": user.full_name,
+                "college_name": user.college_name,
+                "profile_image_url": user.profile_image_url,
+                "score": score
+            })
+
+    suggested_users.sort(key=lambda item: item["score"], reverse=True)
+
+    business_candidates = db.query(User).filter(
+        User.id != current_user.id,
+        or_(
+            User.user_type == "partner",
+            User.is_verified_partner == True,
+            User.selected_plan != None
+        )
+    ).all()
+
+    recommended_businesses = []
+    for business in business_candidates:
+        if business.id in followed_ids:
+            continue
+
+        recent_posts_count = db.query(Post).filter(
+            Post.user_id == business.id,
+            Post.created_at >= (datetime.utcnow() - timedelta(days=14))
+        ).count()
+
+        score = (recent_posts_count * 5)
+        if business.is_verified_partner:
+            score += 80
+        if business.selected_plan:
+            score += 50
+        if business.profile_image_url:
+            score += 10
+
+        recommended_businesses.append({
+            "id": business.id,
+            "username": business.username,
+            "full_name": business.full_name,
+            "profile_image_url": business.profile_image_url,
+            "partner_details": business.partner_details,
+            "is_verified_partner": business.is_verified_partner,
+            "selected_plan": business.selected_plan,
+            "score": score
+        })
+
+    recommended_businesses.sort(key=lambda item: item["score"], reverse=True)
+
+    return {
+        "suggested_users": suggested_users[:10],
+        "trending_topics": get_topic_counts(db),
+        "recommended_businesses": recommended_businesses[:10],
+        "topic_catalog": build_topics_catalog(db, current_user)
+    }
+
+@router.get("/discovery/search/{query}")
+async def global_discovery_search(
+    query: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    term = query.strip()
+    if len(term) < 2:
+        return {"people": [], "topics": [], "colleges": [], "businesses": []}
+
+    people = db.query(User).filter(
+        User.id != current_user.id,
+        User.user_type != "partner",
+        or_(
+            User.username.contains(term),
+            User.full_name.contains(term),
+            User.college_name.contains(term)
+        )
+    ).limit(8).all()
+
+    businesses = db.query(User).filter(
+        User.id != current_user.id,
+        or_(
+            User.user_type == "partner",
+            User.is_verified_partner == True,
+            User.selected_plan != None
+        ),
+        or_(
+            User.username.contains(term),
+            User.full_name.contains(term),
+            User.partner_details.contains(term),
+            User.college_name.contains(term)
+        )
+    ).limit(8).all()
+
+    college_rows = db.query(
+        User.college_name,
+        func.count(User.id).label("student_count")
+    ).filter(
+        User.college_name != None,
+        User.college_name.contains(term)
+    ).group_by(User.college_name).order_by(func.count(User.id).desc()).limit(8).all()
+
+    matched_topics = []
+    for topic in get_topic_counts(db, days=30, limit=50):
+        if term.lower() in topic["name"].lower():
+            matched_topics.append(topic)
+
+    return {
+        "people": [
+            {
+                "id": user.id,
+                "username": user.username,
+                "full_name": user.full_name,
+                "college_name": user.college_name,
+                "profile_image_url": user.profile_image_url
+            }
+            for user in people
+        ],
+        "topics": matched_topics[:8],
+        "colleges": [
+            {"name": college_name, "student_count": student_count}
+            for college_name, student_count in college_rows
+        ],
+        "businesses": [
+            {
+                "id": business.id,
+                "username": business.username,
+                "full_name": business.full_name,
+                "profile_image_url": business.profile_image_url,
+                "partner_details": business.partner_details,
+                "is_verified_partner": business.is_verified_partner,
+                "selected_plan": business.selected_plan
+            }
+            for business in businesses
+        ]
+    }
 
 # --- 1. SEARCH ---
 @router.get("/search/{query}")
@@ -43,7 +308,11 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
 
     return {
         "id": current_user.id, "username": current_user.username, "full_name": current_user.full_name,
-        "college": current_user.college_name, "bio": current_user.bio, "profile_image_url": current_user.profile_image_url,
+        "college": current_user.college_name, "college_name": current_user.college_name,
+        "bio": current_user.bio, "profile_image_url": current_user.profile_image_url,
+        "user_type": current_user.user_type,
+        "is_verified_partner": current_user.is_verified_partner,
+        "selected_plan": current_user.selected_plan,
         "stats": {"posts": post_count, "followers": follower_count, "following": following_count},
         "posts": posts_data
     }
@@ -70,7 +339,11 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
 
     return {
         "id": user.id, "username": user.username, "full_name": user.full_name,
-        "college": user.college_name, "bio": user.bio, "profile_image_url": user.profile_image_url,
+        "college": user.college_name, "college_name": user.college_name,
+        "bio": user.bio, "profile_image_url": user.profile_image_url,
+        "user_type": user.user_type,
+        "is_verified_partner": user.is_verified_partner,
+        "selected_plan": user.selected_plan,
         "is_following": is_following,
         "follows_you": follows_you,
         "stats": {"posts": post_count, "followers": follower_count, "following": following_count},

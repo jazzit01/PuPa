@@ -5,6 +5,7 @@ import {
   KeyboardAvoidingView, Platform, Image, Modal, Dimensions
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { Image as ImageIcon, Sparkles, MapPin, SmilePlus } from 'lucide-react-native';
 import axios from 'axios';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
@@ -15,6 +16,7 @@ import { API_URL } from '../config';
 
 export default function CreatePostScreen({ navigation }: any) {
   const { userToken } = useAuth(); 
+  const MAX_POST_LENGTH = 280;
   
   const [content, setContent] = useState('');
   const [image, setImage] = useState<string | null>(null);
@@ -28,6 +30,7 @@ export default function CreatePostScreen({ navigation }: any) {
   
   // Emoji Logic
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
+  const promptIdeas = ['A campus thought', 'A late-night update', 'A clean image drop'];
 
   // --- 1. PICK IMAGE ---
   const pickImage = async () => {
@@ -96,7 +99,7 @@ export default function CreatePostScreen({ navigation }: any) {
         setLocation({ 
             lat: mapRegion.latitude, 
             long: mapRegion.longitude, 
-            name: "Custom Pin 桃" 
+            name: "Custom Pin" 
         });
     }
   };
@@ -105,6 +108,11 @@ export default function CreatePostScreen({ navigation }: any) {
   const handlePost = async () => {
     if (!content.trim() && !image) {
       Alert.alert("Empty Post", "Add some text or a photo!");
+      return;
+    }
+
+    if (content.length > MAX_POST_LENGTH) {
+      Alert.alert("Too Long", `Keep the text within ${MAX_POST_LENGTH} characters.`);
       return;
     }
 
@@ -136,7 +144,7 @@ export default function CreatePostScreen({ navigation }: any) {
       );
 
       setLoading(false);
-      Alert.alert("Posted! 萄", "Your vibe is live.");
+      Alert.alert("Posted", "Your post is now live.");
       setContent('');
       setLocation(null);
       setImage(null);
@@ -165,19 +173,38 @@ export default function CreatePostScreen({ navigation }: any) {
 
         {/* INPUT AREA */}
         <View style={styles.inputContainer}>
+          <View style={styles.heroPanel}>
+            <View style={styles.heroBadge}>
+              <Sparkles size={14} color="#008080" />
+              <Text style={styles.heroBadgeText}>Create Something Worth Opening</Text>
+            </View>
+            <Text style={styles.heroTitle}>Strong text. Clean image. Sharp location. Nothing extra.</Text>
+            <View style={styles.promptRow}>
+              {promptIdeas.map((idea) => (
+                <TouchableOpacity key={idea} style={styles.promptChip} onPress={() => setContent((prev) => prev ? prev : `${idea}...`)}>
+                  <Text style={styles.promptChipText}>{idea}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
           <TextInput
             style={styles.input}
-            placeholder="What's happening? 眺"
+            placeholder="Say something people will stop for."
             placeholderTextColor="#999"
             multiline
             value={content}
-            onChangeText={setContent}
+            onChangeText={(text) => setContent(text.slice(0, MAX_POST_LENGTH))}
             onFocus={() => setIsEmojiOpen(false)} // Close emoji if typing
           />
           
           {image && (
             <View style={styles.previewContainer}>
               <Image source={{ uri: image }} style={styles.previewImage} />
+              <View style={styles.previewBadge}>
+                <ImageIcon size={14} color="#fff" />
+                <Text style={styles.previewBadgeText}>Image attached</Text>
+              </View>
               <TouchableOpacity style={styles.removeImgBtn} onPress={() => setImage(null)}>
                 <Ionicons name="close-circle" size={24} color="#fff" />
               </TouchableOpacity>
@@ -199,14 +226,18 @@ export default function CreatePostScreen({ navigation }: any) {
         {/* TOOLBAR */}
         <View style={styles.toolbar}>
           <TouchableOpacity style={styles.toolBtn} onPress={pickImage}>
-            <Ionicons name={image ? "image" : "image-outline"} size={26} color={image ? "#008080" : "#999"} />
+            <View style={styles.toolIconWrap}>
+              <ImageIcon size={20} color={image ? "#008080" : "#999"} />
+            </View>
           </TouchableOpacity>
           
           <TouchableOpacity style={styles.toolBtn} onPress={openLocationPicker}>
             {isLocLoading ? (
                 <ActivityIndicator size="small" color="#008080" />
             ) : (
-                <Ionicons name={location ? "location" : "location-outline"} size={26} color={location ? "#008080" : "#999"} />
+                <View style={styles.toolIconWrap}>
+                  <MapPin size={20} color={location ? "#008080" : "#999"} />
+                </View>
             )}
           </TouchableOpacity>
           
@@ -217,10 +248,14 @@ export default function CreatePostScreen({ navigation }: any) {
                 setIsEmojiOpen(!isEmojiOpen); 
             }}
           >
-            <Ionicons name="happy-outline" size={26} color={isEmojiOpen ? "#008080" : "#999"} />
+            <View style={styles.toolIconWrap}>
+              <SmilePlus size={20} color={isEmojiOpen ? "#008080" : "#999"} />
+            </View>
           </TouchableOpacity>
           
-          <Text style={styles.charCount}>{content.length}/280</Text>
+          <Text style={[styles.charCount, content.length > MAX_POST_LENGTH - 30 && styles.charCountWarn]}>
+            {content.length}/{MAX_POST_LENGTH}
+          </Text>
         </View>
 
         {/* EMOJI KEYBOARD (Rendered Conditionally) */}
@@ -253,7 +288,7 @@ export default function CreatePostScreen({ navigation }: any) {
                   <TouchableOpacity onPress={() => setShowMapPicker(false)} style={styles.cancelMapBtn}>
                       <Text style={styles.cancelMapText}>Cancel</Text>
                   </TouchableOpacity>
-                  <Text style={styles.mapTitle}>Drag to Pin 桃</Text>
+                  <Text style={styles.mapTitle}>Drag to pin</Text>
                   <TouchableOpacity onPress={confirmLocation} style={styles.confirmMapBtn}>
                       <Text style={styles.confirmMapText}>Pick Here</Text>
                   </TouchableOpacity>
@@ -285,10 +320,19 @@ const styles = StyleSheet.create({
   disabledBtn: { backgroundColor: '#ccc' },
   postBtnText: { color: '#fff', fontWeight: 'bold' },
   inputContainer: { flex: 1, padding: 20 },
-  input: { fontSize: 18, color: '#333', textAlignVertical: 'top', minHeight: 100 },
+  heroPanel: { marginBottom: 18, padding: 18, borderRadius: 22, backgroundColor: '#FAFAFA', borderWidth: 1, borderColor: '#ECEEEE' },
+  heroBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', backgroundColor: '#F0FDFD', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 12 },
+  heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '700', color: '#006863' },
+  heroTitle: { fontSize: 22, lineHeight: 28, fontWeight: '900', color: '#1F2727' },
+  promptRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 },
+  promptChip: { backgroundColor: '#fff', borderRadius: 999, borderWidth: 1, borderColor: '#ECEEEE', paddingHorizontal: 12, paddingVertical: 8, marginRight: 8, marginBottom: 8 },
+  promptChipText: { fontSize: 12, fontWeight: '600', color: '#4D5A5A' },
+  input: { fontSize: 18, color: '#333', textAlignVertical: 'top', minHeight: 120, lineHeight: 27 },
   
   previewContainer: { marginTop: 20, position: 'relative' },
-  previewImage: { width: '100%', height: 200, borderRadius: 10 },
+  previewImage: { width: '100%', height: 240, borderRadius: 18 },
+  previewBadge: { position: 'absolute', left: 12, top: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  previewBadgeText: { marginLeft: 6, color: '#fff', fontSize: 12, fontWeight: '700' },
   removeImgBtn: { position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 15 },
 
   indicatorContainer: { paddingHorizontal: 20, paddingBottom: 10, flexDirection: 'row' },
@@ -297,7 +341,9 @@ const styles = StyleSheet.create({
 
   toolbar: { flexDirection: 'row', alignItems: 'center', padding: 15, borderTopWidth: 1, borderTopColor: '#f0f0f0', backgroundColor: '#fff' },
   toolBtn: { marginRight: 25 },
-  charCount: { marginLeft: 'auto', color: '#ccc', fontSize: 12 },
+  toolIconWrap: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#F7FAFA', justifyContent: 'center', alignItems: 'center' },
+  charCount: { marginLeft: 'auto', color: '#99A1A8', fontSize: 12, fontWeight: '700' },
+  charCountWarn: { color: '#D97706' },
 
   // Map Picker Styles
   mapContainer: { flex: 1, backgroundColor: '#fff' },

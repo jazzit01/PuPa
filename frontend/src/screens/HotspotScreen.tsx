@@ -1,302 +1,583 @@
-import React, { useState, useCallback, useRef } from 'react';
-import { 
-  StyleSheet, View, Text, Dimensions, ActivityIndicator, 
-  TouchableOpacity, Image, FlatList, Animated, Platform 
+import React, { useCallback, useRef, useState } from 'react';
+import {
+  StyleSheet,
+  View,
+  Text,
+  Dimensions,
+  ActivityIndicator,
+  TouchableOpacity,
+  Image,
+  FlatList,
+  SafeAreaView,
+  Platform,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import axios from 'axios';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import * as Location from 'expo-location';
-import { MapPin, Navigation, RefreshCw } from 'lucide-react-native';
+import { Flame, MapPin, Navigation, RefreshCw, TrendingUp } from 'lucide-react-native';
 import { API_URL } from '../config';
 
 const { width } = Dimensions.get('window');
-const CARD_WIDTH = width * 0.8;
+const CARD_WIDTH = width * 0.84;
 const SPACING = 12;
+const DEFAULT_REGION = {
+  latitude: 18.5204,
+  longitude: 73.8567,
+  latitudeDelta: 0.08,
+  longitudeDelta: 0.08,
+};
 
-// Dark mode base with Teal roads/water to match PuPa branding
 const DARK_MAP_STYLE = [
-  { "elementType": "geometry", "stylers": [{ "color": "#212121" }] },
-  { "elementType": "labels.icon", "stylers": [{ "visibility": "off" }] },
-  { "elementType": "labels.text.fill", "stylers": [{ "color": "#757575" }] },
-  { "elementType": "labels.text.stroke", "stylers": [{ "color": "#212121" }] },
-  { "featureType": "administrative", "elementType": "geometry", "stylers": [{ "color": "#757575" }] },
-  { "featureType": "poi", "elementType": "labels.text.fill", "stylers": [{ "color": "#757575" }] },
-  { "featureType": "poi.park", "elementType": "geometry", "stylers": [{ "color": "#181818" }] },
-  { "featureType": "road", "elementType": "geometry.fill", "stylers": [{ "color": "#2c2c2c" }] },
-  { "featureType": "road.highway", "elementType": "geometry", "stylers": [{ "color": "#3c3c3c" }] },
-  { "featureType": "water", "elementType": "geometry", "stylers": [{ "color": "#000000" }] },
-  { "featureType": "transit", "stylers": [{ "visibility": "off" }] }
+  { elementType: 'geometry', stylers: [{ color: '#212121' }] },
+  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#757575' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#212121' }] },
+  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#757575' }] },
+  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#757575' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#181818' }] },
+  { featureType: 'road', elementType: 'geometry.fill', stylers: [{ color: '#2c2c2c' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3c3c3c' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#000000' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
 ];
+
+type Hotspot = {
+  location_name: string;
+  latitude: number;
+  longitude: number;
+  post_count: number;
+  activity_score: number;
+  top_post: any;
+};
 
 export default function HotspotScreen() {
   const { userToken } = useAuth();
   const navigation = useNavigation();
-  
-  const [posts, setPosts] = useState<any[]>([]);
-  const [filteredPosts, setFilteredPosts] = useState<any[]>([]);
+
+  const [hotspots, setHotspots] = useState<Hotspot[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [showSearchBtn, setShowSearchBtn] = useState(false);
-  
-  const mapRef = useRef<MapView>(null); 
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  const mapRef = useRef<MapView>(null);
   const flatListRef = useRef<FlatList>(null);
 
-  const fetchHotspots = async () => {
+  const focusHotspot = useCallback((hotspot: Hotspot) => {
+    mapRef.current?.animateToRegion({
+      latitude: hotspot.latitude,
+      longitude: hotspot.longitude,
+      latitudeDelta: 0.025,
+      longitudeDelta: 0.025,
+    });
+  }, []);
+
+  const fetchHotspots = useCallback(async () => {
     setLoading(true);
-    setShowSearchBtn(false);
     try {
-      const response = await axios.get(`${API_URL}/posts/feed`, {
-        headers: { Authorization: `Bearer ${userToken}` }
+      const response = await axios.get(`${API_URL}/posts/hotspots`, {
+        headers: { Authorization: `Bearer ${userToken}` },
       });
-      const withLoc = response.data.filter((p: any) => p.location_lat && p.location_long);
-      setPosts(withLoc);
-      applyFilter(withLoc, selectedCategory);
+      const nextHotspots = response.data || [];
+      setHotspots(nextHotspots);
+      setSelectedIndex(0);
+
+      if (nextHotspots.length > 0) {
+        setTimeout(() => focusHotspot(nextHotspots[0]), 150);
+      }
     } catch (error) {
-      console.log("Hotspot Error", error);
+      console.log('Hotspot fetch error', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [focusHotspot, userToken]);
 
-  useFocusEffect(useCallback(() => { fetchHotspots(); }, []));
+  useFocusEffect(
+    useCallback(() => {
+      fetchHotspots();
+    }, [fetchHotspots])
+  );
 
-  const applyFilter = (data: any[], category: string) => {
-    if (category === "All") {
-      setFilteredPosts(data);
-    } else {
-      setFilteredPosts(data.filter(p => p.content.toLowerCase().includes(category.toLowerCase())));
-    }
-  };
+  const handleSelectHotspot = (index: number) => {
+    const hotspot = hotspots[index];
+    if (!hotspot) return;
 
-  const handleFilterPress = (category: string) => {
-    setSelectedCategory(category);
-    applyFilter(posts, category);
-  };
-
-  const onScrollToIndex = (index: number) => {
-    const post = filteredPosts[index];
-    if (post) {
-      mapRef.current?.animateToRegion({
-        latitude: post.location_lat,
-        longitude: post.location_long,
-        latitudeDelta: 0.005,
-        longitudeDelta: 0.005,
-      });
-    }
+    setSelectedIndex(index);
+    focusHotspot(hotspot);
+    flatListRef.current?.scrollToIndex({ index, animated: true });
   };
 
   const handleRecenter = async () => {
-    let { status } = await Location.requestForegroundPermissionsAsync();
+    const { status } = await Location.requestForegroundPermissionsAsync();
     if (status !== 'granted') return;
-    let loc = await Location.getCurrentPositionAsync({});
+
+    const location = await Location.getCurrentPositionAsync({});
     mapRef.current?.animateToRegion({
-      latitude: loc.coords.latitude,
-      longitude: loc.coords.longitude,
-      latitudeDelta: 0.02,
-      longitudeDelta: 0.02,
+      latitude: location.coords.latitude,
+      longitude: location.coords.longitude,
+      latitudeDelta: 0.04,
+      longitudeDelta: 0.04,
     });
   };
 
-  const handleRegionChange = () => {
-    if (!showSearchBtn && !loading) setShowSearchBtn(true);
+  const renderCard = ({ item, index }: { item: Hotspot; index: number }) => {
+    const isActive = selectedIndex === index;
+    const topPost = item.top_post;
+    const imageUri = topPost?.image_url
+      ? `${API_URL}${topPost.image_url}`
+      : topPost?.owner?.profile_image_url
+        ? `${API_URL}${topPost.owner.profile_image_url}`
+        : null;
+
+    return (
+      <TouchableOpacity
+        style={[styles.card, isActive && styles.activeCard]}
+        activeOpacity={0.92}
+        onPress={() => {
+          handleSelectHotspot(index);
+          // @ts-ignore
+          navigation.navigate('PostDetails', { post: topPost });
+        }}
+      >
+        {imageUri ? <Image source={{ uri: imageUri }} style={styles.cardImage} /> : <View style={styles.cardImageFallback} />}
+
+        <View style={styles.cardContent}>
+          <View style={styles.cardBadgeRow}>
+            <View style={styles.liveBadge}>
+              <Flame size={12} color="#00E5FF" />
+              <Text style={styles.liveBadgeText}>Last 60 min</Text>
+            </View>
+            <View style={styles.scoreBadge}>
+              <TrendingUp size={12} color="#FFB86B" />
+              <Text style={styles.scoreBadgeText}>{item.activity_score}</Text>
+            </View>
+          </View>
+
+          <Text style={styles.cardTitle} numberOfLines={1}>
+            {item.location_name}
+          </Text>
+          <Text style={styles.cardMeta}>
+            {item.post_count} active posts in this area
+          </Text>
+          <Text style={styles.cardPreview} numberOfLines={2}>
+            {topPost?.content || 'Open the hotspot to view the strongest post from this area.'}
+          </Text>
+
+          <View style={styles.cardFooter}>
+            <MapPin size={12} color="#00E5FF" />
+            <Text style={styles.cardFooterText} numberOfLines={1}>
+              @{topPost?.owner?.username || 'pupa'}
+            </Text>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
   };
 
-  const renderCard = ({ item }: { item: any }) => (
-    <TouchableOpacity 
-      style={styles.card} 
-      // @ts-ignore
-      onPress={() => navigation.navigate('PostDetails', { post: item })}
-    >
-      <Image 
-        source={{ uri: item.image_url ? `${API_URL}${item.image_url}` : `${API_URL}${item.owner.profile_image_url}` }} 
-        style={styles.cardImage} 
-      />
-      <View style={styles.cardContent}>
-        <View style={styles.userRow}>
-          <Text style={styles.cardTitle} numberOfLines={1}>@{item.owner.username}</Text>
-          <Text style={styles.timeText}>🔥 Now</Text>
-        </View>
-        <Text style={styles.cardDesc} numberOfLines={2}>{item.content}</Text>
-        <View style={styles.cardFooter}>
-            <MapPin size={12} color="#00E5FF" /> 
-            <Text style={styles.cardLoc} numberOfLines={1}>{item.location_name || "Unknown Spot"}</Text>
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
+  const selectedHotspot = hotspots[selectedIndex];
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <MapView
         ref={mapRef}
         style={styles.map}
         provider={PROVIDER_GOOGLE}
-        customMapStyle={DARK_MAP_STYLE} // <--- THE VIBE
-        showsUserLocation={true}
+        customMapStyle={DARK_MAP_STYLE}
+        showsUserLocation
         showsMyLocationButton={false}
-        onRegionChangeComplete={handleRegionChange}
-        initialRegion={{
-          latitude: 18.5204, longitude: 73.8567,
-          latitudeDelta: 0.05, longitudeDelta: 0.05,
-        }}
+        initialRegion={DEFAULT_REGION}
       >
-        {filteredPosts.map((post) => (
+        {hotspots.map((hotspot, index) => (
           <Marker
-            key={post.id}
-            coordinate={{ latitude: post.location_lat, longitude: post.location_long }}
-            onPress={() => {
-                const index = filteredPosts.findIndex(p => p.id === post.id);
-                if (index !== -1 && flatListRef.current) {
-                    flatListRef.current.scrollToIndex({ index, animated: true });
-                }
-            }}
+            key={`${hotspot.location_name}-${index}`}
+            coordinate={{ latitude: hotspot.latitude, longitude: hotspot.longitude }}
+            onPress={() => handleSelectHotspot(index)}
           >
             <View style={styles.markerContainer}>
-                <View style={[styles.markerBubble, selectedCategory !== "All" && styles.activeMarker]}>
-                  {post.owner.profile_image_url ? (
-                        <Image source={{ uri: `${API_URL}${post.owner.profile_image_url}` }} style={styles.markerAvatar} />
-                  ) : (
-                        <View style={styles.defaultAvatar} />
-                  )}
-                </View>
-                <View style={styles.markerArrow} />
+              <View style={[styles.markerBubble, selectedIndex === index && styles.activeMarkerBubble]}>
+                <Text style={styles.markerCount}>{hotspot.post_count}</Text>
+              </View>
+              <Text style={styles.markerLabel} numberOfLines={1}>
+                {hotspot.location_name}
+              </Text>
             </View>
           </Marker>
         ))}
       </MapView>
 
-      {/* TOP FILTERS - Glassmorphism Style */}
-      <View style={styles.topContainer}>
-        <FlatList
-          horizontal
-          data={["All", "Food", "Study", "Events", "Chill"]}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 15 }}
-          keyExtractor={(item) => item}
-          renderItem={({ item }) => (
-            <TouchableOpacity 
-              style={[styles.chip, selectedCategory === item && styles.activeChip]}
-              onPress={() => handleFilterPress(item)}
-            >
-              <Text style={[styles.chipText, selectedCategory === item && styles.activeChipText]}>{item}</Text>
-            </TouchableOpacity>
+      <View style={styles.topOverlay}>
+        <View style={styles.headerCard}>
+          <View style={styles.headerBadge}>
+            <Flame size={14} color="#00E5FF" />
+            <Text style={styles.headerBadgeText}>Hotspot Live Feed</Text>
+          </View>
+          <Text style={styles.headerTitle}>Where the city is most active right now.</Text>
+          <Text style={styles.headerSubtitle}>
+            Areas are ranked by posts and engagement in the last 60 minutes.
+          </Text>
+
+          {selectedHotspot && (
+            <View style={styles.headerStatsRow}>
+              <View style={styles.headerStat}>
+                <Text style={styles.headerStatValue}>{selectedHotspot.post_count}</Text>
+                <Text style={styles.headerStatLabel}>Posts</Text>
+              </View>
+              <View style={styles.headerStat}>
+                <Text style={styles.headerStatValue}>{selectedHotspot.activity_score}</Text>
+                <Text style={styles.headerStatLabel}>Momentum</Text>
+              </View>
+              <View style={styles.headerStat}>
+                <Text style={styles.headerStatValue}>{hotspots.length}</Text>
+                <Text style={styles.headerStatLabel}>Areas</Text>
+              </View>
+            </View>
           )}
-        />
+        </View>
       </View>
 
-      {/* SEARCH THIS AREA */}
-      {showSearchBtn && (
-        <TouchableOpacity style={styles.searchAreaBtn} onPress={fetchHotspots}>
-            {loading ? <ActivityIndicator size="small" color="#fff" /> : (
-                <>
-                    <RefreshCw size={14} color="#fff" style={{marginRight: 6}} />
-                    <Text style={styles.searchAreaText}>Search this area</Text>
-                </>
-            )}
-        </TouchableOpacity>
-      )}
+      {loading ? (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" color="#00E5FF" />
+        </View>
+      ) : hotspots.length === 0 ? (
+        <View style={styles.emptyOverlay}>
+          <Flame size={28} color="#00E5FF" />
+          <Text style={styles.emptyTitle}>No live hotspot yet.</Text>
+          <Text style={styles.emptyText}>
+            Once location-tagged posts start moving, this map will surface the hottest areas automatically.
+          </Text>
+          <TouchableOpacity style={styles.refreshButton} onPress={fetchHotspots}>
+            <RefreshCw size={16} color="#000" />
+            <Text style={styles.refreshButtonText}>Refresh</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View style={styles.bottomSheet}>
+          <View style={styles.bottomSheetHeader}>
+            <Text style={styles.bottomSheetTitle}>Top Areas</Text>
+            <TouchableOpacity style={styles.secondaryButton} onPress={fetchHotspots}>
+              <RefreshCw size={14} color="#00E5FF" />
+              <Text style={styles.secondaryButtonText}>Refresh</Text>
+            </TouchableOpacity>
+          </View>
 
-      {/* BOTTOM CAROUSEL */}
-      <Animated.View style={styles.carouselContainer}>
-        <FlatList
+          <FlatList
             ref={flatListRef}
-            data={filteredPosts}
+            data={hotspots}
             horizontal
-            pagingEnabled
+            showsHorizontalScrollIndicator={false}
             snapToInterval={CARD_WIDTH + SPACING}
             decelerationRate="fast"
-            showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: (width - CARD_WIDTH) / 2 }}
-            keyExtractor={(item) => item.id.toString()}
+            keyExtractor={(item, index) => `${item.location_name}-${index}`}
             renderItem={renderCard}
-            getItemLayout={(data, index) => (
-                {length: CARD_WIDTH + SPACING, offset: (CARD_WIDTH + SPACING) * index, index}
-            )}
-            onMomentumScrollEnd={(ev) => {
-                const index = Math.round(ev.nativeEvent.contentOffset.x / (CARD_WIDTH + SPACING));
-                onScrollToIndex(index);
+            getItemLayout={(_, index) => ({
+              length: CARD_WIDTH + SPACING,
+              offset: (CARD_WIDTH + SPACING) * index,
+              index,
+            })}
+            onMomentumScrollEnd={(event) => {
+              const index = Math.round(event.nativeEvent.contentOffset.x / (CARD_WIDTH + SPACING));
+              if (index >= 0 && index < hotspots.length) {
+                setSelectedIndex(index);
+                focusHotspot(hotspots[index]);
+              }
             }}
-        />
-      </Animated.View>
+          />
+        </View>
+      )}
 
-      {/* FAB */}
       <TouchableOpacity style={styles.fab} onPress={handleRecenter}>
-        <Navigation size={24} color="#00E5FF" />
+        <Navigation size={22} color="#00E5FF" />
       </TouchableOpacity>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000' },
+  container: { flex: 1, backgroundColor: '#000', paddingTop: Platform.OS === 'android' ? 18 : 0 },
   map: { width: '100%', height: '100%' },
-  
-  // GLASS FILTERS
-  topContainer: { position: 'absolute', top: 60, width: '100%', height: 50 },
-  chip: { 
-    backgroundColor: 'rgba(255,255,255,0.85)', // Frosted look
-    paddingHorizontal: 18, paddingVertical: 10, 
-    borderRadius: 25, marginRight: 10,
-    shadowColor: '#000', shadowOpacity: 0.3, elevation: 5,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)'
+  topOverlay: {
+    position: 'absolute',
+    top: 18,
+    left: 14,
+    right: 14,
   },
-  activeChip: { backgroundColor: '#00E5FF', borderColor: '#00E5FF' }, // Neon Teal
-  chipText: { fontWeight: '700', color: '#222' },
-  activeChipText: { color: '#000' },
-
-  // NEON SEARCH BUTTON
-  searchAreaBtn: {
-    position: 'absolute', top: 120, alignSelf: 'center',
-    backgroundColor: '#333', flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: 16, paddingVertical: 10, borderRadius: 25,
-    borderWidth: 1, borderColor: '#555',
-    elevation: 6, shadowColor: '#000', shadowOpacity: 0.5
+  headerCard: {
+    backgroundColor: 'rgba(16,16,16,0.88)',
+    borderRadius: 24,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(0,229,255,0.16)',
   },
-  searchAreaText: { fontWeight: '700', color: '#fff', fontSize: 13 },
-
-  // NEON MARKERS
-  markerContainer: { alignItems: 'center' },
+  headerBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(0,229,255,0.12)',
+  },
+  headerBadgeText: {
+    marginLeft: 6,
+    color: '#C6F9FF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  headerTitle: {
+    marginTop: 12,
+    color: '#FFF',
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '900',
+  },
+  headerSubtitle: {
+    marginTop: 8,
+    color: '#9EB0B2',
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  headerStatsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 16,
+  },
+  headerStat: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+  },
+  headerStatValue: {
+    color: '#FFF',
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  headerStatLabel: {
+    marginTop: 4,
+    color: '#93A4A7',
+    fontSize: 11,
+  },
+  markerContainer: {
+    alignItems: 'center',
+    maxWidth: 110,
+  },
   markerBubble: {
-    backgroundColor: '#fff', padding: 2, borderRadius: 25,
-    borderWidth: 3, borderColor: '#00E5FF', // Neon border
-    elevation: 10, shadowColor: '#00E5FF', shadowOpacity: 0.6, shadowRadius: 8
+    minWidth: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#121212',
+    borderWidth: 2,
+    borderColor: '#00E5FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    shadowColor: '#00E5FF',
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 8,
   },
-  activeMarker: { borderColor: '#FF4081', transform: [{scale: 1.2}] }, // Neon Pink for active
-  markerAvatar: { width: 40, height: 40, borderRadius: 20 },
-  defaultAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#333' },
-  markerArrow: {
-    width: 0, height: 0,
-    borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 8,
-    borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#00E5FF',
-    marginTop: -2, elevation: 4
+  activeMarkerBubble: {
+    borderColor: '#FFB86B',
+    transform: [{ scale: 1.08 }],
   },
-
-  // DARK MODE CARDS
-  carouselContainer: { position: 'absolute', bottom: 40, width: '100%' },
+  markerCount: {
+    color: '#FFF',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  markerLabel: {
+    marginTop: 4,
+    color: '#FFF',
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyOverlay: {
+    position: 'absolute',
+    left: 18,
+    right: 18,
+    bottom: 110,
+    backgroundColor: 'rgba(18,18,18,0.94)',
+    borderRadius: 24,
+    padding: 22,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(0,229,255,0.16)',
+  },
+  emptyTitle: {
+    marginTop: 12,
+    color: '#FFF',
+    fontSize: 19,
+    fontWeight: '900',
+  },
+  emptyText: {
+    marginTop: 8,
+    color: '#93A4A7',
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  refreshButton: {
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#00E5FF',
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  refreshButtonText: {
+    marginLeft: 8,
+    color: '#000',
+    fontWeight: '800',
+    fontSize: 12,
+  },
+  bottomSheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 24,
+  },
+  bottomSheetHeader: {
+    marginHorizontal: 18,
+    marginBottom: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  bottomSheetTitle: {
+    color: '#FFF',
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  secondaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(18,18,18,0.88)',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0,229,255,0.16)',
+  },
+  secondaryButtonText: {
+    marginLeft: 6,
+    color: '#00E5FF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
   card: {
-    width: CARD_WIDTH, height: 110, backgroundColor: '#1E1E1E', // Dark Card
-    borderRadius: 20, marginHorizontal: SPACING / 2,
-    flexDirection: 'row', padding: 12,
-    shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 10, elevation: 8,
-    borderWidth: 1, borderColor: '#333'
+    width: CARD_WIDTH,
+    minHeight: 162,
+    backgroundColor: 'rgba(18,18,18,0.95)',
+    borderRadius: 24,
+    marginHorizontal: SPACING / 2,
+    padding: 12,
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
-  cardImage: { width: 85, height: 85, borderRadius: 15, backgroundColor: '#333' },
-  cardContent: { flex: 1, marginLeft: 12, justifyContent: 'center' },
-  userRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  cardTitle: { fontWeight: 'bold', fontSize: 15, color: '#fff' },
-  timeText: { fontSize: 10, color: '#FF4081', fontWeight: 'bold' },
-  cardDesc: { fontSize: 12, color: '#aaa', marginBottom: 8 },
-  cardFooter: { flexDirection: 'row', alignItems: 'center' },
-  cardLoc: { fontSize: 11, color: '#00E5FF', marginLeft: 4, fontWeight: '700' },
-
-  // FAB
+  activeCard: {
+    borderColor: 'rgba(0,229,255,0.35)',
+  },
+  cardImage: {
+    width: 96,
+    height: 136,
+    borderRadius: 18,
+    backgroundColor: '#232323',
+  },
+  cardImageFallback: {
+    width: 96,
+    height: 136,
+    borderRadius: 18,
+    backgroundColor: '#1F1F1F',
+  },
+  cardContent: {
+    flex: 1,
+    marginLeft: 12,
+    justifyContent: 'center',
+  },
+  cardBadgeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,229,255,0.12)',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  liveBadgeText: {
+    marginLeft: 5,
+    color: '#C6F9FF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  scoreBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,184,107,0.12)',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  scoreBadgeText: {
+    marginLeft: 5,
+    color: '#FFD7A0',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  cardTitle: {
+    color: '#FFF',
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  cardMeta: {
+    marginTop: 4,
+    color: '#00E5FF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  cardPreview: {
+    marginTop: 10,
+    color: '#AAB5B6',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  cardFooterText: {
+    marginLeft: 6,
+    color: '#FFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
   fab: {
-    position: 'absolute', bottom: 170, right: 20,
-    backgroundColor: '#222', width: 50, height: 50, borderRadius: 25,
-    justifyContent: 'center', alignItems: 'center',
-    borderWidth: 1, borderColor: '#444',
-    elevation: 8, shadowColor: '#000', shadowOpacity: 0.5
-  }
+    position: 'absolute',
+    right: 18,
+    bottom: 230,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#111',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 });

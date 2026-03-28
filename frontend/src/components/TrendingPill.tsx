@@ -1,128 +1,103 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
-import { Flame, GraduationCap, Hash, Zap } from 'lucide-react-native'; 
+import { GraduationCap, TrendingUp } from 'lucide-react-native';
 import axios from 'axios';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 
-// --- THE HYPE DICTIONARY ---
-const HYPE_PHRASES = {
-  college: [
-    "{name} is 🚀",
-    "{name} woke up 😳",
-    "Big W for {name} 🏆",
-    "{name} taking over 😤",
-    "Rep {name}? 👀"
-  ],
-  location: [
-    "All at {name} ✨",
-    "{name} is the MC 📍",
-    "Meet at {name}? 🤝",
-    "{name} popping 🔥",
-    "Vibes at {name} 🌊"
-  ],
-  topic: [
-    "{name} trending 📈",
-    "Tea on {name} ☕",
-    "Talk about {name} 🗣️",
-    "{name} is wild 🤯",
-    "Living for {name} 💅"
-  ]
-};
-
-// New Prop: compact
 export default function TrendingPill({ compact = false }: { compact?: boolean }) {
   const { userToken } = useAuth();
-  const [trends, setTrends] = useState<any[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const fadeAnim = useRef(new Animated.Value(1)).current; 
-  
-  // 1. Fetch & Transform Data
+  const [collegeName, setCollegeName] = useState<string | null>(null);
+  const pulseAnim = useRef(new Animated.Value(0)).current;
+
   useEffect(() => {
-    const fetchTrends = async () => {
+    const fetchTrend = async () => {
       try {
-        const res = await axios.get(`${API_URL}/posts/trending`, {
-            headers: { Authorization: `Bearer ${userToken}` }
+        const response = await axios.get(`${API_URL}/posts/trending`, {
+          headers: { Authorization: `Bearer ${userToken}` },
         });
-
-        const raw = res.data;
-        const formattedData = [];
-
-        if (raw.hotspot) formattedData.push({ type: 'location', name: raw.hotspot, count: 100 });
-        if (raw.college) formattedData.push({ type: 'college', name: raw.college, count: 100 });
-        if (raw.topics && Array.isArray(raw.topics)) {
-            raw.topics.forEach((t: any) => formattedData.push({ type: 'topic', name: t.name, count: t.count }));
-        }
-
-        if (formattedData.length > 0) setTrends(formattedData);
-      } catch (e) {
-        console.log("Trending Error", e);
+        setCollegeName(response.data?.college || null);
+      } catch (error) {
+        console.log('Trending college error', error);
       }
     };
-    fetchTrends();
-  }, []);
 
-  // 2. Animation Loop
-  useEffect(() => {
-    if (trends.length <= 1) return; 
-
-    const interval = setInterval(() => {
-        Animated.timing(fadeAnim, {
-            toValue: 0,
-            duration: 500,
-            useNativeDriver: true,
-            easing: Easing.ease
-        }).start(() => {
-            setCurrentIndex(prev => (prev + 1) % trends.length);
-            Animated.timing(fadeAnim, {
-                toValue: 1,
-                duration: 500,
-                useNativeDriver: true,
-                easing: Easing.ease
-            }).start();
-        });
-    }, 4000); 
-
+    fetchTrend();
+    const interval = setInterval(fetchTrend, 60000);
     return () => clearInterval(interval);
-  }, [trends]);
+  }, [userToken]);
 
-  const getDisplayContent = (item: any) => {
-    if (!item) return { text: "Loading...", IconComponent: Zap };
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1200,
+          easing: Easing.out(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0,
+          duration: 1200,
+          easing: Easing.in(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [pulseAnim]);
 
-    const type = item.type as keyof typeof HYPE_PHRASES;
-    const templates = HYPE_PHRASES[type] || HYPE_PHRASES['topic'];
-    const hash = item.name.length + (item.count || 0); 
-    const template = templates[hash % templates.length];
-    
-    // Shorten text for header
-    const text = template.replace("{name}", item.name.replace('#', ''));
-    
-    let IconComponent: any = Flame;
-    if (type === 'college') IconComponent = GraduationCap;
-    if (type === 'location') IconComponent = Flame;
-    if (type === 'topic') IconComponent = Hash;
+  const pillText = useMemo(() => {
+    if (!collegeName) {
+      return {
+        eyebrow: 'College Pulse',
+        title: 'Tracking the last 60 minutes',
+      };
+    }
 
-    return { text, IconComponent };
-  };
-
-  if (trends.length === 0) return null;
-
-  const currentItem = trends[currentIndex];
-  const { text, IconComponent } = getDisplayContent(currentItem);
+    return {
+      eyebrow: 'Trending College',
+      title: collegeName,
+    };
+  }, [collegeName]);
 
   return (
     <View style={[styles.container, compact && styles.compactContainer]}>
-      <Animated.View style={[styles.pill, compact && styles.compactPill, { opacity: fadeAnim }]}>
-        <IconComponent 
-          size={compact ? 20 : 16} 
-          color="#008080" 
-          style={{marginRight: 6}}
-          strokeWidth={2.5}
-        />
-        <Text style={[styles.text, compact && styles.compactText]} numberOfLines={1}>
-          {text}
-        </Text>
-      </Animated.View>
+      <View style={[styles.pill, compact && styles.compactPill]}>
+        <View style={[styles.iconWrap, compact && styles.compactIconWrap]}>
+          <GraduationCap size={compact ? 16 : 18} color="#008080" strokeWidth={2.4} />
+          <Animated.View
+            style={[
+              styles.liveDot,
+              {
+                opacity: pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }),
+                transform: [
+                  {
+                    scale: pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1.15] }),
+                  },
+                ],
+              },
+            ]}
+          />
+        </View>
+
+        <View style={styles.copyWrap}>
+          <Text style={[styles.eyebrow, compact && styles.compactEyebrow]} numberOfLines={1}>
+            {pillText.eyebrow}
+          </Text>
+          <Text style={[styles.title, compact && styles.compactTitle]} numberOfLines={1}>
+            {pillText.title}
+          </Text>
+        </View>
+
+        {!compact && (
+          <View style={styles.trailingWrap}>
+            <TrendingUp size={16} color="#008080" strokeWidth={2.4} />
+            <Text style={styles.trailingText}>Live</Text>
+          </View>
+        )}
+      </View>
     </View>
   );
 }
@@ -132,43 +107,100 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 15,
     marginBottom: 5,
-    zIndex: 10
+    zIndex: 10,
   },
   compactContainer: {
     marginTop: 0,
     marginBottom: 0,
-    flex: 1, // Take available space
+    flex: 1,
     marginHorizontal: 10,
   },
   pill: {
+    minWidth: 220,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff',
-    paddingHorizontal: 18,
+    paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 30,
-    shadowColor: "#008080",
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: '#E0F2F1',
+    shadowColor: '#008080',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
     elevation: 4,
-    borderWidth: 1,
-    borderColor: '#E0F2F1'
   },
   compactPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    elevation: 0, // Flat look for header
-    backgroundColor: '#F0FDFD', // Very light teal
+    minWidth: 0,
+    flex: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#F0FDFD',
     borderColor: '#B2DFDB',
+    shadowOpacity: 0,
+    elevation: 0,
   },
-  text: {
-    color: '#004D40',
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.3
+  iconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EAF7F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
   },
-  compactText: {
-    fontSize: 13,
-  }
+  compactIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    marginRight: 8,
+  },
+  liveDot: {
+    position: 'absolute',
+    right: 4,
+    top: 5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#FF6B57',
+  },
+  copyWrap: {
+    flex: 1,
+  },
+  eyebrow: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#5B7471',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  compactEyebrow: {
+    fontSize: 9,
+  },
+  title: {
+    marginTop: 2,
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#124240',
+  },
+  compactTitle: {
+    marginTop: 1,
+    fontSize: 12,
+  },
+  trailingWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F5FBFB',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginLeft: 8,
+  },
+  trailingText: {
+    marginLeft: 5,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#006A64',
+  },
 });

@@ -7,6 +7,11 @@ class UserOut(BaseModel):
     id: int
     username: str
     profile_image_url: Optional[str] = None # <--- CRITICAL FIX: Allows null
+    full_name: Optional[str] = None
+    user_type: Optional[str] = None
+    college_name: Optional[str] = None
+    is_verified_partner: bool = False
+    selected_plan: Optional[str] = None
     
     class Config:
         from_attributes = True
@@ -64,6 +69,7 @@ class PostResponse(BaseModel):
     shoutouts_count: int = 0
     is_liked: bool = False
     is_saved: bool = False
+    matched_topics: List[str] = []
     
     # Allow recursion for reposts, but make it optional
     original_post: Optional['PostResponse'] = None

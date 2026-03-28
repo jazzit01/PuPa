@@ -1,11 +1,11 @@
 from fastapi import APIRouter, HTTPException, Depends
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 from typing import List
 
 from database import get_db
-from models import Message, User
-from schemas.chat_schema import MessageCreate, MessageResponse, InboxItem
+from models import Message, User, MessageReaction
+from schemas.chat_schema import MessageCreate, MessageResponse, InboxItem, MessageReactionUpdate
 from routers.auth import get_current_user
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
@@ -60,7 +60,7 @@ async def send_message(receiver_id: int, msg: MessageCreate, db: Session = Depen
         "id": new_msg.id, "content": new_msg.content, "timestamp": new_msg.timestamp,
         "sender_id": new_msg.sender_id, "receiver_id": new_msg.receiver_id,
         "sender_username": current_user.username, "reply_to_id": new_msg.reply_to_id,
-        "is_read": new_msg.is_read
+        "reaction": None, "is_read": new_msg.is_read
     }
 
 # --- 4. GET CONVERSATION (Mark Read) ---
@@ -78,6 +78,13 @@ async def get_conversation(other_user_id: int, db: Session = Depends(get_db), cu
     for um in unread: um.is_read = True
     if unread: db.commit()
 
+    reactions = {
+        reaction.message_id: reaction.reaction
+        for reaction in db.query(MessageReaction).filter(
+            MessageReaction.message_id.in_([m.id for m in messages])
+        ).all()
+    } if messages else {}
+
     results = []
     for m in messages:
         sender_name = current_user.username if m.sender_id == current_user.id else "Them"
@@ -89,11 +96,47 @@ async def get_conversation(other_user_id: int, db: Session = Depends(get_db), cu
             "id": m.id, "content": m.content, "timestamp": m.timestamp,
             "sender_id": m.sender_id, "receiver_id": m.receiver_id,
             "sender_username": sender_name, "reply_to_id": m.reply_to_id,
-            "is_read": m.is_read
+            "reaction": reactions.get(m.id), "is_read": m.is_read
         })
     return results
 
-# --- 5. DELETE MESSAGE ---
+# --- 5. REACT TO MESSAGE ---
+@router.post("/message/{message_id}/react")
+async def react_to_message(
+    message_id: int,
+    payload: MessageReactionUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    msg = db.query(Message).filter(Message.id == message_id).first()
+    if not msg:
+      raise HTTPException(status_code=404, detail="Message not found")
+
+    is_participant = current_user.id in [msg.sender_id, msg.receiver_id]
+    if not is_participant:
+      raise HTTPException(status_code=403, detail="Access denied")
+
+    existing = db.query(MessageReaction).filter(MessageReaction.message_id == message_id).first()
+
+    if not payload.reaction:
+      if existing:
+        db.delete(existing)
+        db.commit()
+      return {"status": "cleared"}
+
+    if existing:
+      if existing.user_id == current_user.id and existing.reaction == payload.reaction:
+        db.delete(existing)
+      else:
+        existing.user_id = current_user.id
+        existing.reaction = payload.reaction
+    else:
+      db.add(MessageReaction(message_id=message_id, user_id=current_user.id, reaction=payload.reaction))
+
+    db.commit()
+    return {"status": "updated", "reaction": payload.reaction}
+
+# --- 6. DELETE MESSAGE ---
 @router.delete("/message/{message_id}")
 async def delete_message(message_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     msg = db.query(Message).filter(Message.id == message_id).first()
@@ -104,14 +147,21 @@ async def delete_message(message_id: int, db: Session = Depends(get_db), current
     db.commit()
     return {"status": "deleted"}
 
-# --- 6. DELETE CONVERSATION ---
+# --- 7. DELETE CONVERSATION ---
 @router.delete("/conversation/{other_user_id}")
 async def delete_conversation(other_user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    db.query(Message).filter(
+    messages = db.query(Message).filter(
         or_(
             and_(Message.sender_id == current_user.id, Message.receiver_id == other_user_id),
             and_(Message.sender_id == other_user_id, Message.receiver_id == current_user.id)
         )
-    ).delete(synchronize_session=False)
+    ).all()
+
+    for msg in messages:
+        if msg.sender_id == current_user.id:
+            msg.deleted_by_sender = True
+        if msg.receiver_id == current_user.id:
+            msg.deleted_by_receiver = True
+
     db.commit()
     return {"status": "conversation_deleted"}

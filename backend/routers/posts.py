@@ -9,30 +9,125 @@ import re
 from collections import Counter
 from datetime import datetime, timedelta
 from database import get_db
-from models import Post, User, Like, Comment, Notification, CommentLike, SavedPost
+from models import Post, User, Like, Comment, Notification, CommentLike, SavedPost, Follow, TopicFollow
 from schemas.post_schema import PostCreate, PostResponse, CommentCreate, CommentResponse, CommentOut
 from routers.auth import get_current_user 
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
 
-# --- TRENDING ALGORITHM (Colleges + Locations + Hashtags) ---
+def extract_topics(content: str | None):
+    if not content:
+        return []
+    return [tag.lower() for tag in re.findall(r"#(\w+)", content)]
+
+def decorate_posts(posts: list[Post], db: Session, current_user: User):
+    saved_ids = {s.post_id for s in db.query(SavedPost.post_id).filter(SavedPost.user_id == current_user.id).all()}
+    followed_ids = {
+        followed_id for (followed_id,) in db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id).all()
+    }
+    followed_topics = {
+        topic_name for (topic_name,) in db.query(TopicFollow.topic_name).filter(TopicFollow.user_id == current_user.id).all()
+    }
+    post_ids = [p.id for p in posts]
+    shoutout_counts = {}
+    if post_ids:
+        shoutout_counts = {
+            original_post_id: count
+            for original_post_id, count in db.query(
+                Post.repost_of_id,
+                func.count(Post.id)
+            ).filter(
+                Post.repost_of_id.in_(post_ids)
+            ).group_by(Post.repost_of_id).all()
+            if original_post_id is not None
+        }
+
+    now = datetime.utcnow()
+    results = []
+    for p in posts:
+        p.likes_count = len(p.likes)
+        p.comments_count = len(p.comments)
+        p.shoutouts_count = shoutout_counts.get(p.id, 0)
+        p.is_liked = any(like.user_id == current_user.id for like in p.likes)
+        p.is_saved = p.id in saved_ids
+
+        owner = p.owner
+        engagement_score = p.likes_count + (p.comments_count * 2) + (p.shoutouts_count * 3)
+        recency_hours = max((now - p.created_at.replace(tzinfo=None)).total_seconds() / 3600, 0) if p.created_at else 0
+        recency_score = max(48 - recency_hours, 0)
+        relationship_score = 0
+        if owner.id == current_user.id:
+            relationship_score += 90
+        if owner.id in followed_ids:
+            relationship_score += 120
+        if current_user.college_name and owner.college_name and current_user.college_name == owner.college_name:
+            relationship_score += 24
+        if owner.user_type == "partner":
+            relationship_score += 35
+        if owner.is_verified_partner or owner.selected_plan:
+            relationship_score += 50
+        if p.image_url:
+            relationship_score += 10
+        if p.location_name:
+            relationship_score += 6
+        matched_topics = [f"#{topic}" for topic in extract_topics(p.content) if topic in followed_topics]
+        if matched_topics:
+            relationship_score += 80 + (len(matched_topics) * 10)
+
+        p.feed_score = (engagement_score * 4) + recency_score + relationship_score
+        p.matched_topics = matched_topics
+        results.append(p)
+
+    results.sort(key=lambda item: (getattr(item, "feed_score", 0), item.created_at), reverse=True)
+    return results
+
+def mix_posts_with_businesses(base_posts: list[Post], business_posts: list[Post], business_interval: int = 4):
+    mixed: list[Post] = []
+    used_ids = set()
+    base_index = 0
+    business_index = 0
+
+    while base_index < len(base_posts) or business_index < len(business_posts):
+        for _ in range(business_interval):
+            if base_index >= len(base_posts):
+                break
+            post = base_posts[base_index]
+            base_index += 1
+            if post.id in used_ids:
+                continue
+            mixed.append(post)
+            used_ids.add(post.id)
+
+        if business_index < len(business_posts):
+            business_post = business_posts[business_index]
+            business_index += 1
+            if business_post.id not in used_ids:
+                mixed.append(business_post)
+                used_ids.add(business_post.id)
+
+        if base_index >= len(base_posts) and business_index >= len(business_posts):
+            break
+
+    return mixed
+
+# --- TRENDING ALGORITHM (Last 60 Minutes) ---
 @router.get("/trending")
 async def get_trending(db: Session = Depends(get_db)):
     """
-    Calculates the 'Pulse of Pune' based on the last 7 days of activity.
-    Returns: Top College, Top Location, and Top Hashtags.
+    Calculates recent platform momentum based on the last 60 minutes of activity.
+    Returns: top college, top location, and top hashtags.
     """
-    # 1. Time Window (Last 7 Days)
-    time_window = datetime.utcnow() - timedelta(days=7)
+    # 1. Time Window (Last 60 Minutes)
+    time_window = datetime.utcnow() - timedelta(minutes=60)
     
     # --- A. TOP COLLEGES (Who is posting?) ---
     top_colleges = db.query(
-        User.college_name, 
-        func.count(Post.id).label('count')
+        User.college_name,
+        func.count(Post.id).label('post_count')
     ).join(Post).filter(
         Post.created_at >= time_window,
         User.college_name != None
-    ).group_by(User.college_name).order_by(desc('count')).limit(1).all()
+    ).group_by(User.college_name).all()
 
     # --- B. TOP LOCATIONS (Where are they?) ---
     top_locations = db.query(
@@ -45,25 +140,35 @@ async def get_trending(db: Session = Depends(get_db)):
 
     # --- C. TOP TOPICS (What are they saying?) ---
     # Fetch recent post content to extract hashtags manually
-    recent_posts = db.query(Post.content).filter(
+    recent_posts = db.query(Post).options(
+        joinedload(Post.owner),
+        joinedload(Post.likes),
+        joinedload(Post.comments),
+    ).filter(
         Post.created_at >= time_window,
         Post.content != None
     ).limit(200).all()
 
     hashtag_counter = Counter()
+    college_scores = {}
     for post in recent_posts:
         if post.content:
-            # Find words starting with #
-            tags = re.findall(r"#(\w+)", post.content)
+            tags = extract_topics(post.content)
             hashtag_counter.update(tags)
-    
+        if post.owner and post.owner.college_name:
+            college_scores[post.owner.college_name] = college_scores.get(post.owner.college_name, 0) + 1 + len(post.likes) + len(post.comments)
+
+    for college_name, post_count in top_colleges:
+        college_scores[college_name] = college_scores.get(college_name, 0) + post_count
+
     # Get top 3 tags
     top_topics = hashtag_counter.most_common(3)
+    top_college_name = max(college_scores.items(), key=lambda item: item[1])[0] if college_scores else (top_colleges[0][0] if top_colleges else "All Colleges")
 
     # --- D. FORMAT RESULT ---
     return {
         "hotspot": top_locations[0][0] if top_locations else "Pune City",
-        "college": top_colleges[0][0] if top_colleges else "All Colleges",
+        "college": top_college_name,
         "topics": [{"name": f"#{tag}", "count": count} for tag, count in top_topics]
     }
 
@@ -116,31 +221,7 @@ async def get_feed(
         joinedload(Post.original_post).joinedload(Post.owner)
     ).order_by(Post.created_at.desc()).all()
     
-    saved_ids = {s.post_id for s in db.query(SavedPost.post_id).filter(SavedPost.user_id == current_user.id).all()}
-    post_ids = [p.id for p in posts]
-    shoutout_counts = {}
-    if post_ids:
-        shoutout_counts = {
-            original_post_id: count
-            for original_post_id, count in db.query(
-                Post.repost_of_id,
-                func.count(Post.id)
-            ).filter(
-                Post.repost_of_id.in_(post_ids)
-            ).group_by(Post.repost_of_id).all()
-            if original_post_id is not None
-        }
-    
-    results = []
-    for p in posts:
-        p.likes_count = len(p.likes)
-        p.comments_count = len(p.comments)
-        p.shoutouts_count = shoutout_counts.get(p.id, 0)
-        p.is_liked = any(like.user_id == current_user.id for like in p.likes)
-        p.is_saved = p.id in saved_ids
-        results.append(p)
-        
-    return results
+    return decorate_posts(posts, db, current_user)
 
 # 2.1 Get Saved Posts
 @router.get("/saved", response_model=List[PostResponse])
@@ -155,29 +236,9 @@ async def get_saved_posts(
         joinedload(Post.comments),
         joinedload(Post.original_post).joinedload(Post.owner)
     ).filter(SavedPost.user_id == current_user.id).order_by(SavedPost.created_at.desc()).all()
-    post_ids = [p.id for p in posts]
-    shoutout_counts = {}
-    if post_ids:
-        shoutout_counts = {
-            original_post_id: count
-            for original_post_id, count in db.query(
-                Post.repost_of_id,
-                func.count(Post.id)
-            ).filter(
-                Post.repost_of_id.in_(post_ids)
-            ).group_by(Post.repost_of_id).all()
-            if original_post_id is not None
-        }
-    
-    results = []
-    for p in posts:
-        p.likes_count = len(p.likes)
-        p.comments_count = len(p.comments)
-        p.shoutouts_count = shoutout_counts.get(p.id, 0)
-        p.is_liked = any(like.user_id == current_user.id for like in p.likes)
+    results = decorate_posts(posts, db, current_user)
+    for p in results:
         p.is_saved = True
-        results.append(p)
-        
     return results
 
 # 2.3 Get Popular Posts (Sorted by Engagement)
@@ -197,37 +258,129 @@ async def get_popular_posts(
         joinedload(Post.original_post).joinedload(Post.owner)
     ).all()
     
-    saved_ids = {s.post_id for s in db.query(SavedPost.post_id).filter(SavedPost.user_id == current_user.id).all()}
-    post_ids = [p.id for p in posts]
-    shoutout_counts = {}
-    if post_ids:
-        shoutout_counts = {
-            original_post_id: count
-            for original_post_id, count in db.query(
-                Post.repost_of_id,
-                func.count(Post.id)
-            ).filter(
-                Post.repost_of_id.in_(post_ids)
-            ).group_by(Post.repost_of_id).all()
-            if original_post_id is not None
-        }
-    
-    results = []
-    for p in posts:
-        p.likes_count = len(p.likes)
-        p.comments_count = len(p.comments)
-        p.shoutouts_count = shoutout_counts.get(p.id, 0)
-        p.is_liked = any(like.user_id == current_user.id for like in p.likes)
-        p.is_saved = p.id in saved_ids
-        
-        # Calculate Score
-        p.popularity_score = p.likes_count + (p.comments_count * 2)
-        results.append(p)
+    results = decorate_posts(posts, db, current_user)
+    for p in results:
+        p.popularity_score = p.likes_count + (p.comments_count * 2) + (p.shoutouts_count * 3)
         
     # Sort by popularity score descending
     results.sort(key=lambda x: x.popularity_score, reverse=True)
         
     return results
+
+@router.get("/explore/discovery")
+async def get_explore_discovery(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    followed_ids = {
+        followed_id for (followed_id,) in db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id).all()
+    }
+
+    recent_window = datetime.utcnow() - timedelta(days=2)
+    latest_window = datetime.utcnow() - timedelta(days=7)
+
+    recent_posts = db.query(Post).options(
+        joinedload(Post.owner),
+        joinedload(Post.likes),
+        joinedload(Post.comments),
+        joinedload(Post.original_post).joinedload(Post.owner)
+    ).filter(Post.created_at >= recent_window).all()
+
+    recent_posts = decorate_posts(recent_posts, db, current_user)
+
+    discovery_posts = [
+        post for post in recent_posts
+        if post.owner.id != current_user.id and post.owner.id not in followed_ids and post.owner.user_type != "partner"
+    ]
+    business_posts = [
+        post for post in recent_posts
+        if post.owner.id != current_user.id and (
+            post.owner.user_type == "partner" or post.owner.is_verified_partner or post.owner.selected_plan
+        )
+    ]
+
+    trending_posts = mix_posts_with_businesses(discovery_posts, business_posts, business_interval=4)[:20]
+    trending_ids = {post.id for post in trending_posts}
+
+    latest_posts = db.query(Post).options(
+        joinedload(Post.owner),
+        joinedload(Post.likes),
+        joinedload(Post.comments),
+        joinedload(Post.original_post).joinedload(Post.owner)
+    ).filter(Post.created_at >= latest_window).order_by(Post.created_at.desc()).limit(80).all()
+
+    latest_posts = decorate_posts(latest_posts, db, current_user)
+    latest_posts = [
+        post for post in latest_posts
+        if post.id not in trending_ids and post.owner.id != current_user.id and (
+            post.owner.id not in followed_ids or post.owner.user_type == "partner" or post.owner.is_verified_partner or post.owner.selected_plan
+        )
+    ][:15]
+
+    return {
+        "trending_posts": trending_posts,
+        "latest_posts": latest_posts
+    }
+
+@router.get("/hotspots")
+async def get_hotspots(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    time_window = datetime.utcnow() - timedelta(minutes=60)
+
+    recent_posts = db.query(Post).options(
+        joinedload(Post.owner),
+        joinedload(Post.likes),
+        joinedload(Post.comments),
+        joinedload(Post.original_post).joinedload(Post.owner)
+    ).filter(
+        Post.created_at >= time_window,
+        Post.location_name != None,
+        Post.location_lat != None,
+        Post.location_long != None
+    ).all()
+
+    decorated = decorate_posts(recent_posts, db, current_user)
+    grouped = {}
+
+    for post in decorated:
+        location_key = post.location_name
+        if location_key not in grouped:
+            grouped[location_key] = {
+                "location_name": post.location_name,
+                "latitude_total": 0.0,
+                "longitude_total": 0.0,
+                "count": 0,
+                "activity_score": 0,
+                "posts": []
+            }
+
+        grouped[location_key]["latitude_total"] += float(post.location_lat)
+        grouped[location_key]["longitude_total"] += float(post.location_long)
+        grouped[location_key]["count"] += 1
+        grouped[location_key]["activity_score"] += 1 + post.likes_count + post.comments_count + post.shoutouts_count
+        grouped[location_key]["posts"].append(post)
+
+    hotspots = []
+    for location_name, data in grouped.items():
+        posts = sorted(
+            data["posts"],
+            key=lambda item: (item.feed_score, item.created_at),
+            reverse=True
+        )
+        top_post = posts[0]
+        hotspots.append({
+            "location_name": location_name,
+            "latitude": data["latitude_total"] / data["count"],
+            "longitude": data["longitude_total"] / data["count"],
+            "post_count": data["count"],
+            "activity_score": data["activity_score"],
+            "top_post": top_post,
+        })
+
+    hotspots.sort(key=lambda item: item["activity_score"], reverse=True)
+    return hotspots[:20]
 
 # 2.2 Toggle Save Post
 @router.post("/{post_id}/save")
@@ -483,15 +636,4 @@ async def get_post(
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
         
-    post.likes_count = len(post.likes)
-    post.comments_count = len(post.comments)
-    post.shoutouts_count = db.query(Post).filter(Post.repost_of_id == post.id).count()
-    post.is_liked = any(like.user_id == current_user.id for like in post.likes)
-    
-    is_saved = db.query(SavedPost).filter(
-        SavedPost.user_id == current_user.id, 
-        SavedPost.post_id == post_id
-    ).first() is not None
-    post.is_saved = is_saved
-    
-    return post
+    return decorate_posts([post], db, current_user)[0]

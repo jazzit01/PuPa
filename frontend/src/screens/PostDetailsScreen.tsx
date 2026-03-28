@@ -208,7 +208,20 @@ export default function PostDetailsScreen({ route, navigation }: any) {
           <PostCard 
             id={post.id}
             username={post.owner?.username || "User"}
+            fullName={post.owner?.full_name}
             ownerImage={post.owner?.profile_image_url}
+            userType={post.owner?.user_type}
+            collegeName={post.owner?.college_name}
+            isVerified={!!post.owner?.is_verified_partner || !!post.owner?.selected_plan}
+            highlightReason={
+              post.owner?.is_verified_partner || post.owner?.selected_plan
+                ? 'Verified partner spotlight'
+                : post.owner?.user_type === 'partner'
+                  ? 'Business update'
+                  : post.owner?.college_name
+                    ? `${post.owner.college_name} pulse`
+                    : null
+            }
             time={timeAgo(post.created_at)}
             content={post.content}
             originalPost={formattedOriginal}

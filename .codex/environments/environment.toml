@@ -20,3 +20,11 @@ command = '''
 cd C:\Users\Ejaz\Documents\PuPa\frontend
 npm start
 '''
+
+[[actions]]
+name = "venv"
+icon = "tool"
+command = '''
+cd C:\Users\Ejaz\Documents\PuPa\backend
+.\venv\Scripts\Activate.ps1
+'''

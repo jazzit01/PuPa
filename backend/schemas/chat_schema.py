@@ -6,6 +6,9 @@ class MessageCreate(BaseModel):
     content: str
     reply_to_id: Optional[int] = None
 
+class MessageReactionUpdate(BaseModel):
+    reaction: Optional[str] = None
+
 class MessageResponse(BaseModel):
     id: int
     content: str
@@ -14,6 +17,7 @@ class MessageResponse(BaseModel):
     receiver_id: int
     sender_username: str 
     reply_to_id: Optional[int] = None
+    reaction: Optional[str] = None
     
     # 👇 NEW FIELD
     is_read: bool = False

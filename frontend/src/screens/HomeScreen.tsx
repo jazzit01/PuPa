@@ -264,6 +264,12 @@ export default function HomeScreen() {
                 highlightReason={
                   post.matched_topics?.length
                     ? `Because you follow ${post.matched_topics[0]}`
+                    : post.owner_is_followed
+                    ? 'From someone you follow'
+                    : post.same_college && post.owner.college_name
+                    ? `${post.owner.college_name} circle`
+                    : post.engagement_score >= 8
+                    ? 'Trending right now'
                     : post.owner.is_verified_partner || post.owner.selected_plan
                     ? 'Verified partner spotlight'
                     : post.owner.user_type === 'partner'

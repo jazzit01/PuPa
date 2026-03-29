@@ -70,12 +70,19 @@ def decorate_posts(posts: list[Post], db: Session, current_user: User):
             relationship_score += 10
         if p.location_name:
             relationship_score += 6
+        owner_is_followed = owner.id in followed_ids
+        same_college = bool(
+            current_user.college_name and owner.college_name and current_user.college_name == owner.college_name
+        )
         matched_topics = [f"#{topic}" for topic in extract_topics(p.content) if topic in followed_topics]
         if matched_topics:
             relationship_score += 80 + (len(matched_topics) * 10)
 
         p.feed_score = (engagement_score * 4) + recency_score + relationship_score
+        p.engagement_score = engagement_score
         p.matched_topics = matched_topics
+        p.owner_is_followed = owner_is_followed
+        p.same_college = same_college
         results.append(p)
 
     results.sort(key=lambda item: (getattr(item, "feed_score", 0), item.created_at), reverse=True)
@@ -381,6 +388,70 @@ async def get_hotspots(
 
     hotspots.sort(key=lambda item: item["activity_score"], reverse=True)
     return hotspots[:20]
+
+@router.get("/hotspots/{location_name}")
+async def get_hotspot_posts(
+    location_name: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    time_window = datetime.utcnow() - timedelta(minutes=60)
+    posts = db.query(Post).options(
+        joinedload(Post.owner),
+        joinedload(Post.likes),
+        joinedload(Post.comments),
+        joinedload(Post.original_post).joinedload(Post.owner)
+    ).filter(
+        Post.created_at >= time_window,
+        Post.location_name == location_name
+    ).order_by(Post.created_at.desc()).all()
+
+    decorated = decorate_posts(posts, db, current_user)
+    if not decorated:
+        return {
+            "location_name": location_name,
+            "post_count": 0,
+            "activity_score": 0,
+            "posts": [],
+        }
+
+    return {
+        "location_name": location_name,
+        "post_count": len(decorated),
+        "activity_score": sum(1 + post.likes_count + post.comments_count + post.shoutouts_count for post in decorated),
+        "posts": decorated,
+    }
+
+@router.get("/topics/{topic_name}")
+async def get_topic_posts(
+    topic_name: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    normalized = topic_name.strip().lower().replace("#", "")
+    lookup = f"%#{normalized}%"
+
+    posts = db.query(Post).options(
+        joinedload(Post.owner),
+        joinedload(Post.likes),
+        joinedload(Post.comments),
+        joinedload(Post.original_post).joinedload(Post.owner)
+    ).filter(
+        Post.content != None,
+        func.lower(Post.content).like(lookup)
+    ).order_by(Post.created_at.desc()).limit(80).all()
+
+    decorated = decorate_posts(posts, db, current_user)
+    is_following = db.query(TopicFollow).filter(
+        TopicFollow.user_id == current_user.id,
+        TopicFollow.topic_name == normalized
+    ).first() is not None
+
+    return {
+        "topic": f"#{normalized}",
+        "is_following": is_following,
+        "posts": decorated,
+    }
 
 # 2.2 Toggle Save Post
 @router.post("/{post_id}/save")

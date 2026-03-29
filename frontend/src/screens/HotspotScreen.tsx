@@ -59,6 +59,7 @@ export default function HotspotScreen() {
   const [hotspots, setHotspots] = useState<Hotspot[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [loadError, setLoadError] = useState('');
 
   const mapRef = useRef<MapView>(null);
   const flatListRef = useRef<FlatList>(null);
@@ -74,6 +75,7 @@ export default function HotspotScreen() {
 
   const fetchHotspots = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const response = await axios.get(`${API_URL}/posts/hotspots`, {
         headers: { Authorization: `Bearer ${userToken}` },
@@ -87,6 +89,7 @@ export default function HotspotScreen() {
       }
     } catch (error) {
       console.log('Hotspot fetch error', error);
+      setLoadError('We could not load hotspot activity right now.');
     } finally {
       setLoading(false);
     }
@@ -136,7 +139,7 @@ export default function HotspotScreen() {
         onPress={() => {
           handleSelectHotspot(index);
           // @ts-ignore
-          navigation.navigate('PostDetails', { post: topPost });
+          navigation.navigate('HotspotArea', { locationName: item.location_name });
         }}
       >
         {imageUri ? <Image source={{ uri: imageUri }} style={styles.cardImage} /> : <View style={styles.cardImageFallback} />}
@@ -238,6 +241,16 @@ export default function HotspotScreen() {
       {loading ? (
         <View style={styles.loadingOverlay}>
           <ActivityIndicator size="large" color="#00E5FF" />
+        </View>
+      ) : loadError ? (
+        <View style={styles.emptyOverlay}>
+          <Flame size={28} color="#00E5FF" />
+          <Text style={styles.emptyTitle}>Hotspot needs a retry.</Text>
+          <Text style={styles.emptyText}>{loadError}</Text>
+          <TouchableOpacity style={styles.refreshButton} onPress={fetchHotspots}>
+            <RefreshCw size={16} color="#000" />
+            <Text style={styles.refreshButtonText}>Retry</Text>
+          </TouchableOpacity>
         </View>
       ) : hotspots.length === 0 ? (
         <View style={styles.emptyOverlay}>

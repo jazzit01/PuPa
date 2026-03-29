@@ -70,6 +70,9 @@ class PostResponse(BaseModel):
     is_liked: bool = False
     is_saved: bool = False
     matched_topics: List[str] = []
+    owner_is_followed: bool = False
+    same_college: bool = False
+    engagement_score: int = 0
     
     # Allow recursion for reposts, but make it optional
     original_post: Optional['PostResponse'] = None

@@ -57,6 +57,7 @@ export default function ExploreScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   const [overview, setOverview] = useState<DiscoveryOverview>({
     suggested_users: [],
@@ -74,6 +75,7 @@ export default function ExploreScreen() {
   const [latestPosts, setLatestPosts] = useState<any[]>([]);
 
   const fetchExplore = useCallback(async () => {
+    setLoadError('');
     try {
       const [overviewRes, postsRes] = await Promise.all([
         axios.get(`${API_URL}/users/discovery/overview`, {
@@ -89,6 +91,7 @@ export default function ExploreScreen() {
       setLatestPosts(postsRes.data.latest_posts || []);
     } catch (error) {
       console.log('Explore discovery error', error);
+      setLoadError('We could not load discovery right now.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -143,6 +146,37 @@ export default function ExploreScreen() {
       ...prev,
       topic_catalog: updater(prev.topic_catalog),
     }));
+  };
+
+  const syncOverviewList = (key: 'suggested_users' | 'recommended_businesses', updater: (items: any[]) => any[]) => {
+    setOverview((prev) => ({
+      ...prev,
+      [key]: updater(prev[key]),
+    }));
+  };
+
+  const openTopic = (topicName: string) => {
+    // @ts-ignore
+    navigation.navigate('TopicFeed', { topicName });
+  };
+
+  const handleFollowAccount = async (userId: number, key: 'suggested_users' | 'recommended_businesses') => {
+    const previousItems = overview[key];
+    syncOverviewList(key, (items) => items.filter((item) => item.id !== userId));
+
+    try {
+      await axios.post(
+        `${API_URL}/users/${userId}/follow`,
+        {},
+        { headers: { Authorization: `Bearer ${userToken}` } }
+      );
+    } catch (error) {
+      setOverview((prev) => ({
+        ...prev,
+        [key]: previousItems,
+      }));
+      Alert.alert('Error', 'Could not follow this account right now.');
+    }
   };
 
   const handleTopicToggle = async (topicName: string) => {
@@ -306,7 +340,15 @@ export default function ExploreScreen() {
         userType={post.owner.user_type}
         collegeName={post.owner.college_name}
         isVerified={!!post.owner.is_verified_partner || !!post.owner.selected_plan}
-        highlightReason={buildHighlightReason(post.owner)}
+        highlightReason={
+          post.matched_topics?.length
+            ? `Because you follow ${post.matched_topics[0]}`
+            : post.owner_is_followed
+              ? 'From someone you follow'
+              : post.same_college && post.owner.college_name
+                ? `${post.owner.college_name} circle`
+                : buildHighlightReason(post.owner)
+        }
         time={timeAgo(post.created_at)}
         content={post.content}
         originalPost={formattedOriginal}
@@ -351,8 +393,13 @@ export default function ExploreScreen() {
       <Text style={styles.userCardMeta} numberOfLines={1}>
         {item.college_name || item.full_name || 'PuPa member'}
       </Text>
-      <View style={styles.userChip}>
-        <Text style={styles.userChipText}>View Profile</Text>
+      <View style={styles.cardActionRow}>
+        <View style={styles.userChip}>
+          <Text style={styles.userChipText}>View Profile</Text>
+        </View>
+        <TouchableOpacity style={styles.followChip} onPress={() => handleFollowAccount(item.id, 'suggested_users')}>
+          <Text style={styles.followChipText}>Follow</Text>
+        </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
@@ -377,8 +424,16 @@ export default function ExploreScreen() {
       <Text style={styles.businessMeta} numberOfLines={2}>
         {item.partner_details || item.full_name || 'Business account for students'}
       </Text>
-      <View style={styles.businessTag}>
-        <Text style={styles.businessTagText}>Recommended</Text>
+      <View style={styles.businessActionRow}>
+        <View style={styles.businessTag}>
+          <Text style={styles.businessTagText}>Recommended</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.followChip}
+          onPress={() => handleFollowAccount(item.id, 'recommended_businesses')}
+        >
+          <Text style={styles.followChipText}>Follow</Text>
+        </TouchableOpacity>
       </View>
     </TouchableOpacity>
   );
@@ -387,7 +442,7 @@ export default function ExploreScreen() {
     <TouchableOpacity
       style={styles.topicPill}
       activeOpacity={0.9}
-      onPress={() => handleSearch(item.name.replace('#', ''))}
+      onPress={() => openTopic(item.name)}
     >
       <Hash size={14} color="#008080" />
       <Text style={styles.topicName}>{item.name}</Text>
@@ -418,7 +473,7 @@ export default function ExploreScreen() {
             </Text>
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity style={styles.topicBrowseButton} onPress={() => handleSearch(item.name.replace('#', ''))}>
+          <TouchableOpacity style={styles.topicBrowseButton} onPress={() => openTopic(item.name)}>
             <Text style={styles.topicBrowseButtonText}>Browse</Text>
           </TouchableOpacity>
         )}
@@ -431,7 +486,7 @@ export default function ExploreScreen() {
       <TouchableOpacity
         style={styles.topicFollowMain}
         activeOpacity={0.88}
-        onPress={() => handleSearch(item.name.replace('#', ''))}
+        onPress={() => openTopic(item.name)}
       >
         <View style={styles.topicFollowBadge}>
           <Hash size={16} color="#008080" />
@@ -659,6 +714,16 @@ export default function ExploreScreen() {
           </View>
         ) : (
           <View>
+            {loadError ? (
+              <View style={styles.errorCard}>
+                <Text style={styles.errorTitle}>Discovery needs a quick retry.</Text>
+                <Text style={styles.errorText}>{loadError}</Text>
+                <TouchableOpacity style={styles.retryAction} onPress={fetchExplore}>
+                  <Text style={styles.retryActionText}>Retry Discovery</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Suggestions & Recommendations</Text>
               <Text style={styles.sectionSubtitle}>
@@ -853,8 +918,11 @@ const styles = StyleSheet.create({
   userAvatar: { width: 62, height: 62, borderRadius: 31, marginBottom: 10, backgroundColor: '#F0F0F0' },
   userCardName: { fontSize: 13, fontWeight: '800', color: '#202828' },
   userCardMeta: { marginTop: 4, fontSize: 11, color: '#667085', textAlign: 'center' },
-  userChip: { marginTop: 12, backgroundColor: '#EAF7F6', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  cardActionRow: { marginTop: 12, width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  userChip: { backgroundColor: '#EAF7F6', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   userChipText: { color: '#006A64', fontSize: 11, fontWeight: '800' },
+  followChip: { backgroundColor: '#008080', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  followChipText: { color: '#fff', fontSize: 11, fontWeight: '800' },
 
   topicPill: {
     flexDirection: 'row',
@@ -945,7 +1013,8 @@ const styles = StyleSheet.create({
   businessAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#F0F0F0' },
   businessName: { fontSize: 14, fontWeight: '900', color: '#202828' },
   businessMeta: { marginTop: 6, fontSize: 12, lineHeight: 18, color: '#667085', minHeight: 36 },
-  businessTag: { alignSelf: 'flex-start', marginTop: 12, backgroundColor: '#F0FDFD', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  businessActionRow: { marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  businessTag: { alignSelf: 'flex-start', backgroundColor: '#F0FDFD', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
   businessTagText: { color: '#006A64', fontSize: 11, fontWeight: '800' },
 
   searchRow: {
@@ -1049,4 +1118,24 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { marginTop: 12, fontSize: 18, fontWeight: '800', color: '#202828', textAlign: 'center' },
   emptyText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: '#667085', textAlign: 'center' },
+  errorCard: {
+    marginHorizontal: 15,
+    marginTop: 20,
+    padding: 20,
+    borderRadius: 22,
+    backgroundColor: '#FCFCFC',
+    borderWidth: 1,
+    borderColor: '#ECEEEE',
+  },
+  errorTitle: { fontSize: 18, fontWeight: '900', color: '#202828' },
+  errorText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: '#667085' },
+  retryAction: {
+    alignSelf: 'flex-start',
+    marginTop: 14,
+    backgroundColor: '#008080',
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  retryActionText: { color: '#fff', fontSize: 12, fontWeight: '800' },
 });

@@ -7,8 +7,8 @@ import re
 from datetime import datetime, timedelta
 
 from database import get_db
-from models import User, Post, Follow, Like, Comment, Message, Notification, TopicFollow
-from schemas.auth_schema import UserUpdate, UserChangePassword
+from models import User, Post, Follow, Like, Comment, Message, Notification, TopicFollow, UserSettings
+from schemas.auth_schema import UserUpdate, UserChangePassword, UserSettingsUpdate
 from routers.auth import get_current_user, verify_password, get_password_hash
 
 router = APIRouter(prefix="/users", tags=["Users"])
@@ -62,6 +62,24 @@ def build_topics_catalog(db: Session, current_user: User):
 
     catalog.sort(key=lambda item: (item["is_following"], item["count"], item["name"]), reverse=True)
     return catalog
+
+def get_or_create_user_settings(db: Session, user_id: int):
+    settings = db.query(UserSettings).filter(UserSettings.user_id == user_id).first()
+    if settings:
+        return settings
+
+    settings = UserSettings(user_id=user_id)
+    db.add(settings)
+    db.commit()
+    db.refresh(settings)
+    return settings
+
+def serialize_settings(settings: UserSettings):
+    return {
+        "is_private": settings.is_private,
+        "show_college_public": settings.show_college_public,
+        "allow_message_requests": settings.allow_message_requests,
+    }
 
 @router.get("/topics")
 async def get_topics_catalog(
@@ -292,6 +310,7 @@ async def get_all_users(db: Session = Depends(get_db)):
 # --- 2. MY PROFILE ---
 @router.get("/me")
 async def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    settings = get_or_create_user_settings(db, current_user.id)
     post_count = db.query(Post).filter(Post.user_id == current_user.id).count()
     follower_count = db.query(Follow).filter(Follow.followed_id == current_user.id).count()
     following_count = db.query(Follow).filter(Follow.follower_id == current_user.id).count()
@@ -313,23 +332,56 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
         "user_type": current_user.user_type,
         "is_verified_partner": current_user.is_verified_partner,
         "selected_plan": current_user.selected_plan,
+        "settings": serialize_settings(settings),
+        "is_private": settings.is_private,
+        "can_view_full_profile": True,
+        "posts_locked": False,
+        "can_message": True,
         "stats": {"posts": post_count, "followers": follower_count, "following": following_count},
         "posts": posts_data
     }
+
+@router.get("/me/settings")
+async def get_my_settings(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    settings = get_or_create_user_settings(db, current_user.id)
+    return serialize_settings(settings)
+
+@router.put("/me/settings")
+async def update_my_settings(
+    payload: UserSettingsUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    settings = get_or_create_user_settings(db, current_user.id)
+
+    if payload.is_private is not None:
+        settings.is_private = payload.is_private
+    if payload.show_college_public is not None:
+        settings.show_college_public = payload.show_college_public
+    if payload.allow_message_requests is not None:
+        settings.allow_message_requests = payload.allow_message_requests
+
+    db.commit()
+    db.refresh(settings)
+    return serialize_settings(settings)
 
 # --- 3. PUBLIC PROFILE ---
 @router.get("/{user_id}")
 async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     user = db.query(User).filter(User.id == user_id).first()
     if not user: raise HTTPException(status_code=404, detail="User not found")
-    
+    settings = get_or_create_user_settings(db, user.id)
+    is_self = current_user.id == user_id
     post_count = db.query(Post).filter(Post.user_id == user_id).count()
     follower_count = db.query(Follow).filter(Follow.followed_id == user_id).count()
     following_count = db.query(Follow).filter(Follow.follower_id == user_id).count()
     is_following = db.query(Follow).filter(Follow.follower_id == current_user.id, Follow.followed_id == user_id).first() is not None
     follows_you = db.query(Follow).filter(Follow.follower_id == user_id, Follow.followed_id == current_user.id).first() is not None
-    
-    posts = db.query(Post).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all()
+    can_view_full_profile = is_self or (not settings.is_private) or is_following
+    can_show_college = is_self or settings.show_college_public or is_following
+    can_message = is_self or settings.allow_message_requests or is_following or follows_you
+
+    posts = db.query(Post).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all() if can_view_full_profile else []
     posts_data = [{
         "id": p.id, "content": p.content, "image_url": p.image_url, "created_at": p.created_at,
         "location_name": p.location_name, "location_lat": p.location_lat,
@@ -339,13 +391,17 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
 
     return {
         "id": user.id, "username": user.username, "full_name": user.full_name,
-        "college": user.college_name, "college_name": user.college_name,
+        "college": user.college_name if can_show_college else None, "college_name": user.college_name if can_show_college else None,
         "bio": user.bio, "profile_image_url": user.profile_image_url,
         "user_type": user.user_type,
         "is_verified_partner": user.is_verified_partner,
         "selected_plan": user.selected_plan,
         "is_following": is_following,
         "follows_you": follows_you,
+        "is_private": settings.is_private,
+        "can_view_full_profile": can_view_full_profile,
+        "posts_locked": not can_view_full_profile,
+        "can_message": can_message,
         "stats": {"posts": post_count, "followers": follower_count, "following": following_count},
         "posts": posts_data
     }

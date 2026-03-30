@@ -4,7 +4,7 @@ from sqlalchemy import or_, and_
 from typing import List
 
 from database import get_db
-from models import Message, User, MessageReaction
+from models import Message, User, MessageReaction, Follow, UserSettings
 from schemas.chat_schema import MessageCreate, MessageResponse, InboxItem, MessageReactionUpdate
 from routers.auth import get_current_user
 
@@ -52,6 +52,23 @@ async def get_inbox(db: Session = Depends(get_db), current_user: User = Depends(
 @router.post("/{receiver_id}", response_model=MessageResponse)
 async def send_message(receiver_id: int, msg: MessageCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     if receiver_id == current_user.id: raise HTTPException(status_code=400, detail="Cannot message yourself")
+    receiver = db.query(User).filter(User.id == receiver_id).first()
+    if not receiver:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    settings = db.query(UserSettings).filter(UserSettings.user_id == receiver_id).first()
+    if settings and not settings.allow_message_requests:
+        follows_receiver = db.query(Follow).filter(
+            Follow.follower_id == current_user.id,
+            Follow.followed_id == receiver_id
+        ).first() is not None
+        followed_by_receiver = db.query(Follow).filter(
+            Follow.follower_id == receiver_id,
+            Follow.followed_id == current_user.id
+        ).first() is not None
+        if not follows_receiver and not followed_by_receiver:
+            raise HTTPException(status_code=403, detail="This user is only accepting messages from their circle")
+
     new_msg = Message(content=msg.content, sender_id=current_user.id, receiver_id=receiver_id, reply_to_id=msg.reply_to_id)
     db.add(new_msg)
     db.commit()

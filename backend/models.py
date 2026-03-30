@@ -23,6 +23,7 @@ class User(Base):
     is_verified_partner = Column(Boolean, default=False)
     profile_image_url = Column(String, nullable=True)
     bio = Column(String, nullable=True)
+    settings = relationship("UserSettings", back_populates="user", uselist=False, cascade="all, delete-orphan")
 
     posts = relationship("Post", back_populates="owner", foreign_keys="Post.user_id")
     likes = relationship("Like", back_populates="user")
@@ -98,6 +99,17 @@ class TopicFollow(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     user = relationship("User")
+
+class UserSettings(Base):
+    __tablename__ = "user_settings"
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    is_private = Column(Boolean, default=False, nullable=False)
+    show_college_public = Column(Boolean, default=True, nullable=False)
+    allow_message_requests = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User", back_populates="settings")
 
 class Message(Base):
     __tablename__ = "messages"

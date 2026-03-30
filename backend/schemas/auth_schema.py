@@ -49,6 +49,11 @@ class ForgotPasswordReset(BaseModel):
     email: str
     new_password: str
 
+class UserSettingsUpdate(BaseModel):
+    is_private: Optional[bool] = None
+    show_college_public: Optional[bool] = None
+    allow_message_requests: Optional[bool] = None
+
 # --- THE FIX: EVERYTHING IS OPTIONAL ---
 class NotificationResponse(BaseModel):
     id: int

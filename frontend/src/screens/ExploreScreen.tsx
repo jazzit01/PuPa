@@ -570,14 +570,10 @@ export default function ExploreScreen() {
         <View style={styles.heroCard}>
           <View style={styles.heroBadge}>
             <Sparkles size={15} color="#008080" />
-            <Text style={styles.heroBadgeText}>Discovery Engine</Text>
+            <Text style={styles.heroBadgeText}>Explore</Text>
           </View>
-          <Text style={styles.heroTitle}>
-            Explore what students are opening, saving, reposting, and talking about right now.
-          </Text>
-          <Text style={styles.heroSubtitle}>
-            This tab is now pure discovery: recommendations up top, trending content first, latest fallback after.
-          </Text>
+          <Text style={styles.heroTitle}>What is moving right now.</Text>
+          <Text style={styles.heroSubtitle}>People, topics, business picks, and posts worth opening.</Text>
 
           <View style={styles.heroStats}>
             <View style={styles.heroStatCard}>
@@ -609,17 +605,13 @@ export default function ExploreScreen() {
           <View>
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Universal Search</Text>
-              <Text style={styles.sectionSubtitle}>
-                Results across People, Topics, Colleges, and Business Accounts.
-              </Text>
+              <Text style={styles.sectionSubtitle}>People, topics, colleges, and business accounts.</Text>
             </View>
 
             {!isSearchMode && (
               <View style={styles.searchHubCard}>
                 <Text style={styles.searchHubTitle}>Search Everything</Text>
-                <Text style={styles.searchHubText}>
-                  Jump into people, hashtags, colleges, and business accounts from one place.
-                </Text>
+                <Text style={styles.searchHubText}>One place for people, topics, colleges, and brands.</Text>
 
                 <View style={styles.searchHubGrid}>
                   <View style={styles.searchHubItem}>
@@ -704,9 +696,7 @@ export default function ExploreScreen() {
                   <View style={styles.emptyState}>
                     <Search size={28} color="#B5BABA" />
                     <Text style={styles.emptyTitle}>No discovery results for that search.</Text>
-                    <Text style={styles.emptyText}>
-                      Try a username, college name, hashtag, or business category.
-                    </Text>
+                    <Text style={styles.emptyText}>Try a username, college, topic, or brand.</Text>
                   </View>
                 )}
               </>
@@ -726,14 +716,12 @@ export default function ExploreScreen() {
 
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Suggestions & Recommendations</Text>
-              <Text style={styles.sectionSubtitle}>
-                Personalized entities you are most likely to open, follow, or explore next.
-              </Text>
+              <Text style={styles.sectionSubtitle}>Fresh picks for your next follow or deep dive.</Text>
             </View>
 
             <View style={styles.section}>
               <Text style={styles.subsectionTitle}>Suggested Users</Text>
-              <Text style={styles.subsectionSubtitle}>Students from your college and related circles.</Text>
+              <Text style={styles.subsectionSubtitle}>People close to your circle.</Text>
               <FlatList
                 horizontal
                 data={overview.suggested_users}
@@ -746,7 +734,7 @@ export default function ExploreScreen() {
 
             <View style={styles.section}>
               <Text style={styles.subsectionTitle}>Trending Topics</Text>
-              <Text style={styles.subsectionSubtitle}>The hashtags with the strongest recent signal.</Text>
+              <Text style={styles.subsectionSubtitle}>Hot hashtags right now.</Text>
               <FlatList
                 horizontal
                 data={overview.trending_topics}
@@ -759,9 +747,7 @@ export default function ExploreScreen() {
 
             <View style={styles.section}>
               <Text style={styles.subsectionTitle}>Follow Topics</Text>
-              <Text style={styles.subsectionSubtitle}>
-                Follow predefined topics so tagged posts rise into your main feed automatically.
-              </Text>
+              <Text style={styles.subsectionSubtitle}>Follow topics to pull them into your feed.</Text>
               <FlatList
                 horizontal
                 data={overview.topic_catalog}
@@ -774,7 +760,7 @@ export default function ExploreScreen() {
 
             <View style={styles.section}>
               <Text style={styles.subsectionTitle}>Recommended Business Accounts</Text>
-              <Text style={styles.subsectionSubtitle}>Verified and paid student-facing accounts worth discovering.</Text>
+              <Text style={styles.subsectionSubtitle}>Student-facing brands worth opening.</Text>
               <FlatList
                 horizontal
                 data={overview.recommended_businesses}
@@ -789,9 +775,7 @@ export default function ExploreScreen() {
               <View style={styles.feedSectionHeader}>
                 <View>
                   <Text style={styles.sectionTitle}>Trending Posts</Text>
-                  <Text style={styles.sectionSubtitle}>
-                    High-engagement posts from the last 24-48 hours, biased toward discovery.
-                  </Text>
+                  <Text style={styles.sectionSubtitle}>High-motion posts outside your usual circle.</Text>
                 </View>
                 <View style={styles.sectionTag}>
                   <Flame size={14} color="#008080" />
@@ -807,9 +791,7 @@ export default function ExploreScreen() {
                 <View style={styles.emptyState}>
                   <Flame size={28} color="#B5BABA" />
                   <Text style={styles.emptyTitle}>Trending is still warming up.</Text>
-                  <Text style={styles.emptyText}>
-                    As more students interact, this section will start surfacing the sharpest posts automatically.
-                  </Text>
+                  <Text style={styles.emptyText}>This section fills up as activity picks up.</Text>
                 </View>
               ) : (
                 trendingPosts.map(renderPost)
@@ -819,12 +801,10 @@ export default function ExploreScreen() {
             {latestPosts.length > 0 && (
               <View style={styles.section}>
                 <View style={styles.feedSectionHeader}>
-                  <View>
-                    <Text style={styles.sectionTitle}>Latest Fallback</Text>
-                    <Text style={styles.sectionSubtitle}>
-                      Fresh posts by time when you want more than the high-momentum layer.
-                    </Text>
-                  </View>
+                <View>
+                  <Text style={styles.sectionTitle}>Latest Fallback</Text>
+                  <Text style={styles.sectionSubtitle}>Fresh by time.</Text>
+                </View>
                   <View style={styles.sectionTag}>
                     <Clock3 size={14} color="#008080" />
                     <Text style={styles.sectionTagText}>Latest</Text>

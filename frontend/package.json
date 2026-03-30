@@ -18,7 +18,7 @@
     "@react-navigation/native-stack": "^7.8.2",
     "@react-navigation/stack": "^7.6.12",
     "axios": "^1.13.2",
-    "expo": "~54.0.32",
+    "expo": "^54.0.33",
     "expo-image-picker": "~17.0.10",
     "expo-location": "~19.0.8",
     "expo-status-bar": "~3.0.9",

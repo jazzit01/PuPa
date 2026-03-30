@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,11 +13,18 @@ import {
 } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import axios from 'axios';
-import { ArrowLeft, Flame, MapPin, TrendingUp } from 'lucide-react-native';
+import { ArrowLeft, Flame, MapPin, Sparkles, TrendingUp } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import PostCard from '../components/PostCard';
 import { timeAgo } from '../utils/timeAgo';
+
+function getAreaMood(activityScore: number) {
+  if (activityScore >= 30) return 'Boiling';
+  if (activityScore >= 18) return 'Loud';
+  if (activityScore >= 10) return 'Rising';
+  return 'Warm';
+}
 
 export default function HotspotAreaScreen() {
   const navigation = useNavigation();
@@ -62,6 +69,17 @@ export default function HotspotAreaScreen() {
   const syncPosts = (updater: (posts: any[]) => any[]) => {
     setArea((prev) => ({ ...prev, posts: updater(prev.posts) }));
   };
+
+  const topCreator = useMemo(() => {
+    const counts = new Map<string, { username: string; count: number }>();
+    area.posts.forEach((post) => {
+      const username = post.owner?.username;
+      if (!username) return;
+      const existing = counts.get(username);
+      counts.set(username, { username, count: (existing?.count || 0) + 1 });
+    });
+    return [...counts.values()].sort((a, b) => b.count - a.count)[0] || null;
+  }, [area.posts]);
 
   const handlePraise = async (postId: number) => {
     const targetPost = area.posts.find((post) => post.id === postId);
@@ -226,8 +244,10 @@ export default function HotspotAreaScreen() {
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
           <ArrowLeft size={20} color="#203030" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Hotspot Area</Text>
-        <View style={{ width: 42 }} />
+        <Text style={styles.headerTitle}>Area Feed</Text>
+        <TouchableOpacity style={styles.refreshBadge} onPress={fetchArea}>
+          <Text style={styles.refreshBadgeText}>Refresh</Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -236,25 +256,35 @@ export default function HotspotAreaScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.heroCard}>
-          <View style={styles.heroBadge}>
-            <Flame size={14} color="#008080" />
-            <Text style={styles.heroBadgeText}>Live Area Feed</Text>
+          <View style={styles.heroTopRow}>
+            <View style={styles.heroBadge}>
+              <Flame size={14} color="#008080" />
+              <Text style={styles.heroBadgeText}>Live Area</Text>
+            </View>
+            <View style={styles.moodPill}>
+              <Sparkles size={12} color="#008080" />
+              <Text style={styles.moodPillText}>{getAreaMood(area.activity_score)}</Text>
+            </View>
           </View>
+
           <Text style={styles.heroTitle}>{area.location_name}</Text>
-          <Text style={styles.heroSubtitle}>
-            Every recent post from this hotspot, ranked by activity and relationship signals from the last 60 minutes.
-          </Text>
+          <Text style={styles.heroSubtitle}>Every live post from this zone, stacked by energy and relevance.</Text>
 
           <View style={styles.heroStats}>
             <View style={styles.heroStatCard}>
               <MapPin size={15} color="#008080" />
               <Text style={styles.heroStatValue}>{area.post_count}</Text>
-              <Text style={styles.heroStatLabel}>Live posts</Text>
+              <Text style={styles.heroStatLabel}>Posts</Text>
             </View>
             <View style={styles.heroStatCard}>
               <TrendingUp size={15} color="#008080" />
               <Text style={styles.heroStatValue}>{area.activity_score}</Text>
               <Text style={styles.heroStatLabel}>Momentum</Text>
+            </View>
+            <View style={styles.heroStatCard}>
+              <Flame size={15} color="#008080" />
+              <Text style={styles.heroStatValue}>{topCreator ? `@${topCreator.username}` : '--'}</Text>
+              <Text style={styles.heroStatLabel}>Top voice</Text>
             </View>
           </View>
         </View>
@@ -262,11 +292,11 @@ export default function HotspotAreaScreen() {
         {loading ? (
           <View style={styles.stateCard}>
             <ActivityIndicator size="large" color="#008080" />
-            <Text style={styles.stateText}>Loading hotspot posts...</Text>
+            <Text style={styles.stateText}>Loading area feed...</Text>
           </View>
         ) : error ? (
           <View style={styles.stateCard}>
-            <Text style={styles.stateTitle}>This hotspot did not load.</Text>
+            <Text style={styles.stateTitle}>This area did not load.</Text>
             <Text style={styles.stateText}>{error}</Text>
             <TouchableOpacity style={styles.retryButton} onPress={fetchArea}>
               <Text style={styles.retryButtonText}>Try Again</Text>
@@ -275,12 +305,16 @@ export default function HotspotAreaScreen() {
         ) : area.posts.length === 0 ? (
           <View style={styles.stateCard}>
             <Text style={styles.stateTitle}>No live posts yet in {area.location_name}</Text>
-            <Text style={styles.stateText}>
-              Once people post from this area, they will appear here automatically.
-            </Text>
+            <Text style={styles.stateText}>Once people start posting from here, this feed will light up.</Text>
           </View>
         ) : (
-          area.posts.map(renderPost)
+          <>
+            <View style={styles.feedIntro}>
+              <Text style={styles.feedTitle}>Live stack</Text>
+              <Text style={styles.feedSubtitle}>What this area is saying right now.</Text>
+            </View>
+            {area.posts.map(renderPost)}
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -307,15 +341,31 @@ const styles = StyleSheet.create({
     backgroundColor: '#F6F7F7',
   },
   headerTitle: { fontSize: 17, fontWeight: '900', color: '#202828' },
+  refreshBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#F0FDFD',
+  },
+  refreshBadgeText: {
+    color: '#006A64',
+    fontSize: 12,
+    fontWeight: '800',
+  },
   scrollContent: { paddingBottom: 30 },
   heroCard: {
     marginHorizontal: 15,
     marginTop: 16,
     padding: 18,
-    borderRadius: 24,
+    borderRadius: 26,
     backgroundColor: '#FCFCFC',
     borderWidth: 1,
     borderColor: '#ECEEEE',
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   heroBadge: {
     alignSelf: 'flex-start',
@@ -325,10 +375,23 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    marginBottom: 12,
   },
   heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '800', color: '#006A64' },
-  heroTitle: { fontSize: 28, fontWeight: '900', color: '#1F2929' },
+  moodPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F7FAFA',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  moodPillText: {
+    marginLeft: 6,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#425759',
+  },
+  heroTitle: { marginTop: 14, fontSize: 28, fontWeight: '900', color: '#1F2929' },
   heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: '#667085' },
   heroStats: { flexDirection: 'row', gap: 10, marginTop: 16 },
   heroStatCard: {
@@ -339,8 +402,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#EEF0F0',
   },
-  heroStatValue: { marginTop: 8, fontSize: 22, fontWeight: '900', color: '#1C2424' },
-  heroStatLabel: { marginTop: 4, fontSize: 12, color: '#667085' },
+  heroStatValue: {
+    marginTop: 8,
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1C2424',
+  },
+  heroStatLabel: {
+    marginTop: 4,
+    fontSize: 12,
+    color: '#667085',
+  },
   stateCard: {
     marginHorizontal: 15,
     marginTop: 16,
@@ -361,4 +433,19 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   retryButtonText: { color: '#fff', fontWeight: '800' },
+  feedIntro: {
+    marginHorizontal: 18,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  feedTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#202828',
+  },
+  feedSubtitle: {
+    marginTop: 4,
+    fontSize: 13,
+    color: '#667085',
+  },
 });

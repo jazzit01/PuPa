@@ -1,44 +1,50 @@
-import React, { useState, useRef } from 'react';
-import { 
-  StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  SafeAreaView, Alert, ActivityIndicator, Keyboard, 
-  KeyboardAvoidingView, Platform, Image, Modal, Dimensions
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Keyboard,
+  Modal,
+  Platform,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Image as ImageIcon, Sparkles, MapPin, SmilePlus } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, MapPin, SmilePlus, Sparkles } from 'lucide-react-native';
 import axios from 'axios';
-import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
-import MapView from 'react-native-maps'; 
-import { EmojiKeyboard } from 'rn-emoji-keyboard'; 
+import * as Location from 'expo-location';
+import MapView from 'react-native-maps';
+import { EmojiKeyboard } from 'rn-emoji-keyboard';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
 export default function CreatePostScreen({ navigation }: any) {
-  const { userToken } = useAuth(); 
+  const { userToken } = useAuth();
   const MAX_POST_LENGTH = 280;
-  
+
   const [content, setContent] = useState('');
   const [image, setImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  
-  // Location Logic
-  const [location, setLocation] = useState<{lat: number, long: number, name: string} | null>(null);
+  const [isEmojiOpen, setIsEmojiOpen] = useState(false);
+
+  const [location, setLocation] = useState<{ lat: number; long: number; name: string } | null>(null);
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [mapRegion, setMapRegion] = useState<any>(null);
   const [isLocLoading, setIsLocLoading] = useState(false);
-  
-  // Emoji Logic
-  const [isEmojiOpen, setIsEmojiOpen] = useState(false);
-  const promptIdeas = ['A campus thought', 'A late-night update', 'A clean image drop'];
 
-  // --- 1. PICK IMAGE ---
+  const starterPrompts = ['Late-night thought', 'Campus drop', 'One clean take'];
+
   const pickImage = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images, 
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       aspect: [4, 3],
-      quality: 0.5,
+      quality: 0.65,
     });
 
     if (!result.canceled) {
@@ -46,73 +52,75 @@ export default function CreatePostScreen({ navigation }: any) {
     }
   };
 
-  // --- 2. LOCATION: OPEN MAP PICKER ---
   const openLocationPicker = async () => {
-    if (location) { 
-        Alert.alert("Remove Location?", "", [
-            { text: "Cancel", style: "cancel" },
-            { text: "Remove", style: "destructive", onPress: () => setLocation(null) }
-        ]);
-        return; 
+    if (location) {
+      Alert.alert('Remove location?', '', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove', style: 'destructive', onPress: () => setLocation(null) },
+      ]);
+      return;
     }
 
     setIsLocLoading(true);
     try {
-      let { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') { Alert.alert("Permission Denied"); setIsLocLoading(false); return; }
-      
-      let loc = await Location.getCurrentPositionAsync({});
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission denied', 'Location access is needed to pin a spot.');
+        setIsLocLoading(false);
+        return;
+      }
+
+      const current = await Location.getCurrentPositionAsync({});
       setMapRegion({
-        latitude: loc.coords.latitude,
-        longitude: loc.coords.longitude,
+        latitude: current.coords.latitude,
+        longitude: current.coords.longitude,
         latitudeDelta: 0.005,
         longitudeDelta: 0.005,
       });
       setShowMapPicker(true);
-    } catch (err) { Alert.alert("Error", "Could not get GPS."); }
+    } catch {
+      Alert.alert('Error', 'Could not get your current location.');
+    }
     setIsLocLoading(false);
   };
 
-  // --- 3. LOCATION: CONFIRM SELECTION ---
   const confirmLocation = async () => {
     setShowMapPicker(false);
-    
+
     try {
-        let reverseGeocode = await Location.reverseGeocodeAsync({ 
-            latitude: mapRegion.latitude, 
-            longitude: mapRegion.longitude 
-        });
-        
-        let placeName = "Pinned Location";
-        if (reverseGeocode.length > 0) {
-            const p = reverseGeocode[0];
-            placeName = p.name || p.street || p.district || "Unknown Place";
-        }
-        
-        setLocation({ 
-            lat: mapRegion.latitude, 
-            long: mapRegion.longitude, 
-            name: placeName 
-        });
-        
-    } catch (e) {
-        setLocation({ 
-            lat: mapRegion.latitude, 
-            long: mapRegion.longitude, 
-            name: "Custom Pin" 
-        });
+      const places = await Location.reverseGeocodeAsync({
+        latitude: mapRegion.latitude,
+        longitude: mapRegion.longitude,
+      });
+
+      let placeName = 'Pinned spot';
+      if (places.length > 0) {
+        const place = places[0];
+        placeName = place.name || place.street || place.district || 'Pinned spot';
+      }
+
+      setLocation({
+        lat: mapRegion.latitude,
+        long: mapRegion.longitude,
+        name: placeName,
+      });
+    } catch {
+      setLocation({
+        lat: mapRegion.latitude,
+        long: mapRegion.longitude,
+        name: 'Custom pin',
+      });
     }
   };
 
-  // --- 4. SUBMIT POST ---
   const handlePost = async () => {
     if (!content.trim() && !image) {
-      Alert.alert("Empty Post", "Add some text or a photo!");
+      Alert.alert('Empty post', 'Add text, a photo, or both.');
       return;
     }
 
     if (content.length > MAX_POST_LENGTH) {
-      Alert.alert("Too Long", `Keep the text within ${MAX_POST_LENGTH} characters.`);
+      Alert.alert('Too long', `Keep it within ${MAX_POST_LENGTH} characters.`);
       return;
     }
 
@@ -126,237 +134,533 @@ export default function CreatePostScreen({ navigation }: any) {
         formData.append('file', { uri: image, name: 'photo.jpg', type: 'image/jpeg' });
 
         const uploadRes = await axios.post(`${API_URL}/posts/upload`, formData, {
-          headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${userToken}` }
+          headers: {
+            'Content-Type': 'multipart/form-data',
+            Authorization: `Bearer ${userToken}`,
+          },
         });
         serverImageUrl = uploadRes.data.url;
       }
 
       await axios.post(
-        `${API_URL}/posts/`, 
-        { 
-          content: content,
+        `${API_URL}/posts/`,
+        {
+          content,
           image_url: serverImageUrl,
           latitude: location ? location.lat : null,
           longitude: location ? location.long : null,
-          location_name: location ? location.name : null
+          location_name: location ? location.name : null,
         },
         { headers: { Authorization: `Bearer ${userToken}` } }
       );
 
       setLoading(false);
-      Alert.alert("Posted", "Your post is now live.");
+      Alert.alert('Posted', 'Your post is live.');
       setContent('');
-      setLocation(null);
       setImage(null);
+      setLocation(null);
       Keyboard.dismiss();
       navigation.navigate('Home');
-
-    } catch (error: any) {
+    } catch {
       setLoading(false);
-      Alert.alert("Error", "Could not create post.");
+      Alert.alert('Error', 'Could not create post.');
     }
   };
 
+  const activeModes = [
+    { key: 'text', label: 'Text', active: !!content.trim() },
+    { key: 'photo', label: 'Photo', active: !!image },
+    { key: 'spot', label: 'Spot', active: !!location },
+  ];
+
   return (
     <SafeAreaView style={styles.container}>
-      {/* Main Content Area */}
-      <View style={{flex: 1}}>
-        {/* HEADER */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Ionicons name="close" size={28} color="#333" />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handlePost} disabled={loading} style={[styles.postBtn, (!content.trim() && !image) && styles.disabledBtn]}>
-            {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.postBtnText}>Post</Text>}
-          </TouchableOpacity>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.headerIcon} onPress={() => navigation.goBack()}>
+          <Ionicons name="close" size={24} color="#233131" />
+        </TouchableOpacity>
+
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerEyebrow}>New Drop</Text>
+          <Text style={styles.headerTitle}>Create</Text>
         </View>
 
-        {/* INPUT AREA */}
-        <View style={styles.inputContainer}>
-          <View style={styles.heroPanel}>
-            <View style={styles.heroBadge}>
-              <Sparkles size={14} color="#008080" />
-              <Text style={styles.heroBadgeText}>Create Something Worth Opening</Text>
-            </View>
-            <Text style={styles.heroTitle}>Strong text. Clean image. Sharp location. Nothing extra.</Text>
-            <View style={styles.promptRow}>
-              {promptIdeas.map((idea) => (
-                <TouchableOpacity key={idea} style={styles.promptChip} onPress={() => setContent((prev) => prev ? prev : `${idea}...`)}>
-                  <Text style={styles.promptChipText}>{idea}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
+        <TouchableOpacity
+          onPress={handlePost}
+          disabled={loading}
+          style={[styles.publishButton, (!content.trim() && !image) && styles.publishButtonDisabled]}
+        >
+          {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.publishButtonText}>Publish</Text>}
+        </TouchableOpacity>
+      </View>
 
-          <TextInput
-            style={styles.input}
-            placeholder="Say something people will stop for."
-            placeholderTextColor="#999"
-            multiline
-            value={content}
-            onChangeText={(text) => setContent(text.slice(0, MAX_POST_LENGTH))}
-            onFocus={() => setIsEmojiOpen(false)} // Close emoji if typing
-          />
-          
-          {image && (
-            <View style={styles.previewContainer}>
-              <Image source={{ uri: image }} style={styles.previewImage} />
-              <View style={styles.previewBadge}>
-                <ImageIcon size={14} color="#fff" />
-                <Text style={styles.previewBadgeText}>Image attached</Text>
-              </View>
-              <TouchableOpacity style={styles.removeImgBtn} onPress={() => setImage(null)}>
-                <Ionicons name="close-circle" size={24} color="#fff" />
-              </TouchableOpacity>
-            </View>
-          )}
+      <View style={styles.heroCard}>
+        <View style={styles.heroBadge}>
+          <Sparkles size={14} color="#008080" />
+          <Text style={styles.heroBadgeText}>Drop Builder</Text>
         </View>
+        <Text style={styles.heroTitle}>Say less. Post better.</Text>
+        <Text style={styles.heroSubtitle}>Text, image, and place all in one sharp flow.</Text>
 
-        {/* LOCATION BADGE */}
-        {location && (
-          <View style={styles.indicatorContainer}>
-            <TouchableOpacity style={styles.indicatorBadge} onPress={() => setLocation(null)}>
-              <Ionicons name="location" size={14} color="#fff" style={{marginRight: 4}} />
-              <Text style={styles.indicatorText}>{location.name}</Text>
-              <Ionicons name="close-circle" size={16} color="rgba(255,255,255,0.8)" style={{marginLeft: 6}} />
-            </TouchableOpacity>
-          </View>
-        )}
+        <View style={styles.modeRow}>
+          {activeModes.map((mode) => (
+            <View key={mode.key} style={[styles.modeChip, mode.active && styles.modeChipActive]}>
+              <Text style={[styles.modeChipText, mode.active && styles.modeChipTextActive]}>{mode.label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
 
-        {/* TOOLBAR */}
-        <View style={styles.toolbar}>
-          <TouchableOpacity style={styles.toolBtn} onPress={pickImage}>
-            <View style={styles.toolIconWrap}>
-              <ImageIcon size={20} color={image ? "#008080" : "#999"} />
-            </View>
-          </TouchableOpacity>
-          
-          <TouchableOpacity style={styles.toolBtn} onPress={openLocationPicker}>
-            {isLocLoading ? (
-                <ActivityIndicator size="small" color="#008080" />
-            ) : (
-                <View style={styles.toolIconWrap}>
-                  <MapPin size={20} color={location ? "#008080" : "#999"} />
-                </View>
-            )}
-          </TouchableOpacity>
-          
-          <TouchableOpacity 
-            style={styles.toolBtn} 
-            onPress={() => {
-                Keyboard.dismiss(); 
-                setIsEmojiOpen(!isEmojiOpen); 
-            }}
-          >
-            <View style={styles.toolIconWrap}>
-              <SmilePlus size={20} color={isEmojiOpen ? "#008080" : "#999"} />
-            </View>
-          </TouchableOpacity>
-          
+      <View style={styles.composerCard}>
+        <View style={styles.composerHeader}>
+          <Text style={styles.composerTitle}>Your drop</Text>
           <Text style={[styles.charCount, content.length > MAX_POST_LENGTH - 30 && styles.charCountWarn]}>
             {content.length}/{MAX_POST_LENGTH}
           </Text>
         </View>
 
-        {/* EMOJI KEYBOARD (Rendered Conditionally) */}
-        {isEmojiOpen && (
-            <View style={{height: 300}}>
-                <EmojiKeyboard 
-                    onEmojiSelected={(emoji) => setContent(prev => prev + emoji.emoji)}
-                    categoryPosition="bottom"
-                    enableRecentlyUsed={true}
-                    enableSearchBar={true}
-                    theme={{
-                        container: '#ffffff',
-                        header: '#ffffff',
-                        search: {
-                            background: '#f0f0f0',
-                            text: '#333333',
-                            placeholder: '#999999',
-                            icon: '#999999',
-                        },
-                    }}
-                />
+        <View style={styles.promptRow}>
+          {starterPrompts.map((prompt) => (
+            <TouchableOpacity
+              key={prompt}
+              style={styles.promptChip}
+              onPress={() => setContent((prev) => (prev ? prev : `${prompt}...`))}
+            >
+              <Text style={styles.promptChipText}>{prompt}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <TextInput
+          style={styles.input}
+          placeholder="Drop a line people will feel."
+          placeholderTextColor="#98A2A7"
+          multiline
+          value={content}
+          onChangeText={(text) => setContent(text.slice(0, MAX_POST_LENGTH))}
+          onFocus={() => setIsEmojiOpen(false)}
+        />
+
+        {image && (
+          <View style={styles.previewCard}>
+            <Image source={{ uri: image }} style={styles.previewImage} />
+            <View style={styles.previewOverlay}>
+              <View style={styles.previewPill}>
+                <Camera size={13} color="#fff" />
+                <Text style={styles.previewPillText}>Photo ready</Text>
+              </View>
+              <TouchableOpacity style={styles.previewClose} onPress={() => setImage(null)}>
+                <Ionicons name="close-circle" size={24} color="#fff" />
+              </TouchableOpacity>
             </View>
+          </View>
+        )}
+
+        {location && (
+          <View style={styles.locationCard}>
+            <View style={styles.locationLeft}>
+              <MapPin size={15} color="#008080" />
+              <Text style={styles.locationText}>{location.name}</Text>
+            </View>
+            <TouchableOpacity onPress={() => setLocation(null)}>
+              <Ionicons name="close-circle" size={18} color="#7B8A8E" />
+            </TouchableOpacity>
+          </View>
         )}
       </View>
 
-      {/* --- MAP PICKER MODAL --- */}
-      <Modal visible={showMapPicker} animationType="slide">
-          <View style={styles.mapContainer}>
-              <View style={styles.mapHeader}>
-                  <TouchableOpacity onPress={() => setShowMapPicker(false)} style={styles.cancelMapBtn}>
-                      <Text style={styles.cancelMapText}>Cancel</Text>
-                  </TouchableOpacity>
-                  <Text style={styles.mapTitle}>Drag to pin</Text>
-                  <TouchableOpacity onPress={confirmLocation} style={styles.confirmMapBtn}>
-                      <Text style={styles.confirmMapText}>Pick Here</Text>
-                  </TouchableOpacity>
-              </View>
-
-              <View style={{flex: 1, position: 'relative'}}>
-                  <MapView 
-                      style={styles.map}
-                      initialRegion={mapRegion}
-                      onRegionChangeComplete={(region) => setMapRegion(region)}
-                      showsUserLocation={true}
-                  />
-                  {/* Fixed Center Pin */}
-                  <View style={styles.centerMarker}>
-                      <Ionicons name="location" size={40} color="#E91E63" />
-                  </View>
-              </View>
+      <View style={styles.actionDock}>
+        <TouchableOpacity style={styles.actionButton} onPress={pickImage}>
+          <View style={[styles.actionIconWrap, image && styles.actionIconWrapActive]}>
+            <ImageIcon size={18} color={image ? '#008080' : '#607274'} />
           </View>
-      </Modal>
+          <Text style={styles.actionLabel}>Photo</Text>
+        </TouchableOpacity>
 
+        <TouchableOpacity style={styles.actionButton} onPress={openLocationPicker}>
+          <View style={[styles.actionIconWrap, location && styles.actionIconWrapActive]}>
+            {isLocLoading ? <ActivityIndicator size="small" color="#008080" /> : <MapPin size={18} color={location ? '#008080' : '#607274'} />}
+          </View>
+          <Text style={styles.actionLabel}>Spot</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={() => {
+            Keyboard.dismiss();
+            setIsEmojiOpen(!isEmojiOpen);
+          }}
+        >
+          <View style={[styles.actionIconWrap, isEmojiOpen && styles.actionIconWrapActive]}>
+            <SmilePlus size={18} color={isEmojiOpen ? '#008080' : '#607274'} />
+          </View>
+          <Text style={styles.actionLabel}>Emoji</Text>
+        </TouchableOpacity>
+      </View>
+
+      {isEmojiOpen && (
+        <View style={styles.emojiWrap}>
+          <EmojiKeyboard
+            onEmojiSelected={(emoji) => setContent((prev) => prev + emoji.emoji)}
+            categoryPosition="bottom"
+            enableRecentlyUsed
+            enableSearchBar
+            theme={{
+              container: '#ffffff',
+              header: '#ffffff',
+              search: {
+                background: '#F3F5F5',
+                text: '#233131',
+                placeholder: '#99A1A8',
+                icon: '#99A1A8',
+              },
+            }}
+          />
+        </View>
+      )}
+
+      <Modal visible={showMapPicker} animationType="slide">
+        <View style={styles.mapContainer}>
+          <View style={styles.mapHeader}>
+            <TouchableOpacity onPress={() => setShowMapPicker(false)} style={styles.mapGhostButton}>
+              <Text style={styles.mapGhostText}>Cancel</Text>
+            </TouchableOpacity>
+            <Text style={styles.mapTitle}>Pin your spot</Text>
+            <TouchableOpacity onPress={confirmLocation} style={styles.mapConfirmButton}>
+              <Text style={styles.mapConfirmText}>Use spot</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.mapStage}>
+            <MapView
+              style={styles.map}
+              initialRegion={mapRegion}
+              onRegionChangeComplete={(region) => setMapRegion(region)}
+              showsUserLocation
+            />
+            <View style={styles.centerMarker}>
+              <Ionicons name="location" size={40} color="#E91E63" />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
-  postBtn: { backgroundColor: '#008080', paddingHorizontal: 20, paddingVertical: 8, borderRadius: 20 },
-  disabledBtn: { backgroundColor: '#ccc' },
-  postBtnText: { color: '#fff', fontWeight: 'bold' },
-  inputContainer: { flex: 1, padding: 20 },
-  heroPanel: { marginBottom: 18, padding: 18, borderRadius: 22, backgroundColor: '#FAFAFA', borderWidth: 1, borderColor: '#ECEEEE' },
-  heroBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', backgroundColor: '#F0FDFD', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 12 },
-  heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '700', color: '#006863' },
-  heroTitle: { fontSize: 22, lineHeight: 28, fontWeight: '900', color: '#1F2727' },
-  promptRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 },
-  promptChip: { backgroundColor: '#fff', borderRadius: 999, borderWidth: 1, borderColor: '#ECEEEE', paddingHorizontal: 12, paddingVertical: 8, marginRight: 8, marginBottom: 8 },
-  promptChipText: { fontSize: 12, fontWeight: '600', color: '#4D5A5A' },
-  input: { fontSize: 18, color: '#333', textAlignVertical: 'top', minHeight: 120, lineHeight: 27 },
-  
-  previewContainer: { marginTop: 20, position: 'relative' },
-  previewImage: { width: '100%', height: 240, borderRadius: 18 },
-  previewBadge: { position: 'absolute', left: 12, top: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
-  previewBadgeText: { marginLeft: 6, color: '#fff', fontSize: 12, fontWeight: '700' },
-  removeImgBtn: { position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 15 },
-
-  indicatorContainer: { paddingHorizontal: 20, paddingBottom: 10, flexDirection: 'row' },
-  indicatorBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#008080', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
-  indicatorText: { color: '#fff', fontSize: 13, fontWeight: '600' },
-
-  toolbar: { flexDirection: 'row', alignItems: 'center', padding: 15, borderTopWidth: 1, borderTopColor: '#f0f0f0', backgroundColor: '#fff' },
-  toolBtn: { marginRight: 25 },
-  toolIconWrap: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#F7FAFA', justifyContent: 'center', alignItems: 'center' },
-  charCount: { marginLeft: 'auto', color: '#99A1A8', fontSize: 12, fontWeight: '700' },
-  charCountWarn: { color: '#D97706' },
-
-  // Map Picker Styles
-  mapContainer: { flex: 1, backgroundColor: '#fff' },
-  mapHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 15, borderBottomWidth: 1, borderBottomColor: '#eee', paddingTop: 50 },
-  mapTitle: { fontWeight: 'bold', fontSize: 16 },
-  cancelMapBtn: { padding: 5 },
-  cancelMapText: { color: '#666', fontSize: 16 },
-  confirmMapBtn: { backgroundColor: '#008080', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 20 },
-  confirmMapText: { color: '#fff', fontWeight: 'bold' },
-  map: { width: '100%', height: '100%' },
-  centerMarker: { 
-    position: 'absolute', top: '50%', left: '50%', 
-    marginTop: -40, marginLeft: -20, 
-    zIndex: 10 
-  }
+  container: {
+    flex: 1,
+    backgroundColor: '#F6F8F8',
+    paddingTop: Platform.OS === 'android' ? 40 : 0,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+  },
+  headerIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E8ECEC',
+  },
+  headerCenter: {
+    alignItems: 'center',
+  },
+  headerEyebrow: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#7B8A8E',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  headerTitle: {
+    marginTop: 2,
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1E2929',
+  },
+  publishButton: {
+    backgroundColor: '#008080',
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    minWidth: 90,
+    alignItems: 'center',
+  },
+  publishButtonDisabled: {
+    backgroundColor: '#B4C0C0',
+  },
+  publishButtonText: {
+    color: '#fff',
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  heroCard: {
+    marginHorizontal: 16,
+    padding: 18,
+    borderRadius: 28,
+    backgroundColor: '#FCFCFC',
+    borderWidth: 1,
+    borderColor: '#E8ECEC',
+  },
+  heroBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDFD',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  heroBadgeText: {
+    marginLeft: 6,
+    color: '#006863',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  heroTitle: {
+    marginTop: 14,
+    fontSize: 28,
+    lineHeight: 32,
+    fontWeight: '900',
+    color: '#1B2525',
+  },
+  heroSubtitle: {
+    marginTop: 6,
+    fontSize: 14,
+    color: '#667085',
+  },
+  modeRow: {
+    flexDirection: 'row',
+    marginTop: 16,
+  },
+  modeChip: {
+    marginRight: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: '#EFF3F3',
+  },
+  modeChipActive: {
+    backgroundColor: '#DDF4F3',
+  },
+  modeChipText: {
+    color: '#667085',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  modeChipTextActive: {
+    color: '#006863',
+  },
+  composerCard: {
+    flex: 1,
+    marginHorizontal: 16,
+    marginTop: 14,
+    marginBottom: 12,
+    borderRadius: 28,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E8ECEC',
+    padding: 18,
+  },
+  composerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  composerTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#1E2929',
+  },
+  charCount: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#95A1A7',
+  },
+  charCountWarn: {
+    color: '#D97706',
+  },
+  promptRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: 12,
+  },
+  promptChip: {
+    marginRight: 8,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: '#F6F8F8',
+    borderWidth: 1,
+    borderColor: '#E9EEEE',
+  },
+  promptChipText: {
+    color: '#516364',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  input: {
+    minHeight: 150,
+    fontSize: 20,
+    lineHeight: 30,
+    color: '#1E2929',
+    textAlignVertical: 'top',
+  },
+  previewCard: {
+    marginTop: 18,
+    borderRadius: 24,
+    overflow: 'hidden',
+  },
+  previewImage: {
+    width: '100%',
+    height: 260,
+    backgroundColor: '#EEF2F2',
+  },
+  previewOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    padding: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  previewPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  previewPillText: {
+    marginLeft: 6,
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  previewClose: {
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    borderRadius: 16,
+  },
+  locationCard: {
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 18,
+    backgroundColor: '#F4FBFB',
+    borderWidth: 1,
+    borderColor: '#D7ECEA',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  locationLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    paddingRight: 10,
+  },
+  locationText: {
+    marginLeft: 8,
+    color: '#1E2929',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  actionDock: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+  },
+  actionButton: {
+    alignItems: 'center',
+  },
+  actionIconWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E7ECEC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionIconWrapActive: {
+    backgroundColor: '#ECFAF9',
+    borderColor: '#CDE9E7',
+  },
+  actionLabel: {
+    marginTop: 8,
+    fontSize: 12,
+    color: '#607274',
+    fontWeight: '800',
+  },
+  emojiWrap: {
+    height: 300,
+    backgroundColor: '#fff',
+  },
+  mapContainer: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  mapHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    paddingTop: 52,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEF1F1',
+  },
+  mapGhostButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+  },
+  mapGhostText: {
+    color: '#667085',
+    fontSize: 15,
+  },
+  mapTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#1E2929',
+  },
+  mapConfirmButton: {
+    backgroundColor: '#008080',
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  mapConfirmText: {
+    color: '#fff',
+    fontWeight: '800',
+  },
+  mapStage: {
+    flex: 1,
+    position: 'relative',
+  },
+  map: {
+    width: '100%',
+    height: '100%',
+  },
+  centerMarker: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginTop: -40,
+    marginLeft: -20,
+    zIndex: 10,
+  },
 });

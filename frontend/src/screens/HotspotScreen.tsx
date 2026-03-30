@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -10,13 +10,14 @@ import {
   FlatList,
   SafeAreaView,
   Platform,
+  ScrollView,
 } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import axios from 'axios';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import * as Location from 'expo-location';
-import { Flame, MapPin, Navigation, RefreshCw, TrendingUp } from 'lucide-react-native';
+import { Flame, MapPin, Navigation, RefreshCw, TrendingUp, Waves } from 'lucide-react-native';
 import { API_URL } from '../config';
 
 const { width } = Dimensions.get('window');
@@ -52,6 +53,18 @@ type Hotspot = {
   top_post: any;
 };
 
+function getMomentumLabel(activityScore: number) {
+  if (activityScore >= 30) return 'Boiling';
+  if (activityScore >= 18) return 'Loud';
+  if (activityScore >= 10) return 'Rising';
+  return 'Warm';
+}
+
+function formatUpdatedTime(date: Date | null) {
+  if (!date) return 'Syncing';
+  return `Updated ${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+}
+
 export default function HotspotScreen() {
   const { userToken } = useAuth();
   const navigation = useNavigation();
@@ -60,6 +73,7 @@ export default function HotspotScreen() {
   const [loading, setLoading] = useState(true);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loadError, setLoadError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const mapRef = useRef<MapView>(null);
   const flatListRef = useRef<FlatList>(null);
@@ -83,6 +97,7 @@ export default function HotspotScreen() {
       const nextHotspots = response.data || [];
       setHotspots(nextHotspots);
       setSelectedIndex(0);
+      setLastUpdated(new Date());
 
       if (nextHotspots.length > 0) {
         setTimeout(() => focusHotspot(nextHotspots[0]), 150);
@@ -100,6 +115,14 @@ export default function HotspotScreen() {
       fetchHotspots();
     }, [fetchHotspots])
   );
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchHotspots();
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, [fetchHotspots]);
 
   const handleSelectHotspot = (index: number) => {
     const hotspot = hotspots[index];
@@ -123,6 +146,9 @@ export default function HotspotScreen() {
     });
   };
 
+  const selectedHotspot = hotspots[selectedIndex];
+  const topStrip = useMemo(() => hotspots.slice(0, 3), [hotspots]);
+
   const renderCard = ({ item, index }: { item: Hotspot; index: number }) => {
     const isActive = selectedIndex === index;
     const topPost = item.top_post;
@@ -142,13 +168,18 @@ export default function HotspotScreen() {
           navigation.navigate('HotspotArea', { locationName: item.location_name });
         }}
       >
-        {imageUri ? <Image source={{ uri: imageUri }} style={styles.cardImage} /> : <View style={styles.cardImageFallback} />}
+        <View style={styles.cardMediaWrap}>
+          {imageUri ? <Image source={{ uri: imageUri }} style={styles.cardImage} /> : <View style={styles.cardImageFallback} />}
+          <View style={styles.rankBadge}>
+            <Text style={styles.rankBadgeText}>#{index + 1}</Text>
+          </View>
+        </View>
 
         <View style={styles.cardContent}>
           <View style={styles.cardBadgeRow}>
             <View style={styles.liveBadge}>
               <Flame size={12} color="#00E5FF" />
-              <Text style={styles.liveBadgeText}>Last 60 min</Text>
+              <Text style={styles.liveBadgeText}>{getMomentumLabel(item.activity_score)}</Text>
             </View>
             <View style={styles.scoreBadge}>
               <TrendingUp size={12} color="#FFB86B" />
@@ -159,25 +190,35 @@ export default function HotspotScreen() {
           <Text style={styles.cardTitle} numberOfLines={1}>
             {item.location_name}
           </Text>
-          <Text style={styles.cardMeta}>
-            {item.post_count} active posts in this area
-          </Text>
+
+          <View style={styles.cardStatRow}>
+            <View style={styles.cardStatChip}>
+              <Text style={styles.cardStatValue}>{item.post_count}</Text>
+              <Text style={styles.cardStatLabel}>posts</Text>
+            </View>
+            <View style={styles.cardStatChip}>
+              <Text style={styles.cardStatValue}>{Math.max(item.activity_score - item.post_count, 0)}</Text>
+              <Text style={styles.cardStatLabel}>reactions</Text>
+            </View>
+          </View>
+
           <Text style={styles.cardPreview} numberOfLines={2}>
-            {topPost?.content || 'Open the hotspot to view the strongest post from this area.'}
+            {topPost?.content || 'Open the area to see the strongest post.'}
           </Text>
 
           <View style={styles.cardFooter}>
-            <MapPin size={12} color="#00E5FF" />
-            <Text style={styles.cardFooterText} numberOfLines={1}>
-              @{topPost?.owner?.username || 'pupa'}
-            </Text>
+            <View style={styles.cardFooterLeft}>
+              <MapPin size={12} color="#00E5FF" />
+              <Text style={styles.cardFooterText} numberOfLines={1}>
+                @{topPost?.owner?.username || 'pupa'}
+              </Text>
+            </View>
+            <Text style={styles.cardCta}>Open area</Text>
           </View>
         </View>
       </TouchableOpacity>
     );
   };
-
-  const selectedHotspot = hotspots[selectedIndex];
 
   return (
     <SafeAreaView style={styles.container}>
@@ -197,12 +238,14 @@ export default function HotspotScreen() {
             onPress={() => handleSelectHotspot(index)}
           >
             <View style={styles.markerContainer}>
-              <View style={[styles.markerBubble, selectedIndex === index && styles.activeMarkerBubble]}>
+              <View style={[styles.markerBubble, index === 0 && styles.topMarkerBubble, selectedIndex === index && styles.activeMarkerBubble]}>
                 <Text style={styles.markerCount}>{hotspot.post_count}</Text>
               </View>
-              <Text style={styles.markerLabel} numberOfLines={1}>
-                {hotspot.location_name}
-              </Text>
+              <View style={styles.markerLabelPill}>
+                <Text style={styles.markerLabel} numberOfLines={1}>
+                  {hotspot.location_name}
+                </Text>
+              </View>
             </View>
           </Marker>
         ))}
@@ -210,16 +253,18 @@ export default function HotspotScreen() {
 
       <View style={styles.topOverlay}>
         <View style={styles.headerCard}>
-          <View style={styles.headerBadge}>
-            <Flame size={14} color="#00E5FF" />
-            <Text style={styles.headerBadgeText}>Hotspot Live Feed</Text>
+          <View style={styles.headerTopRow}>
+            <View style={styles.headerBadge}>
+              <Flame size={14} color="#00E5FF" />
+              <Text style={styles.headerBadgeText}>Hotspot</Text>
+            </View>
+            <Text style={styles.updatedText}>{formatUpdatedTime(lastUpdated)}</Text>
           </View>
-          <Text style={styles.headerTitle}>Where the city is most active right now.</Text>
-          <Text style={styles.headerSubtitle}>
-            Areas are ranked by posts and engagement in the last 60 minutes.
-          </Text>
 
-          {selectedHotspot && (
+          <Text style={styles.headerTitle}>The city is talking here.</Text>
+          <Text style={styles.headerSubtitle}>Live zones from the last 60 minutes.</Text>
+
+          {selectedHotspot ? (
             <View style={styles.headerStatsRow}>
               <View style={styles.headerStat}>
                 <Text style={styles.headerStatValue}>{selectedHotspot.post_count}</Text>
@@ -230,11 +275,32 @@ export default function HotspotScreen() {
                 <Text style={styles.headerStatLabel}>Momentum</Text>
               </View>
               <View style={styles.headerStat}>
-                <Text style={styles.headerStatValue}>{hotspots.length}</Text>
-                <Text style={styles.headerStatLabel}>Areas</Text>
+                <Text style={styles.headerStatValue}>{getMomentumLabel(selectedHotspot.activity_score)}</Text>
+                <Text style={styles.headerStatLabel}>Mood</Text>
               </View>
             </View>
-          )}
+          ) : null}
+
+          {topStrip.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.stripContent}
+            >
+              {topStrip.map((spot, index) => (
+                <TouchableOpacity
+                  key={`${spot.location_name}-chip`}
+                  style={[styles.stripChip, selectedIndex === index && styles.stripChipActive]}
+                  onPress={() => handleSelectHotspot(index)}
+                >
+                  <Waves size={12} color={selectedIndex === index ? '#002E2C' : '#00E5FF'} />
+                  <Text style={[styles.stripChipText, selectedIndex === index && styles.stripChipTextActive]} numberOfLines={1}>
+                    {spot.location_name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          ) : null}
         </View>
       </View>
 
@@ -256,9 +322,7 @@ export default function HotspotScreen() {
         <View style={styles.emptyOverlay}>
           <Flame size={28} color="#00E5FF" />
           <Text style={styles.emptyTitle}>No live hotspot yet.</Text>
-          <Text style={styles.emptyText}>
-            Once location-tagged posts start moving, this map will surface the hottest areas automatically.
-          </Text>
+          <Text style={styles.emptyText}>This map wakes up as location-tagged posts start landing.</Text>
           <TouchableOpacity style={styles.refreshButton} onPress={fetchHotspots}>
             <RefreshCw size={16} color="#000" />
             <Text style={styles.refreshButtonText}>Refresh</Text>
@@ -267,7 +331,7 @@ export default function HotspotScreen() {
       ) : (
         <View style={styles.bottomSheet}>
           <View style={styles.bottomSheetHeader}>
-            <Text style={styles.bottomSheetTitle}>Top Areas</Text>
+            <Text style={styles.bottomSheetTitle}>Live Areas</Text>
             <TouchableOpacity style={styles.secondaryButton} onPress={fetchHotspots}>
               <RefreshCw size={14} color="#00E5FF" />
               <Text style={styles.secondaryButtonText}>Refresh</Text>
@@ -318,10 +382,15 @@ const styles = StyleSheet.create({
   },
   headerCard: {
     backgroundColor: 'rgba(16,16,16,0.88)',
-    borderRadius: 24,
+    borderRadius: 26,
     padding: 18,
     borderWidth: 1,
     borderColor: 'rgba(0,229,255,0.16)',
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   headerBadge: {
     alignSelf: 'flex-start',
@@ -338,18 +407,23 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
   },
+  updatedText: {
+    color: '#89A1A4',
+    fontSize: 11,
+    fontWeight: '700',
+  },
   headerTitle: {
     marginTop: 12,
     color: '#FFF',
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 24,
+    lineHeight: 30,
     fontWeight: '900',
   },
   headerSubtitle: {
-    marginTop: 8,
+    marginTop: 6,
     color: '#9EB0B2',
     fontSize: 13,
-    lineHeight: 19,
+    lineHeight: 18,
   },
   headerStatsRow: {
     flexDirection: 'row',
@@ -373,14 +447,42 @@ const styles = StyleSheet.create({
     color: '#93A4A7',
     fontSize: 11,
   },
+  stripContent: {
+    paddingTop: 14,
+  },
+  stripChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    marginRight: 8,
+    maxWidth: 150,
+  },
+  stripChipActive: {
+    backgroundColor: '#A7F5EE',
+    borderColor: '#A7F5EE',
+  },
+  stripChipText: {
+    marginLeft: 6,
+    color: '#E7FFFF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  stripChipTextActive: {
+    color: '#002E2C',
+  },
   markerContainer: {
     alignItems: 'center',
     maxWidth: 110,
   },
   markerBubble: {
-    minWidth: 38,
-    height: 38,
-    borderRadius: 19,
+    minWidth: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#121212',
     borderWidth: 2,
     borderColor: '#00E5FF',
@@ -392,8 +494,14 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 8,
   },
-  activeMarkerBubble: {
+  topMarkerBubble: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderColor: '#FFB86B',
+  },
+  activeMarkerBubble: {
+    borderColor: '#FFFFFF',
     transform: [{ scale: 1.08 }],
   },
   markerCount: {
@@ -401,8 +509,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '900',
   },
-  markerLabel: {
+  markerLabelPill: {
     marginTop: 4,
+    backgroundColor: 'rgba(18,18,18,0.8)',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  markerLabel: {
     color: '#FFF',
     fontSize: 10,
     fontWeight: '700',
@@ -489,9 +603,9 @@ const styles = StyleSheet.create({
   },
   card: {
     width: CARD_WIDTH,
-    minHeight: 162,
+    minHeight: 184,
     backgroundColor: 'rgba(18,18,18,0.95)',
-    borderRadius: 24,
+    borderRadius: 26,
     marginHorizontal: SPACING / 2,
     padding: 12,
     flexDirection: 'row',
@@ -501,17 +615,34 @@ const styles = StyleSheet.create({
   activeCard: {
     borderColor: 'rgba(0,229,255,0.35)',
   },
+  cardMediaWrap: {
+    position: 'relative',
+  },
   cardImage: {
-    width: 96,
-    height: 136,
-    borderRadius: 18,
+    width: 102,
+    height: 156,
+    borderRadius: 20,
     backgroundColor: '#232323',
   },
   cardImageFallback: {
-    width: 96,
-    height: 136,
-    borderRadius: 18,
+    width: 102,
+    height: 156,
+    borderRadius: 20,
     backgroundColor: '#1F1F1F',
+  },
+  rankBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
+  rankBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '900',
   },
   cardContent: {
     flex: 1,
@@ -554,17 +685,33 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     color: '#FFF',
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '900',
   },
-  cardMeta: {
-    marginTop: 4,
-    color: '#00E5FF',
-    fontSize: 12,
+  cardStatRow: {
+    flexDirection: 'row',
+    marginTop: 10,
+    marginBottom: 10,
+  },
+  cardStatChip: {
+    marginRight: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+  },
+  cardStatValue: {
+    color: '#FFF',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  cardStatLabel: {
+    marginTop: 3,
+    color: '#8FA5A7',
+    fontSize: 10,
     fontWeight: '700',
   },
   cardPreview: {
-    marginTop: 10,
     color: '#AAB5B6',
     fontSize: 12,
     lineHeight: 18,
@@ -572,7 +719,14 @@ const styles = StyleSheet.create({
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
+    justifyContent: 'space-between',
+    marginTop: 14,
+  },
+  cardFooterLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    paddingRight: 10,
   },
   cardFooterText: {
     marginLeft: 6,
@@ -580,13 +734,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
+  cardCta: {
+    color: '#00E5FF',
+    fontSize: 11,
+    fontWeight: '900',
+  },
   fab: {
     position: 'absolute',
     right: 18,
-    bottom: 230,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    bottom: 252,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: '#111',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',

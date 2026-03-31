@@ -46,8 +46,8 @@ export const UnreadProvider = ({ children }: any) => {
   useEffect(() => {
     fetchCounts();
     
-    // [PuPa LOGIC] Poll every 3 seconds to keep badges fresh
-    const interval = setInterval(fetchCounts, 3000); 
+    // [PuPa LOGIC] Poll every 6 seconds to keep badges fresh without overloading the app
+    const interval = setInterval(fetchCounts, 6000); 
     
     return () => clearInterval(interval);
   }, [userToken]);

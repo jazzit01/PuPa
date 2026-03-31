@@ -1,14 +1,86 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, WebSocket, WebSocketDisconnect, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, and_
 from typing import List
+import json
 
 from database import get_db
 from models import Message, User, MessageReaction, Follow, UserSettings
 from schemas.chat_schema import MessageCreate, MessageResponse, InboxItem, MessageReactionUpdate
-from routers.auth import get_current_user
+from routers.auth import get_current_user, get_user_from_token
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
+
+class ChatConnectionManager:
+    def __init__(self):
+        self.active_connections: dict[int, set[WebSocket]] = {}
+
+    async def connect(self, user_id: int, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.setdefault(user_id, set()).add(websocket)
+
+    def disconnect(self, user_id: int, websocket: WebSocket):
+        if user_id not in self.active_connections:
+            return
+        self.active_connections[user_id].discard(websocket)
+        if not self.active_connections[user_id]:
+            del self.active_connections[user_id]
+
+    async def send_event(self, user_id: int, payload: dict):
+        sockets = list(self.active_connections.get(user_id, set()))
+        stale: list[WebSocket] = []
+        for socket in sockets:
+            try:
+                await socket.send_json(payload)
+            except Exception:
+                stale.append(socket)
+        for socket in stale:
+            self.disconnect(user_id, socket)
+
+manager = ChatConnectionManager()
+
+def serialize_message(message: Message, sender_username: str, reaction: str | None = None):
+    return {
+        "id": message.id,
+        "content": message.content,
+        "timestamp": message.timestamp.isoformat() if message.timestamp else None,
+        "sender_id": message.sender_id,
+        "receiver_id": message.receiver_id,
+        "sender_username": sender_username,
+        "reply_to_id": message.reply_to_id,
+        "reaction": reaction,
+        "is_read": message.is_read,
+    }
+
+@router.websocket("/ws")
+async def chat_socket(
+    websocket: WebSocket,
+    token: str = Query(...),
+    db: Session = Depends(get_db)
+):
+    try:
+        user = get_user_from_token(token, db)
+    except HTTPException:
+        await websocket.close(code=4401)
+        return
+
+    await manager.connect(user.id, websocket)
+    await manager.send_event(user.id, {"event": "chat.ready", "user_id": user.id})
+
+    try:
+        while True:
+            raw_message = await websocket.receive_text()
+            try:
+                payload = json.loads(raw_message)
+            except json.JSONDecodeError:
+                payload = {"type": raw_message}
+
+            if payload.get("type") == "ping":
+                await websocket.send_json({"event": "chat.pong"})
+    except WebSocketDisconnect:
+        manager.disconnect(user.id, websocket)
+    except Exception:
+        manager.disconnect(user.id, websocket)
 
 # --- 1. UNREAD COUNT (NEW) ---
 @router.get("/unread_count")
@@ -73,12 +145,18 @@ async def send_message(receiver_id: int, msg: MessageCreate, db: Session = Depen
     db.add(new_msg)
     db.commit()
     db.refresh(new_msg)
-    return {
-        "id": new_msg.id, "content": new_msg.content, "timestamp": new_msg.timestamp,
-        "sender_id": new_msg.sender_id, "receiver_id": new_msg.receiver_id,
-        "sender_username": current_user.username, "reply_to_id": new_msg.reply_to_id,
-        "reaction": None, "is_read": new_msg.is_read
-    }
+    message_payload = serialize_message(new_msg, current_user.username, reaction=None)
+    await manager.send_event(receiver_id, {
+        "event": "message.new",
+        "conversation_user_id": current_user.id,
+        "message": message_payload
+    })
+    await manager.send_event(current_user.id, {
+        "event": "message.new",
+        "conversation_user_id": receiver_id,
+        "message": message_payload
+    })
+    return message_payload
 
 # --- 4. GET CONVERSATION (Mark Read) ---
 @router.get("/{other_user_id}", response_model=List[MessageResponse])
@@ -151,6 +229,17 @@ async def react_to_message(
       db.add(MessageReaction(message_id=message_id, user_id=current_user.id, reaction=payload.reaction))
 
     db.commit()
+    msg = db.query(Message).filter(Message.id == message_id).first()
+    if msg:
+        event_payload = {
+            "event": "message.reaction",
+            "conversation_user_id": msg.receiver_id if current_user.id == msg.sender_id else msg.sender_id,
+            "message_id": message_id,
+            "reaction": payload.reaction,
+        }
+        await manager.send_event(msg.sender_id, event_payload)
+        if msg.receiver_id != msg.sender_id:
+            await manager.send_event(msg.receiver_id, event_payload)
     return {"status": "updated", "reaction": payload.reaction}
 
 # --- 6. DELETE MESSAGE ---
@@ -162,6 +251,11 @@ async def delete_message(message_id: int, db: Session = Depends(get_db), current
     elif msg.receiver_id == current_user.id: msg.deleted_by_receiver = True
     else: raise HTTPException(status_code=403, detail="Access denied")
     db.commit()
+    await manager.send_event(current_user.id, {
+        "event": "message.deleted",
+        "conversation_user_id": msg.receiver_id if current_user.id == msg.sender_id else msg.sender_id,
+        "message_id": message_id,
+    })
     return {"status": "deleted"}
 
 # --- 7. DELETE CONVERSATION ---
@@ -181,4 +275,8 @@ async def delete_conversation(other_user_id: int, db: Session = Depends(get_db),
             msg.deleted_by_receiver = True
 
     db.commit()
+    await manager.send_event(current_user.id, {
+        "event": "conversation.deleted",
+        "conversation_user_id": other_user_id,
+    })
     return {"status": "conversation_deleted"}

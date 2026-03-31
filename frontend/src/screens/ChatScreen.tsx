@@ -1,310 +1,990 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  SafeAreaView, FlatList, KeyboardAvoidingView, Platform, 
-  Alert, Clipboard, Modal 
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Clipboard,
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  RefreshControl,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
-import { API_URL } from '../config';
+import { API_URL, WS_URL } from '../config';
 import { useUnread } from '../context/UnreadContext';
+
+type ChatMessage = {
+  id: number | string;
+  content: string;
+  timestamp: string;
+  sender_id: number;
+  receiver_id?: number;
+  reply_to_id?: number | null;
+  reaction?: string | null;
+  is_read?: boolean;
+  sender_username?: string;
+  localStatus?: 'sending' | 'failed' | 'sent';
+};
+
+type ChatItem =
+  | { type: 'day'; id: string; label: string }
+  | ({ type: 'message'; groupedTop: boolean; groupedBottom: boolean } & ChatMessage);
+
+const QUICK_STARTERS = ['yo, where you at?', 'sending this before I forget', 'what are we saying?'];
+
+function getDayLabel(rawDate: string) {
+  const date = new Date(rawDate);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+
+  const isSameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+
+  if (isSameDay(date, today)) return 'Today';
+  if (isSameDay(date, yesterday)) return 'Yesterday';
+  return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function formatClock(rawDate: string) {
+  return new Date(rawDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function mergeMessages(serverMessages: ChatMessage[], existingMessages: ChatMessage[]) {
+  const localOnly = existingMessages.filter(
+    (message) => message.localStatus === 'sending' || message.localStatus === 'failed'
+  );
+
+  const incoming: ChatMessage[] = serverMessages.map((message) => ({ ...message, localStatus: 'sent' }));
+  const merged = [...incoming];
+
+  localOnly.forEach((localMessage) => {
+    const alreadyExists = merged.some((item) => item.id === localMessage.id);
+    if (!alreadyExists) {
+      merged.push(localMessage);
+    }
+  });
+
+  return merged.sort(
+    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+  );
+}
 
 export default function ChatScreen({ route, navigation }: any) {
   const { otherUserId, otherUsername } = route.params;
   const { userToken, userData } = useAuth();
   const { refreshUnread } = useUnread();
-  
-  const [messages, setMessages] = useState<any[]>([]);
-  const [newMessage, setNewMessage] = useState('');
-  const [replyingTo, setReplyingTo] = useState<any>(null);
-  
-  // Custom Modal State
-  const [selectedMsg, setSelectedMsg] = useState<any>(null);
-  
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
+  const [selectedMsg, setSelectedMsg] = useState<ChatMessage | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [socketState, setSocketState] = useState<'connecting' | 'live' | 'fallback'>('connecting');
+
   const flatListRef = useRef<FlatList>(null);
+  const socketRef = useRef<WebSocket | null>(null);
 
-  const fetchMessages = async () => {
-    try {
-      const response = await axios.get(`${API_URL}/chat/${otherUserId}`, {
-        headers: { Authorization: `Bearer ${userToken}` }
+  const fetchMessages = useCallback(
+    async (mode: 'initial' | 'refresh' | 'silent' = 'silent') => {
+      if (mode === 'initial') setLoading(true);
+      if (mode === 'refresh') setRefreshing(true);
+      if (mode === 'silent') setSyncing(true);
+
+      try {
+        const response = await axios.get(`${API_URL}/chat/${otherUserId}`, {
+          headers: { Authorization: `Bearer ${userToken}` },
+        });
+        setMessages((prev) => mergeMessages(response.data || [], prev));
+        setLastSyncedAt(new Date());
+        refreshUnread();
+      } catch (error) {
+        console.log('Chat fetch error', error);
+        if (mode !== 'silent') {
+          Alert.alert('Chat Error', 'Could not load this conversation.');
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+        setSyncing(false);
+      }
+    },
+    [otherUserId, refreshUnread, userToken]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchMessages('initial');
+      setSocketState('connecting');
+
+      const socket = new WebSocket(`${WS_URL}/chat/ws?token=${encodeURIComponent(userToken || '')}`);
+      socketRef.current = socket;
+
+      socket.onopen = () => {
+        setSocketState('live');
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.event === 'chat.ready' || payload.event === 'chat.pong') {
+            return;
+          }
+
+          if (payload.conversation_user_id !== otherUserId) {
+            refreshUnread();
+            return;
+          }
+
+          if (payload.event === 'message.new' && payload.message) {
+            setMessages((prev) => mergeMessages([payload.message], prev));
+            setLastSyncedAt(new Date());
+            refreshUnread();
+            return;
+          }
+
+          if (payload.event === 'message.reaction') {
+            setMessages((prev) =>
+              prev.map((message) =>
+                message.id === payload.message_id ? { ...message, reaction: payload.reaction } : message
+              )
+            );
+            return;
+          }
+
+          if (payload.event === 'message.deleted') {
+            setMessages((prev) => prev.filter((message) => message.id !== payload.message_id));
+            return;
+          }
+
+          if (payload.event === 'conversation.deleted') {
+            setMessages([]);
+          }
+        } catch (error) {
+          console.log('Chat socket parse error', error);
+        }
+      };
+
+      socket.onerror = () => {
+        setSocketState('fallback');
+      };
+
+      socket.onclose = () => {
+        setSocketState((current) => (current === 'live' ? 'fallback' : current));
+      };
+
+      const interval = setInterval(() => {
+        if (socket.readyState !== WebSocket.OPEN) {
+          fetchMessages('silent');
+        }
+      }, 8000);
+
+      return () => {
+        clearInterval(interval);
+        if (socketRef.current) {
+          socketRef.current.close();
+          socketRef.current = null;
+        }
+      };
+    }, [fetchMessages])
+  );
+
+  const sendMessage = useCallback(
+    async (content: string, replyToId?: number | null, tempId?: string) => {
+      const cleanContent = content.trim();
+      if (!cleanContent) return;
+
+      const optimisticId = tempId || `temp-${Date.now()}`;
+      const optimisticMessage: ChatMessage = {
+        id: optimisticId,
+        content: cleanContent,
+        sender_id: parseInt(userData?.user_id || '0', 10),
+        receiver_id: otherUserId,
+        timestamp: new Date().toISOString(),
+        reply_to_id: replyToId || null,
+        reaction: null,
+        is_read: false,
+        sender_username: userData?.username,
+        localStatus: 'sending',
+      };
+
+      setMessages((prev) => {
+        const withoutOld = prev.filter((message) => message.id !== optimisticId);
+        return [...withoutOld, optimisticMessage];
       });
-      setMessages(response.data);
-      refreshUnread();
-    } catch (error) { console.log("Chat Error"); }
-  };
 
-  useEffect(() => {
-    fetchMessages();
-    const interval = setInterval(fetchMessages, 2000);
-    return () => clearInterval(interval);
-  }, []);
+      try {
+        const response = await axios.post(
+          `${API_URL}/chat/${otherUserId}`,
+          { content: cleanContent, reply_to_id: replyToId || null },
+          { headers: { Authorization: `Bearer ${userToken}` } }
+        );
+
+        setMessages((prev) =>
+          prev.map((message) =>
+            message.id === optimisticId ? { ...response.data, localStatus: 'sent' } : message
+          )
+        );
+        setLastSyncedAt(new Date());
+      } catch (error: any) {
+        const detail =
+          error.response?.data?.detail || 'Message could not be sent right now.';
+        setMessages((prev) =>
+          prev.map((message) =>
+            message.id === optimisticId ? { ...message, localStatus: 'failed' } : message
+          )
+        );
+        Alert.alert('Send Failed', detail);
+      }
+    },
+    [otherUserId, userData?.user_id, userData?.username, userToken]
+  );
 
   const handleSend = async () => {
-    if (!newMessage.trim()) return;
-    
-    const payload = { content: newMessage, reply_to_id: replyingTo ? replyingTo.id : null };
-    const tempMsg = {
-        id: Math.random(), content: newMessage, sender_id: parseInt(userData?.user_id || '0'), 
-        timestamp: new Date().toISOString(), reply_to_id: payload.reply_to_id, reaction: null, is_read: false
-    };
-    
-    setMessages(prev => [...prev, tempMsg]);
-    setNewMessage('');
-    setReplyingTo(null);
+    const cleanDraft = draft.trim();
+    if (!cleanDraft) return;
 
-    try {
-      await axios.post(`${API_URL}/chat/${otherUserId}`, payload, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
-      fetchMessages();
-    } catch (e) {
-      setMessages(prev => prev.filter(m => m.id !== tempMsg.id));
-      setNewMessage(payload.content);
-      Alert.alert("Error", "Message could not be sent.");
-    }
+    const replyTarget = typeof replyingTo?.id === 'number' ? replyingTo.id : null;
+    setDraft('');
+    setReplyingTo(null);
+    await sendMessage(cleanDraft, replyTarget);
+  };
+
+  const handleRetry = async (message: ChatMessage) => {
+    await sendMessage(message.content, message.reply_to_id, String(message.id));
   };
 
   const handleReaction = async (emoji: string) => {
     if (!selectedMsg) return;
-    const msgId = selectedMsg.id;
-    const newReaction = selectedMsg.reaction === emoji ? null : emoji; // Toggle
+    const messageId = selectedMsg.id;
+    const nextReaction = selectedMsg.reaction === emoji ? null : emoji;
 
-    setMessages(prev => prev.map(m => 
-      m.id === msgId ? { ...m, reaction: newReaction } : m
-    ));
+    setMessages((prev) =>
+      prev.map((message) =>
+        message.id === messageId ? { ...message, reaction: nextReaction } : message
+      )
+    );
     setSelectedMsg(null);
 
     try {
-      await axios.post(`${API_URL}/chat/message/${msgId}/react`, 
-        { reaction: newReaction }, 
+      await axios.post(
+        `${API_URL}/chat/message/${messageId}/react`,
+        { reaction: nextReaction },
         { headers: { Authorization: `Bearer ${userToken}` } }
       );
-    } catch (e) { console.log("Reaction Error"); }
+    } catch (error) {
+      console.log('Reaction error', error);
+      fetchMessages('silent');
+    }
   };
 
-  // --- ACTIONS ---
-  const handleReply = () => { setReplyingTo(selectedMsg); setSelectedMsg(null); };
-  const handleCopy = () => { Clipboard.setString(selectedMsg.content); setSelectedMsg(null); };
-  const handleDelete = async () => {
-    const msgId = selectedMsg.id;
+  const handleReply = () => {
+    if (!selectedMsg) return;
+    setReplyingTo(selectedMsg);
     setSelectedMsg(null);
-    try {
-        setMessages(prev => prev.filter(m => m.id !== msgId));
-        await axios.delete(`${API_URL}/chat/message/${msgId}`, {
-            headers: { Authorization: `Bearer ${userToken}` }
-        });
-    } catch (e) { Alert.alert("Error", "Could not delete"); }
   };
 
-  const renderItem = ({ item }: { item: any }) => {
-    const isMe = item.sender_id.toString() === userData?.user_id.toString();
-    const repliedMsg = messages.find(m => m.id === item.reply_to_id);
+  const handleCopy = () => {
+    if (!selectedMsg) return;
+    Clipboard.setString(selectedMsg.content);
+    setSelectedMsg(null);
+    Alert.alert('Copied', 'Message copied to clipboard.');
+  };
+
+  const handleDelete = async () => {
+    if (!selectedMsg) return;
+    const messageId = selectedMsg.id;
+    setSelectedMsg(null);
+
+    const previousMessages = messages;
+    setMessages((prev) => prev.filter((message) => message.id !== messageId));
+
+    try {
+      await axios.delete(`${API_URL}/chat/message/${messageId}`, {
+        headers: { Authorization: `Bearer ${userToken}` },
+      });
+    } catch (error) {
+      setMessages(previousMessages);
+      Alert.alert('Error', 'Could not delete this message.');
+    }
+  };
+
+  const lastReadOutgoingId = useMemo(() => {
+    const outgoing = messages.filter(
+      (message) =>
+        String(message.sender_id) === String(userData?.user_id) &&
+        message.is_read &&
+        message.localStatus !== 'failed'
+    );
+    return outgoing.length ? outgoing[outgoing.length - 1].id : null;
+  }, [messages, userData?.user_id]);
+
+  const chatItems = useMemo<ChatItem[]>(() => {
+    const items: ChatItem[] = [];
+
+    messages.forEach((message, index) => {
+      const previous = messages[index - 1];
+      const next = messages[index + 1];
+      const dayKey = new Date(message.timestamp).toDateString();
+      const previousDayKey = previous ? new Date(previous.timestamp).toDateString() : null;
+
+      if (dayKey !== previousDayKey) {
+        items.push({
+          type: 'day',
+          id: `day-${dayKey}`,
+          label: getDayLabel(message.timestamp),
+        });
+      }
+
+      const groupedTop =
+        !!previous &&
+        previous.sender_id === message.sender_id &&
+        Math.abs(new Date(message.timestamp).getTime() - new Date(previous.timestamp).getTime()) < 300000;
+      const groupedBottom =
+        !!next &&
+        next.sender_id === message.sender_id &&
+        Math.abs(new Date(next.timestamp).getTime() - new Date(message.timestamp).getTime()) < 300000;
+
+      items.push({
+        ...message,
+        type: 'message',
+        groupedTop,
+        groupedBottom,
+      });
+    });
+
+    return items;
+  }, [messages]);
+
+  const replyLookup = useMemo(() => {
+    const map = new Map<string, ChatMessage>();
+    messages.forEach((message) => {
+      map.set(String(message.id), message);
+    });
+    return map;
+  }, [messages]);
+
+  const renderItem = ({ item }: { item: ChatItem }) => {
+    if (item.type === 'day') {
+      return (
+        <View style={styles.dayWrap}>
+          <View style={styles.dayPill}>
+            <Text style={styles.dayPillText}>{item.label}</Text>
+          </View>
+        </View>
+      );
+    }
+
+    const isMe = String(item.sender_id) === String(userData?.user_id);
+    const repliedMessage = item.reply_to_id ? replyLookup.get(String(item.reply_to_id)) : null;
+    const showSeen = isMe && lastReadOutgoingId === item.id;
 
     return (
-      <TouchableOpacity 
-        style={[styles.row, isMe ? styles.rowMe : styles.rowThem, { marginBottom: item.reaction ? 15 : 2 }]}
-        onLongPress={() => setSelectedMsg(item)}
-        activeOpacity={0.8}
+      <View
+        style={[
+          styles.messageRow,
+          isMe ? styles.messageRowMe : styles.messageRowThem,
+          item.groupedTop && styles.messageRowGroupedTop,
+        ]}
       >
-        <View style={[styles.bubble, isMe ? styles.bubbleMe : styles.bubbleThem]}>
-            {repliedMsg && (
-                <View style={styles.replyPreviewBubble}>
-                    <View style={styles.replyLine} />
-                    <Text style={styles.replyText} numberOfLines={1}>{repliedMsg.content}</Text>
-                </View>
-            )}
-
-            {/* FIXED: msgText is now defined below */}
-            <Text style={[styles.msgText, isMe ? styles.textMe : styles.textThem]}>
-                {item.content}
-            </Text>
-
-            {item.reaction && (
-                <View style={[styles.reactionBadge, isMe ? styles.reactionMe : styles.reactionThem]}>
-                    <Text style={styles.reactionEmoji}>{item.reaction}</Text>
-                </View>
-            )}
-            
-            <View style={styles.metaRow}>
-                <Text style={[styles.timeText, isMe ? {color:'#E0F2F1'} : {color:'#999'}]}>
-                    {new Date(item.timestamp).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}
-                </Text>
-                
-                {isMe && (
-                    <Ionicons 
-                        name={item.is_read ? "checkmark-done" : "checkmark"} 
-                        size={14} 
-                        color={item.is_read ? "#4FC3F7" : "rgba(255,255,255,0.6)"} 
-                        style={{marginLeft: 4}}
-                    />
-                )}
+        <TouchableOpacity
+          activeOpacity={item.localStatus === 'failed' ? 0.85 : 0.92}
+          onLongPress={() => setSelectedMsg(item)}
+          onPress={() => {
+            if (item.localStatus === 'failed') {
+              handleRetry(item);
+            }
+          }}
+          style={[
+            styles.messageBubble,
+            isMe ? styles.messageBubbleMe : styles.messageBubbleThem,
+            item.groupedTop && (isMe ? styles.messageBubbleMeTight : styles.messageBubbleThemTight),
+            item.groupedBottom && (isMe ? styles.messageBubbleMeOpen : styles.messageBubbleThemOpen),
+            item.localStatus === 'failed' && styles.messageBubbleFailed,
+          ]}
+        >
+          {repliedMessage ? (
+            <View style={[styles.replyPreview, isMe && styles.replyPreviewMe]}>
+              <Text style={styles.replyName}>
+                {String(repliedMessage.sender_id) === String(userData?.user_id) ? 'You' : `@${otherUsername}`}
+              </Text>
+              <Text style={styles.replyText} numberOfLines={1}>
+                {repliedMessage.content}
+              </Text>
             </View>
-        </View>
-      </TouchableOpacity>
+          ) : null}
+
+          <Text style={[styles.messageText, isMe ? styles.messageTextMe : styles.messageTextThem]}>
+            {item.content}
+          </Text>
+
+          <View style={styles.metaRow}>
+            {item.localStatus === 'failed' ? (
+              <Text style={styles.failedText}>Tap to retry</Text>
+            ) : item.localStatus === 'sending' ? (
+              <Text style={[styles.metaText, isMe && styles.metaTextMe]}>Sending...</Text>
+            ) : null}
+
+            <Text style={[styles.metaText, isMe && styles.metaTextMe]}>{formatClock(item.timestamp)}</Text>
+
+            {isMe && item.localStatus !== 'failed' ? (
+              <Ionicons
+                name={item.is_read ? 'checkmark-done' : 'checkmark'}
+                size={14}
+                color={item.is_read ? '#8BE3FF' : 'rgba(255,255,255,0.72)'}
+                style={styles.metaTick}
+              />
+            ) : null}
+          </View>
+
+          {item.reaction ? (
+            <View style={[styles.reactionBadge, isMe ? styles.reactionBadgeMe : styles.reactionBadgeThem]}>
+              <Text style={styles.reactionText}>{item.reaction}</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+
+        {showSeen ? <Text style={styles.seenText}>Seen</Text> : null}
+      </View>
     );
   };
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        {/* FIXED: backBtn is now defined below */}
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={28} color="#008080" />
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction}>
+          <Ionicons name="chevron-back" size={24} color="#203030" />
         </TouchableOpacity>
-        <View style={styles.headerInfo}>
-            <View style={styles.avatarPlaceholder}>
-                <Text style={styles.avatarLetter}>{otherUsername.charAt(0).toUpperCase()}</Text>
-            </View>
+
+        <View style={styles.headerCenter}>
+          <View style={styles.headerAvatar}>
+            <Text style={styles.headerAvatarText}>{otherUsername.charAt(0).toUpperCase()}</Text>
+          </View>
+          <View style={styles.headerCopy}>
             <Text style={styles.headerTitle}>@{otherUsername}</Text>
+            <Text style={styles.headerSubtitle}>
+              {socketState === 'live'
+                ? 'Live now'
+                : syncing
+                ? 'Syncing thread...'
+                : lastSyncedAt
+                  ? `Live thread • ${formatClock(lastSyncedAt.toISOString())}`
+                  : socketState === 'connecting'
+                    ? 'Connecting...'
+                    : 'Fallback sync'}
+            </Text>
+          </View>
         </View>
-        <TouchableOpacity><Ionicons name="videocam-outline" size={24} color="#008080" /></TouchableOpacity>
+
+        <TouchableOpacity style={styles.headerAction} onPress={() => fetchMessages('refresh')}>
+          <Ionicons name="refresh" size={20} color="#203030" />
+        </TouchableOpacity>
       </View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{flex: 1}}>
-        <FlatList
-          ref={flatListRef}
-          data={messages}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={renderItem}
-          onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
-          contentContainerStyle={{paddingVertical: 10}}
-        />
-
-        <View style={styles.footer}>
-            {replyingTo && (
-                <View style={styles.replyBar}>
-                    <View>
-                        <Text style={styles.replyLabel}>Replying to...</Text>
-                        <Text style={styles.replyContent} numberOfLines={1}>{replyingTo.content}</Text>
-                    </View>
-                    <TouchableOpacity onPress={() => setReplyingTo(null)}>
-                        <Ionicons name="close-circle" size={24} color="#666" />
-                    </TouchableOpacity>
-                </View>
-            )}
-
-            <View style={styles.inputContainer}>
-                <TextInput 
-                    style={styles.input} 
-                    placeholder="Vibe check... ✨" 
-                    value={newMessage} 
-                    onChangeText={setNewMessage}
-                    multiline
-                />
-                <TouchableOpacity onPress={handleSend} style={styles.sendBtn}>
-                    <Ionicons name="send" size={20} color="#fff" />
-                </TouchableOpacity>
-            </View>
+      {loading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#008080" />
         </View>
-      </KeyboardAvoidingView>
-
-      {/* --- MODERN OPTIONS MODAL --- */}
-      <Modal visible={!!selectedMsg} transparent animationType="slide">
-        <TouchableOpacity style={styles.modalOverlay} onPress={() => setSelectedMsg(null)} activeOpacity={1}>
-            <View style={styles.modalContent}>
-                <View style={styles.modalHandle} />
-                
-                <View style={styles.emojiRow}>
-                    {["❤️", "😂", "🔥", "😮", "😢", "👍"].map(emoji => (
-                        <TouchableOpacity key={emoji} onPress={() => handleReaction(emoji)} style={styles.emojiBtn}>
-                            <Text style={styles.emojiText}>{emoji}</Text>
-                        </TouchableOpacity>
-                    ))}
+      ) : (
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
+          <FlatList
+            ref={flatListRef}
+            data={chatItems}
+            keyExtractor={(item) => item.id.toString()}
+            renderItem={renderItem}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchMessages('refresh')} />}
+            contentContainerStyle={styles.listContent}
+            onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+            ListEmptyComponent={
+              <View style={styles.emptyState}>
+                <Text style={styles.emptyTitle}>Start the thread.</Text>
+                <Text style={styles.emptyText}>Fast messages, replies, reactions, and zero awkward first-step energy.</Text>
+                <View style={styles.starterRow}>
+                  {QUICK_STARTERS.map((starter) => (
+                    <TouchableOpacity key={starter} style={styles.starterChip} onPress={() => setDraft(starter)}>
+                      <Text style={styles.starterText}>{starter}</Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
+              </View>
+            }
+          />
 
-                <Text style={styles.modalTitle}>Message Options</Text>
-                
-                <TouchableOpacity style={styles.optionRow} onPress={handleReply}>
-                    <View style={[styles.iconCircle, {backgroundColor: '#E0F2F1'}]}>
-                        <Ionicons name="arrow-undo" size={20} color="#008080" />
-                    </View>
-                    <Text style={styles.optionText}>Reply</Text>
+          <View style={styles.footer}>
+            {replyingTo ? (
+              <View style={styles.replyBar}>
+                <View style={styles.replyBarAccent} />
+                <View style={styles.replyBarCopy}>
+                  <Text style={styles.replyBarLabel}>Replying to</Text>
+                  <Text style={styles.replyBarText} numberOfLines={1}>
+                    {replyingTo.content}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setReplyingTo(null)}>
+                  <Ionicons name="close-circle" size={22} color="#667476" />
                 </TouchableOpacity>
+              </View>
+            ) : null}
 
-                <TouchableOpacity style={styles.optionRow} onPress={handleCopy}>
-                    <View style={[styles.iconCircle, {backgroundColor: '#FFF3E0'}]}>
-                        <Ionicons name="copy" size={20} color="#FF9800" />
-                    </View>
-                    <Text style={styles.optionText}>Copy Text</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.optionRow} onPress={handleDelete}>
-                    <View style={[styles.iconCircle, {backgroundColor: '#FFEBEE'}]}>
-                        <Ionicons name="trash" size={20} color="#E91E63" />
-                    </View>
-                    <Text style={[styles.optionText, {color: '#E91E63'}]}>Delete for me</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.cancelBtn} onPress={() => setSelectedMsg(null)}>
-                    <Text style={styles.cancelText}>Nevermind ❌</Text>
-                </TouchableOpacity>
+            <View style={styles.composer}>
+              <TextInput
+                style={styles.input}
+                placeholder="Drop a message..."
+                placeholderTextColor="#8A999B"
+                value={draft}
+                onChangeText={setDraft}
+                multiline
+              />
+              <TouchableOpacity
+                onPress={handleSend}
+                style={[styles.sendButton, !draft.trim() && styles.sendButtonDisabled]}
+                disabled={!draft.trim()}
+              >
+                <Ionicons name="send" size={18} color="#fff" />
+              </TouchableOpacity>
             </View>
+          </View>
+        </KeyboardAvoidingView>
+      )}
+
+      <Modal visible={!!selectedMsg} transparent animationType="slide" onRequestClose={() => setSelectedMsg(null)}>
+        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setSelectedMsg(null)}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHandle} />
+
+            {!!selectedMsg && selectedMsg.localStatus !== 'failed' ? (
+              <View style={styles.emojiRow}>
+                {['❤️', '😂', '🔥', '😮', '😢', '👍'].map((emoji) => (
+                  <TouchableOpacity key={emoji} onPress={() => handleReaction(emoji)} style={styles.emojiButton}>
+                    <Text style={styles.emojiText}>{emoji}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : null}
+
+            <Text style={styles.modalTitle}>Message options</Text>
+
+            <TouchableOpacity style={styles.optionRow} onPress={handleReply}>
+              <View style={[styles.optionIconWrap, { backgroundColor: '#EAF7F6' }]}>
+                <Ionicons name="arrow-undo" size={18} color="#008080" />
+              </View>
+              <Text style={styles.optionText}>Reply</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.optionRow} onPress={handleCopy}>
+              <View style={[styles.optionIconWrap, { backgroundColor: '#FFF3E8' }]}>
+                <Ionicons name="copy-outline" size={18} color="#FF8A00" />
+              </View>
+              <Text style={styles.optionText}>Copy text</Text>
+            </TouchableOpacity>
+
+            {!!selectedMsg && selectedMsg.localStatus === 'failed' ? (
+              <TouchableOpacity style={styles.optionRow} onPress={() => handleRetry(selectedMsg)}>
+                <View style={[styles.optionIconWrap, { backgroundColor: '#EEF7FF' }]}>
+                  <Ionicons name="refresh" size={18} color="#2477FF" />
+                </View>
+                <Text style={styles.optionText}>Retry send</Text>
+              </TouchableOpacity>
+            ) : null}
+
+            <TouchableOpacity style={styles.optionRow} onPress={handleDelete}>
+              <View style={[styles.optionIconWrap, { backgroundColor: '#FFECEE' }]}>
+                <Ionicons name="trash-outline" size={18} color="#D92D20" />
+              </View>
+              <Text style={[styles.optionText, styles.optionDanger]}>Delete for me</Text>
+            </TouchableOpacity>
+          </View>
         </TouchableOpacity>
       </Modal>
-
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 10, borderBottomWidth: 1, borderBottomColor: '#f0f0f0', justifyContent: 'space-between' },
-  
-  // --- ADDED THIS MISSING STYLE ---
-  backBtn: { padding: 5 }, 
-  
-  headerInfo: { flexDirection: 'row', alignItems: 'center' },
-  avatarPlaceholder: { width: 35, height: 35, borderRadius: 18, backgroundColor: '#E0F2F1', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
-  avatarLetter: { color: '#008080', fontWeight: 'bold', fontSize: 16 },
-  headerTitle: { fontSize: 16, fontWeight: '700', color: '#333' },
-
-  row: { marginVertical: 2, paddingHorizontal: 12, flexDirection: 'row' },
-  rowMe: { justifyContent: 'flex-end' },
-  rowThem: { justifyContent: 'flex-start' },
-  
-  bubble: { maxWidth: '75%', padding: 12, borderRadius: 20, elevation: 1 },
-  bubbleMe: { backgroundColor: '#008080', borderBottomRightRadius: 2 },
-  bubbleThem: { backgroundColor: '#f0f0f0', borderBottomLeftRadius: 2 },
-  
-  reactionBadge: { position: 'absolute', bottom: -10, backgroundColor: '#fff', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 12, borderWidth: 1, borderColor: '#f0f0f0', elevation: 2, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 2 },
-  reactionMe: { left: -5 },
-  reactionThem: { right: -5 },
-  reactionEmoji: { fontSize: 14 },
-
-  // --- ADDED THIS MISSING STYLE ---
-  msgText: { fontSize: 16, marginBottom: 2, lineHeight: 22 },
-
-  textMe: { color: '#fff' },
-  textThem: { color: '#333' },
-  
-  metaRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', marginTop: 2 },
-  timeText: { fontSize: 10 },
-
-  replyPreviewBubble: { borderLeftWidth: 3, borderLeftColor: 'rgba(0,0,0,0.2)', paddingLeft: 8, marginBottom: 6 },
-  replyLine: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: 'rgba(0,0,0,0.2)' },
-  replyText: { fontSize: 12, color: 'rgba(0,0,0,0.6)' },
-
-  footer: { backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#f0f0f0' },
-  replyBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10, backgroundColor: '#f9f9f9', borderLeftWidth: 4, borderLeftColor: '#008080' },
-  replyLabel: { fontSize: 11, color: '#008080', fontWeight: 'bold' },
-  replyContent: { fontSize: 13, color: '#666' },
-  
-  inputContainer: { flexDirection: 'row', alignItems: 'center', padding: 10 },
-  input: { flex: 1, backgroundColor: '#f5f5f5', borderRadius: 24, paddingHorizontal: 15, paddingVertical: 12, fontSize: 16, maxHeight: 100 },
-  sendBtn: { marginLeft: 10, width: 44, height: 44, borderRadius: 22, backgroundColor: '#008080', justifyContent: 'center', alignItems: 'center' },
-
-  // MODAL STYLES
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#fff', borderTopLeftRadius: 25, borderTopRightRadius: 25, padding: 20, paddingBottom: 40 },
-  modalHandle: { width: 40, height: 4, backgroundColor: '#ddd', borderRadius: 2, alignSelf: 'center', marginBottom: 20 },
-  emojiRow: { flexDirection: 'row', justifyContent: 'space-around', marginBottom: 20, paddingBottom: 15, borderBottomWidth: 1, borderBottomColor: '#f5f5f5' },
-  emojiBtn: { padding: 8, backgroundColor: '#f9f9f9', borderRadius: 20 },
-  emojiText: { fontSize: 24 },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 20, textAlign: 'center', color: '#333' },
-  optionRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: '#f5f5f5' },
-  iconCircle: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginRight: 15 },
-  optionText: { fontSize: 16, fontWeight: '600', color: '#333' },
-  cancelBtn: { marginTop: 20, alignItems: 'center', padding: 10 },
-  cancelText: { fontSize: 16, color: '#666', fontWeight: 'bold' }
+  container: {
+    flex: 1,
+    backgroundColor: '#fff',
+    paddingTop: Platform.OS === 'android' ? 36 : 0,
+  },
+  flex: {
+    flex: 1,
+  },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EDF0F0',
+  },
+  headerAction: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F5F8F8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerCenter: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 12,
+  },
+  headerAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#E4F5F3',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  headerAvatarText: {
+    color: '#008080',
+    fontWeight: '900',
+    fontSize: 16,
+  },
+  headerCopy: {
+    flex: 1,
+  },
+  headerTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#172323',
+  },
+  headerSubtitle: {
+    marginTop: 3,
+    fontSize: 12,
+    color: '#708082',
+    fontWeight: '700',
+  },
+  listContent: {
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    paddingBottom: 20,
+  },
+  dayWrap: {
+    alignItems: 'center',
+    marginVertical: 10,
+  },
+  dayPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#F4F7F7',
+  },
+  dayPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#6D7C7D',
+  },
+  messageRow: {
+    marginBottom: 10,
+  },
+  messageRowMe: {
+    alignItems: 'flex-end',
+  },
+  messageRowThem: {
+    alignItems: 'flex-start',
+  },
+  messageRowGroupedTop: {
+    marginTop: -4,
+  },
+  messageBubble: {
+    maxWidth: '80%',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 24,
+    position: 'relative',
+  },
+  messageBubbleMe: {
+    backgroundColor: '#008080',
+    borderBottomRightRadius: 8,
+  },
+  messageBubbleThem: {
+    backgroundColor: '#F3F5F5',
+    borderBottomLeftRadius: 8,
+  },
+  messageBubbleMeTight: {
+    borderTopRightRadius: 12,
+  },
+  messageBubbleThemTight: {
+    borderTopLeftRadius: 12,
+  },
+  messageBubbleMeOpen: {
+    marginBottom: 2,
+  },
+  messageBubbleThemOpen: {
+    marginBottom: 2,
+  },
+  messageBubbleFailed: {
+    borderWidth: 1,
+    borderColor: '#F5B5AE',
+    backgroundColor: '#FFF5F4',
+  },
+  replyPreview: {
+    marginBottom: 8,
+    paddingLeft: 10,
+    borderLeftWidth: 3,
+    borderLeftColor: 'rgba(255,255,255,0.45)',
+  },
+  replyPreviewMe: {
+    borderLeftColor: 'rgba(255,255,255,0.6)',
+  },
+  replyName: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#244244',
+    marginBottom: 3,
+  },
+  replyText: {
+    fontSize: 12,
+    color: '#5C6E6F',
+  },
+  messageText: {
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  messageTextMe: {
+    color: '#fff',
+  },
+  messageTextThem: {
+    color: '#1A2727',
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginTop: 8,
+  },
+  metaText: {
+    fontSize: 11,
+    color: '#6D7C7D',
+    fontWeight: '700',
+  },
+  metaTextMe: {
+    color: 'rgba(255,255,255,0.76)',
+  },
+  metaTick: {
+    marginLeft: 4,
+  },
+  failedText: {
+    marginRight: 8,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#D92D20',
+  },
+  reactionBadge: {
+    position: 'absolute',
+    bottom: -10,
+    backgroundColor: '#fff',
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: '#EEF0F0',
+  },
+  reactionBadgeMe: {
+    left: -2,
+  },
+  reactionBadgeThem: {
+    right: -2,
+  },
+  reactionText: {
+    fontSize: 14,
+  },
+  seenText: {
+    marginTop: 6,
+    marginRight: 6,
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#6F8082',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingTop: 70,
+    paddingHorizontal: 18,
+  },
+  emptyTitle: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#172323',
+  },
+  emptyText: {
+    marginTop: 8,
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#6A797A',
+    textAlign: 'center',
+  },
+  starterRow: {
+    marginTop: 18,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+  },
+  starterChip: {
+    backgroundColor: '#F4F7F7',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginHorizontal: 4,
+    marginBottom: 8,
+  },
+  starterText: {
+    fontSize: 12,
+    color: '#385152',
+    fontWeight: '700',
+  },
+  footer: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 18 : 12,
+    borderTopWidth: 1,
+    borderTopColor: '#EEF1F1',
+    backgroundColor: '#fff',
+  },
+  replyBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F7FAFA',
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  replyBarAccent: {
+    width: 3,
+    height: 30,
+    borderRadius: 999,
+    backgroundColor: '#008080',
+    marginRight: 10,
+  },
+  replyBarCopy: {
+    flex: 1,
+  },
+  replyBarLabel: {
+    fontSize: 11,
+    color: '#008080',
+    fontWeight: '900',
+  },
+  replyBarText: {
+    marginTop: 4,
+    fontSize: 13,
+    color: '#506162',
+  },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    backgroundColor: '#F4F7F7',
+    borderRadius: 24,
+    paddingLeft: 16,
+    paddingRight: 8,
+    paddingVertical: 8,
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    color: '#142121',
+    maxHeight: 108,
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
+  sendButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#008080',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 10,
+  },
+  sendButtonDisabled: {
+    opacity: 0.45,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.3)',
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 36,
+  },
+  modalHandle: {
+    width: 42,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: '#DADDDD',
+    alignSelf: 'center',
+    marginBottom: 18,
+  },
+  emojiRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+  },
+  emojiButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#F5F8F8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emojiText: {
+    fontSize: 24,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#172323',
+    marginBottom: 14,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+  },
+  optionIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  optionText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#172323',
+  },
+  optionDanger: {
+    color: '#D92D20',
+  },
 });

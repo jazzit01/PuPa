@@ -50,6 +50,23 @@ async def mark_all_read(
     db.commit()
     return {"status": "cleared"}
 
+@router.post("/{notification_id}/read")
+async def mark_single_read(
+    notification_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    notification = db.query(Notification).filter(
+        Notification.id == notification_id,
+        Notification.receiver_id == current_user.id
+    ).first()
+    if not notification:
+        raise HTTPException(status_code=404, detail="Notification not found")
+
+    notification.is_read = True
+    db.commit()
+    return {"status": "read"}
+
 # --- 3. GET NOTIFICATIONS ---
 @router.get("/", response_model=List[NotificationResponse])
 async def get_notifications(

@@ -22,3 +22,4 @@ function extractExpoHost() {
 const resolvedHost = process.env.EXPO_PUBLIC_API_HOST || extractExpoHost() || FALLBACK_API_HOST;
 
 export const API_URL = `http://${resolvedHost}:8000`;
+export const WS_URL = `ws://${resolvedHost}:8000`;

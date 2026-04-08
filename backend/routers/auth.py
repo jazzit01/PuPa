@@ -8,13 +8,9 @@ from jose import JWTError, jwt
 from typing import Optional
 
 from database import get_db
+from config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
 from models import User
 from schemas.auth_schema import UserSignup, TokenResponse, ForgotPasswordReset
-
-# CONFIG
-SECRET_KEY = "supersecretkey"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 3000
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # Ensure this matches the route prefix below
@@ -130,5 +126,3 @@ async def forgot_password_reset(payload: ForgotPasswordReset, db: Session = Depe
     db.commit()
     return {"status": "password_reset"}
 
-# --- DEBUG PRINT ---
-print("✅ Auth Router has been defined with endpoints!")

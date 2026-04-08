@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 
-const FALLBACK_API_HOST = '10.158.107.68';
+const FALLBACK_API_HOST = '10.67.94.150';
 
 function extractExpoHost() {
   const candidateHosts = [

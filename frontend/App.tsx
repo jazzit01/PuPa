@@ -9,25 +9,6 @@ import { UnreadProvider } from './src/context/UnreadContext';
 
 // Screens
 import LoginScreen from './src/screens/LoginScreen';
-import SignupScreen from './src/screens/SignupScreen';
-import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
-import SelectPlanScreen from './src/screens/SelectPlanScreen';
-import FollowListScreen from './src/screens/FollowListScreen';
-import CreatePostScreen from './src/screens/CreatePostScreen';
-import ProfileScreen from './src/screens/ProfileScreen';
-import EditProfileScreen from './src/screens/EditProfileScreen';
-import InboxScreen from './src/screens/InboxScreen';
-import ChatScreen from './src/screens/ChatScreen';
-import PostDetailsScreen from './src/screens/PostDetailsScreen';
-import NotificationsScreen from './src/screens/NotificationsScreen';
-import SettingsScreen from './src/screens/SettingsScreen';
-import SafetyScreen from './src/screens/SafetyScreen';
-import OnboardingScreen from './src/screens/OnboardingScreen';
-import CommunityScreen from './src/screens/CommunityScreen';
-import CommunityDetailScreen from './src/screens/CommunityDetailScreen';
-import TopicFeedScreen from './src/screens/TopicFeedScreen';
-import HotspotAreaScreen from './src/screens/HotspotAreaScreen';
-import TabNavigator from './src/navigation/TabNavigator';
 
 const Stack = createStackNavigator();
 
@@ -52,33 +33,33 @@ function AppNavigator() {
           // AUTH STACK
           <>
             <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="Signup" component={SignupScreen} />
-            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
-            <Stack.Screen name="SelectPlan" component={SelectPlanScreen} />
+            <Stack.Screen name="Signup" getComponent={() => require('./src/screens/SignupScreen').default} />
+            <Stack.Screen name="ForgotPassword" getComponent={() => require('./src/screens/ForgotPasswordScreen').default} />
+            <Stack.Screen name="SelectPlan" getComponent={() => require('./src/screens/SelectPlanScreen').default} />
           </>
         ) : !onboardingComplete ? (
-          <Stack.Screen name="Onboarding" component={OnboardingScreen} />
+          <Stack.Screen name="Onboarding" getComponent={() => require('./src/screens/OnboardingScreen').default} />
         ) : (
           // APP STACK
           <>
             {/* The Tabs are the main entry point */}
-            <Stack.Screen name="HomeTabs" component={TabNavigator} />
+            <Stack.Screen name="HomeTabs" getComponent={() => require('./src/navigation/TabNavigator').default} />
             
             {/* Other Screens pushed on top */}
-            <Stack.Screen name="CreatePost" component={CreatePostScreen} />
-            <Stack.Screen name="FollowList" component={FollowListScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="PostDetails" component={PostDetailsScreen} />
-            <Stack.Screen name="UserProfile" component={ProfileScreen} />
-            <Stack.Screen name="EditProfile" component={EditProfileScreen} />
-            <Stack.Screen name="Chat" component={ChatScreen} />
-            <Stack.Screen name="Inbox" component={InboxScreen} />
-            <Stack.Screen name="Notifications" component={NotificationsScreen} />
-            <Stack.Screen name="Settings" component={SettingsScreen} />
-            <Stack.Screen name="Safety" component={SafetyScreen} />
-            <Stack.Screen name="Community" component={CommunityScreen} />
-            <Stack.Screen name="CommunityDetail" component={CommunityDetailScreen} />
-            <Stack.Screen name="TopicFeed" component={TopicFeedScreen} />
-            <Stack.Screen name="HotspotArea" component={HotspotAreaScreen} />
+            <Stack.Screen name="CreatePost" getComponent={() => require('./src/screens/CreatePostScreen').default} />
+            <Stack.Screen name="FollowList" getComponent={() => require('./src/screens/FollowListScreen').default} options={{ headerShown: false }} />
+            <Stack.Screen name="PostDetails" getComponent={() => require('./src/screens/PostDetailsScreen').default} />
+            <Stack.Screen name="UserProfile" getComponent={() => require('./src/screens/ProfileScreen').default} />
+            <Stack.Screen name="EditProfile" getComponent={() => require('./src/screens/EditProfileScreen').default} />
+            <Stack.Screen name="Chat" getComponent={() => require('./src/screens/ChatScreen').default} />
+            <Stack.Screen name="Inbox" getComponent={() => require('./src/screens/InboxScreen').default} />
+            <Stack.Screen name="Notifications" getComponent={() => require('./src/screens/NotificationsScreen').default} />
+            <Stack.Screen name="Settings" getComponent={() => require('./src/screens/SettingsScreen').default} />
+            <Stack.Screen name="Safety" getComponent={() => require('./src/screens/SafetyScreen').default} />
+            <Stack.Screen name="Community" getComponent={() => require('./src/screens/CommunityScreen').default} />
+            <Stack.Screen name="CommunityDetail" getComponent={() => require('./src/screens/CommunityDetailScreen').default} />
+            <Stack.Screen name="TopicFeed" getComponent={() => require('./src/screens/TopicFeedScreen').default} />
+            <Stack.Screen name="HotspotArea" getComponent={() => require('./src/screens/HotspotAreaScreen').default} />
           </>
         )}
       </Stack.Navigator>

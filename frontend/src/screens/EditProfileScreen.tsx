@@ -1,3 +1,4 @@
+import { useCatalog } from '../hooks/useCatalog';
 import Image from '../components/MediaImage';
 import React, { useState, useEffect } from 'react';
 import { 
@@ -16,6 +17,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
   // [PuPa FIX] 1. Match the name sent from ProfileScreen ('existingProfile')
   const { existingProfile } = route.params || {}; 
   const { userToken } = useAuth();
+  const colleges = useCatalog('college');
   
   // Use 'existingProfile' for initial state
   const [fullName, setFullName] = useState(existingProfile?.full_name || '');
@@ -23,6 +25,8 @@ export default function EditProfileScreen({ route, navigation }: any) {
   const [bio, setBio] = useState(existingProfile?.bio || '');
   const [college, setCollege] = useState(existingProfile?.college_name || 'Select Campus'); // Fixed: college_name
   const [course, setCourse] = useState(existingProfile?.partner_details || ''); 
+  const isBusiness = existingProfile?.user_type === 'partner';
+  const [address, setAddress] = useState(existingProfile?.address || '');
   
   const [image, setImage] = useState<string | null>(
     existingProfile?.profile_image_url ? `${API_URL}${existingProfile.profile_image_url}` : null
@@ -94,6 +98,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
         bio: bio,
         college_name: college === 'Select Campus' ? null : college,
         partner_details: course,
+        ...(isBusiness ? { address } : {}),
         profile_image_url: serverImageUrl
       }, { headers: { Authorization: `Bearer ${userToken}` } });
 
@@ -198,14 +203,16 @@ export default function EditProfileScreen({ route, navigation }: any) {
                 </TouchableOpacity>
             </View>
 
+            {isBusiness && <View style={styles.inputGroup}><Text style={styles.label}>Business address</Text><TextInput accessibilityLabel="Business address" style={styles.input} value={address} onChangeText={setAddress} maxLength={500} placeholder="Address students can visit" multiline /></View>}
+
             {/* STATUS */}
             <View style={styles.inputGroup}>
-                <Text style={styles.label}>Status / Course</Text>
+                <Text style={styles.label}>{isBusiness ? 'Business / college details' : 'Status / Course'}</Text>
                 <TextInput 
                     style={styles.input} 
                     value={course} 
                     onChangeText={setCourse} 
-                    placeholder="e.g. CS • 3rd Year (Survivor)" 
+                    placeholder={isBusiness ? 'Category, opening hours or what you offer' : 'e.g. CS • 3rd Year'}
                 />
             </View>
 
@@ -219,7 +226,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
             <View style={styles.modalContent}>
                 <Text style={styles.modalTitle}>Select Campus 🎓</Text>
                 <FlatList
-                    data={COLLEGES}
+                    data={colleges.length ? [...colleges.map(item => item.name), 'Other'] : COLLEGES}
                     keyExtractor={(item) => item}
                     renderItem={({item}) => (
                         <TouchableOpacity style={styles.modalItem} onPress={() => { setCollege(item); setModalVisible(false); }}>

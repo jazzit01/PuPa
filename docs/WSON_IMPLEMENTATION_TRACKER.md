@@ -13,10 +13,10 @@ Status vocabulary: **verified** = implemented with recorded checks; **partial** 
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 1 | Specifications, migration foundation, secure identity/recovery, privacy, upload controls, RBAC/admin/auditing, tests/CI/deployment | In progress |
+| 1 | Specifications, migration foundation, secure identity/recovery, privacy, upload controls, RBAC/admin/auditing, tests/CI/deployment | Implemented/tested core; real transport, credential and release gates remain open |
 | 2 | Follow requests, blocking/reporting, following feed and onboarding, integrated mobile safety flows | Implemented; API/typecheck/export verified; device validation pending |
 | 3 | Reliable messaging and notification synchronization, secure mobile token storage and networking | Implemented core; unit/API/socket checks passed; push/multi-worker delivery pending |
-| 4 | Eight-second video validation/playback, richer reactions, search completeness and mobile performance | Planned |
+| 4 | Eight-second video validation/playback, richer reactions, search completeness and mobile performance | Implemented core; API/build tests passed; device/performance acceptance pending |
 | 5 | College/community discussions, reviews, projects/collaboration, events/services/opportunities, business offers | Basic end-to-end implementation; API/typecheck/export verified; native UX acceptance pending |
 | 6 | Admin catalogs/configuration/subscription planning, operational readiness and release hardening | Admin implemented and Chromium-tested; operational/release gates remain open |
 
@@ -95,3 +95,37 @@ Validation: **56 PostgreSQL-backed tests passed** with the updated runtime packa
 - Frontend dependency audit is now **0 critical / 0 high / 11 moderate / 1 low**; lower-severity build-tool advisories remain a release review item. CI gates high/critical findings. Backend runtime audit remains clean from the previous checkpoint.
 
 Validation: frontend TypeScript passed; **eight Node tests passed** (chat synchronization and actual Metro asset processing/repeatable adapter); uniform Expo dependency-tree check passed; bundled native-version metadata check reported up to date (offline metadata check, not an online compatibility certification); Android/Hermes export passed with 2,969 modules. Native device interactions and actual email delivery are still unverified. The earlier failed mixed-SDK/Hermes and image-parser exports were diagnosed and superseded by this passing build.
+
+
+### Final core integration and consent checkpoint
+
+Implemented:
+
+- Migration `0006`: six typed post reactions, legacy praise compatibility, per-type/own-reaction responses, and reference-safe post/comment removal. Mobile feeds/details have a reaction picker; the home timeline updates the changed row without discarding loaded pages. Removed originals also hide their Shoutouts; moderators cannot restore user-deleted records. Deleted comment parents do not break surviving replies or foreign keys.
+- Business profile details/address persist, display with privacy enforcement, and can be cleared. Business profiles link to their own offers. Admin college/category catalogs now feed signup, onboarding and profile pickers, with legacy/free-form fallback and a short public-data cache. College accounts retain the existing partner/category representation; role and verification remain separate.
+- Dynamic topic following supports valid custom hashtags and exact topic matching. Coordinate limits reject invalid map data. Profile/owner controls use immutable IDs, and identity uniqueness checks include blocked accounts. Blocked comment authors cannot be targeted through direct comment IDs; blocked accounts can still be reported.
+- Migration `0007`: explicit private-access consent. A follow edge is not proof of approval. All legacy edges are preserved; private-account edges are queued for review with no automatic grant. Public-to-private changes queue existing unapproved followers. Only owner acceptance grants private access, and accepted-edge rules apply to content, profiles, counts/follow lists, discovery and messaging-circle checks. This supersedes any earlier wording suggesting legacy private follows were approved.
+- Foreground-aware chat reconnect/reconciliation, deferred cold-screen module initialization, generic error logging that does not dump Axios credentials/content, two-slot bounded video processing, and hardened local container resource/storage controls. These changes do not substitute for measured native startup/scroll/load testing.
+- README now points to the WSON specification, architecture, security/release checklists and reproducible development instructions. No shared branch was reset or history rewritten; main/develop are untouched.
+
+Final validation record:
+
+- **66 API/migration tests passed**, no skips, with PostgreSQL enabled. Both SQLite and PostgreSQL frozen-migration cases preserve legacy users/follow edges through upgrade/repeat/downgrade/upgrade and verify the new private-consent queue. Deprecation warnings remain.
+- **Eight client/build-tool tests passed**, plus TypeScript and the final Android/Hermes export (5.73 MB JavaScript bytecode; not an APK/device test). Fresh `npm ci` successfully reapplies the reviewed Metro compatibility adapter.
+- PostgreSQL migration/metadata-drift checks passed. Python installed-dependency consistency passed. Runtime Python advisory audit: no known findings at its recorded run.
+- Frontend high/critical audit gate passed. The final SDK-54 lockfile reports **20 moderate / 1 low** findings in the remaining dependency/build-tool graph; the earlier lower count was superseded by the repaired, consistently pinned SDK tree. These require review or a separately tested upstream SDK/tooling upgrade before release.
+- Updated API Docker image built successfully. A disposable PostgreSQL + non-root/read-only/resource-bounded API container test passed actual migrations, free signup, private-follow consent, authenticated image/video processing, operator role bootstrap, session revocation, verification, and audit writes. It cleaned up its containers/network.
+- Local Compose configuration validation passed. CI includes advisory gates, SQLite/PostgreSQL tests/migrations, real Chromium admin checks, container runtime smoke, client tests/typecheck and Android export. Hosted CI status remains unverified because GitHub's API was forbidden in this environment.
+
+## Remaining work / release gates
+
+No public deployment or billing activation has occurred. The full product must not be called production-ready yet:
+
+1. Configure an approved recovery-email provider securely and prove real delivery/recovery end to end. The SMTP adapter is implemented and tested with a captured transport; production delivery is not configured here.
+2. Rotate all historically exposed credentials at their providers and supply new deployment secrets securely. Removing source literals does not revoke historical copies.
+3. Run Android/iOS device acceptance, including SecureStore, native maps/location permissions, date pickers, video codecs/playback, background/resume behavior and accessibility. This Linux environment has no configured Android SDK/emulator/KVM or iOS device runtime; no device acceptance is claimed.
+4. Review/resolve lower-severity mobile advisories, deprecations and upstream SDK upgrade work. Maintain the tested Metro adapter until a reviewed upstream fix replaces it.
+5. Validate a restored real database/schema before stamping its legacy baseline; review the private-consent queue, backup/restore, retention/erasure policy and audit retention. The existing remote production database was not accessed or changed.
+6. Measure startup/scroll/query/load budgets and tune abuse limits for actual campus/shared-network traffic. Add production media/object-storage operations and observability as needed; current media is local durable-volume storage.
+7. Durable cross-worker socket fanout, background push delivery, richer time-series analytics and independently reviewed operational hardening remain beyond the verified foreground/core implementation. Current DM persistence/idempotency and foreground REST reconciliation are tested.
+8. Obtain explicit release approval before any public deployment or live payment/subscription activation. Draft plans never activate charges, and introductory registration remains free.

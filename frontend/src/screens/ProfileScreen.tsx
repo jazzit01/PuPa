@@ -44,7 +44,7 @@ function getInitials(name?: string, username?: string) {
 
 export default function ProfileScreen({ route }: any) {
   const { userData, userToken, logout } = useAuth();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
 
   const targetUserId = route?.params?.userId || userData?.user_id;
   const isMe = !route?.params?.userId || route?.params?.userId?.toString() === userData?.user_id?.toString();
@@ -64,7 +64,7 @@ export default function ProfileScreen({ route }: any) {
       });
       setProfile(response.data);
     } catch (error) {
-      console.log('Profile load error', error);
+      console.log('Profile load error');
       Alert.alert('Error', 'Could not load this profile.');
       if (!isMe) {
         navigation.goBack();
@@ -83,7 +83,7 @@ export default function ProfileScreen({ route }: any) {
       });
       setSavedPosts(response.data);
     } catch (error) {
-      console.log('Saved posts error', error);
+      console.log('Saved posts error');
     }
   }, [isMe, userToken]);
 
@@ -288,7 +288,10 @@ export default function ProfileScreen({ route }: any) {
           {(profile?.is_verified_partner) && <BadgeCheck size={16} color="#008080" strokeWidth={2.4} />}
         </View>
 
-        <Text style={styles.bioText}>{profile?.bio || 'A sharp profile makes every post land harder.'}</Text>
+        <Text style={styles.bioText}>{profile?.bio || ''}</Text>
+        {!!profile?.partner_details && <Text style={styles.bioText}>{profile.partner_details}</Text>}
+        {!!profile?.address && <Text style={styles.bioText}>📍 {profile.address}</Text>}
+        {profile?.user_type === 'partner' && <TouchableOpacity onPress={() => { navigation.navigate('Community', { kind: 'offer', authorId: Number(targetUserId) }); }}><Text style={{ color: '#007367', paddingVertical: 10, fontWeight: '700' }}>Explore business offers →</Text></TouchableOpacity>}
 
         <View style={styles.identityChips}>
           {!!(profile?.college_name || profile?.college) && (

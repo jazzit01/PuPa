@@ -9,7 +9,7 @@ from database import get_db
 from models import Message, User, MessageReaction, Follow, UserSettings
 from schemas.chat_schema import MessageCreate, MessageResponse, InboxItem, MessageReactionUpdate
 from routers.auth import get_current_user, get_user_from_token
-from services.policy import require_user, blocked_clause
+from services.policy import require_user, blocked_clause, accepted_follow_clause
 
 router = APIRouter(prefix='/chat', tags=['Chat'])
 
@@ -35,7 +35,10 @@ class ChatConnectionManager:
                 get_user_from_token(self.tokens[socket], db)
                 await socket.send_json(payload)
             except HTTPException:
-                await socket.close(code=4401)
+                try:
+                    await socket.close(code=4401)
+                except RuntimeError:
+                    pass
                 self.disconnect(user_id, socket)
             except Exception:
                 self.disconnect(user_id, socket)
@@ -124,7 +127,7 @@ async def send(receiver_id: int, msg: MessageCreate, db: Session = Depends(get_d
     require_user(db, current_user, receiver_id)
     settings = db.get(UserSettings, receiver_id)
     # The recipient decides who is in their circle; a sender cannot bypass this by following them.
-    if settings and not settings.allow_message_requests and not db.get(Follow, (receiver_id, current_user.id)):
+    if settings and not settings.allow_message_requests and not db.query(Follow).filter(Follow.follower_id == receiver_id, Follow.followed_id == current_user.id, accepted_follow_clause()).first():
         raise HTTPException(403, 'This user is only accepting messages from their circle')
     if msg.reply_to_id:
         original = accessible_message(db, current_user, msg.reply_to_id)

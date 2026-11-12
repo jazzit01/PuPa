@@ -1,15 +1,16 @@
+from services.policy import accepted_follow_clause
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Query, Request
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func, desc
+from sqlalchemy import func, desc, and_
 from typing import List, Literal
 from io import BytesIO
 from PIL import Image, UnidentifiedImageError
 from config import UPLOAD_DIR
-from models import MediaAsset
-from services.policy import visible_posts, require_post, post_visibility_clause, blocked_clause
+from models import MediaAsset, PostReaction
+from services.policy import visible_posts, require_post, post_visibility_clause, blocked_clause, require_user
 from services.media import validate_media_reference
 from services.security import throttle
-from services.video import encode_video
+from services.video import encode_video, video_processing_slot
 from starlette.concurrency import run_in_threadpool
 import uuid
 import os
@@ -18,7 +19,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from database import get_db
 from models import Post, User, Like, Comment, Notification, CommentLike, SavedPost, Follow, TopicFollow
-from schemas.post_schema import PostCreate, PostResponse, CommentCreate, CommentResponse, CommentOut
+from schemas.post_schema import PostReactionInput, PostCreate, PostResponse, CommentCreate, CommentResponse, CommentOut
 from routers.auth import get_current_user 
 
 router = APIRouter(prefix="/posts", tags=["Posts"])
@@ -31,7 +32,7 @@ def extract_topics(content: str | None):
 def decorate_posts(posts: list[Post], db: Session, current_user: User):
     saved_ids = {s.post_id for s in db.query(SavedPost.post_id).filter(SavedPost.user_id == current_user.id).all()}
     followed_ids = {
-        followed_id for (followed_id,) in db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id).all()
+        followed_id for (followed_id,) in db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id, accepted_follow_clause()).all()
     }
     followed_topics = {
         topic_name for (topic_name,) in db.query(TopicFollow.topic_name).filter(TopicFollow.user_id == current_user.id).all()
@@ -47,19 +48,28 @@ def decorate_posts(posts: list[Post], db: Session, current_user: User):
                 Post.repost_of_id,
                 func.count(Post.id)
             ).filter(
-                Post.repost_of_id.in_(post_ids)
+                Post.repost_of_id.in_(post_ids), post_visibility_clause(current_user.id)
             ).group_by(Post.repost_of_id).all()
             if original_post_id is not None
         }
 
+    reactions = {}
+    for post_id, reaction, count in db.query(Like.post_id, func.coalesce(PostReaction.reaction, 'like'), func.count(Like.user_id)).outerjoin(
+        PostReaction, and_(PostReaction.user_id == Like.user_id, PostReaction.post_id == Like.post_id)).filter(
+        Like.post_id.in_(post_ids)).group_by(Like.post_id, PostReaction.reaction).all():
+        bucket = reactions.setdefault(post_id, {})
+        bucket[reaction] = bucket.get(reaction, 0) + count
+    my_reactions = {row.post_id: row.reaction for row in db.query(PostReaction).filter(PostReaction.user_id == current_user.id, PostReaction.post_id.in_(post_ids)).all()}
     now = datetime.utcnow()
     results = []
     for p in posts:
         p.likes_count = len(p.likes)
-        p.comments_count = len(p.comments)
+        p.comments_count = sum(not comment.is_deleted for comment in p.comments)
         p.shoutouts_count = shoutout_counts.get(p.id, 0)
         p.is_liked = any(like.user_id == current_user.id for like in p.likes)
         p.is_saved = p.id in saved_ids
+        p.reaction_counts = reactions.get(p.id, {})
+        p.my_reaction = my_reactions.get(p.id, "like") if p.is_liked else None
 
         owner = p.owner
         engagement_score = p.likes_count + (p.comments_count * 2) + (p.shoutouts_count * 3)
@@ -138,7 +148,7 @@ async def get_trending(db: Session = Depends(get_db), current_user: User = Depen
     colleges, locations, topics = Counter(), Counter(), Counter()
     for post in posts:
         if post.owner.public_college_name:
-            colleges[post.owner.public_college_name] += 1 + len(post.likes) + len(post.comments)
+            colleges[post.owner.public_college_name] += 1 + len(post.likes) + sum(not comment.is_deleted for comment in post.comments)
         if post.location_name:
             locations[post.location_name] += 1
         topics.update(extract_topics(post.content))
@@ -181,24 +191,25 @@ async def upload_image(request: Request, db: Session = Depends(get_db), current_
 
 @router.post('/upload-video')
 async def upload_video(request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    throttle(db, 'video-upload', str(current_user.id), 20, 3600)
-    async with request.form(max_files=1, max_fields=0) as form:
-        file = form.get('file')
-        if not hasattr(file, 'read'):
-            raise HTTPException(422, 'A file is required')
-        raw = await file.read(20 * 1024 * 1024 + 1)
-    if len(raw) > 20 * 1024 * 1024:
-        raise HTTPException(413, 'Videos must be at most 20 MB')
-    filename = f'{uuid.uuid4()}.mp4'
-    path = UPLOAD_DIR / filename
-    duration = await run_in_threadpool(encode_video, raw, path)
-    try:
-        db.add(MediaAsset(filename=filename, owner_id=current_user.id, content_type='video/mp4', byte_size=path.stat().st_size, duration_seconds=duration))
-        db.commit()
-    except Exception:
-        path.unlink(missing_ok=True)
-        raise
-    return {'url': f'/uploads/{filename}', 'duration_seconds': duration}
+    async with video_processing_slot():
+        throttle(db, 'video-upload', str(current_user.id), 20, 3600)
+        async with request.form(max_files=1, max_fields=0) as form:
+            file = form.get('file')
+            if not hasattr(file, 'read'):
+                raise HTTPException(422, 'A file is required')
+            raw = await file.read(20 * 1024 * 1024 + 1)
+        if len(raw) > 20 * 1024 * 1024:
+            raise HTTPException(413, 'Videos must be at most 20 MB')
+        filename = f'{uuid.uuid4()}.mp4'
+        path = UPLOAD_DIR / filename
+        duration = await run_in_threadpool(encode_video, raw, path)
+        try:
+            db.add(MediaAsset(filename=filename, owner_id=current_user.id, content_type='video/mp4', byte_size=path.stat().st_size, duration_seconds=duration))
+            db.commit()
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
+        return {'url': f'/uploads/{filename}', 'duration_seconds': duration}
 
 
 # 1. Create a Post
@@ -243,7 +254,7 @@ async def get_feed(
         joinedload(Post.owner).joinedload(User.settings), joinedload(Post.likes),
         joinedload(Post.comments), joinedload(Post.original_post).joinedload(Post.owner).joinedload(User.settings))
     if mode == 'following':
-        query = query.filter(Post.user_id.in_(db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id)))
+        query = query.filter(Post.user_id.in_(db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id, accepted_follow_clause())))
     if before_id:
         query = query.filter(Post.id < before_id)
     posts = query.order_by(Post.id.desc()).limit(limit).all()
@@ -300,7 +311,7 @@ async def get_explore_discovery(
     current_user: User = Depends(get_current_user)
 ):
     followed_ids = {
-        followed_id for (followed_id,) in db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id).all()
+        followed_id for (followed_id,) in db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id, accepted_follow_clause()).all()
     }
 
     recent_window = datetime.utcnow() - timedelta(days=2)
@@ -463,6 +474,7 @@ async def get_topic_posts(
         func.lower(Post.content).like(lookup)
     ).order_by(Post.created_at.desc()).limit(80).all()
 
+    posts = [post for post in posts if normalized in extract_topics(post.content)]
     decorated = decorate_posts(posts, db, current_user)
     is_following = db.query(TopicFollow).filter(
         TopicFollow.user_id == current_user.id,
@@ -505,6 +517,7 @@ async def toggle_praise(post_id: int, db: Session = Depends(get_db), current_use
     existing_like = db.query(Like).filter(Like.user_id == current_user.id, Like.post_id == post_id).first()
     
     if existing_like:
+        db.query(PostReaction).filter(PostReaction.user_id == current_user.id, PostReaction.post_id == post_id).delete()
         db.delete(existing_like)
         db.commit()
         return {"status": "unpraised"}
@@ -520,6 +533,25 @@ async def toggle_praise(post_id: int, db: Session = Depends(get_db), current_use
         
         db.commit()
         return {"status": "praised"}
+
+@router.post('/{post_id}/reaction', response_model=PostResponse)
+async def set_reaction(post_id: int, payload: PostReactionInput, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    post = require_post(db, current_user, post_id)
+    existing_like = db.get(Like, (current_user.id, post_id))
+    existing = db.get(PostReaction, (current_user.id, post_id))
+    if payload.reaction is None:
+        if existing: db.delete(existing)
+        if existing_like: db.delete(existing_like)
+    else:
+        if not existing_like:
+            db.add(Like(user_id=current_user.id, post_id=post_id))
+            if post.user_id != current_user.id:
+                db.add(Notification(type='like', receiver_id=post.user_id, sender_id=current_user.id, post_id=post_id))
+        if existing: existing.reaction = payload.reaction
+        else: db.add(PostReaction(user_id=current_user.id, post_id=post_id, reaction=payload.reaction))
+    db.commit()
+    return decorate_posts([post], db, current_user)[0]
+
 
 # 4. Add Comment
 @router.post("/{post_id}/comment")
@@ -538,8 +570,9 @@ async def add_comment(
     parent_comment = None
     if comment.parent_id:
         parent_comment = db.query(Comment).filter(Comment.id == comment.parent_id).first()
-        if not parent_comment:
+        if not parent_comment or parent_comment.is_deleted:
             raise HTTPException(status_code=404, detail="Parent comment not found")
+        require_user(db, current_user, parent_comment.user_id)
         if parent_comment.post_id != post_id:
             raise HTTPException(status_code=400, detail="Parent comment mismatch")
 
@@ -582,9 +615,10 @@ async def like_comment(
     current_user: User = Depends(get_current_user)
 ):
     comment = db.get(Comment, comment_id)
-    if not comment:
+    if not comment or comment.is_deleted:
         raise HTTPException(404, "Comment not found")
     require_post(db, current_user, comment.post_id)
+    require_user(db, current_user, comment.user_id)
     existing = db.query(CommentLike).filter(
         CommentLike.user_id == current_user.id,
         CommentLike.comment_id == comment_id
@@ -606,9 +640,10 @@ async def unlike_comment(
     current_user: User = Depends(get_current_user)
 ):
     comment = db.get(Comment, comment_id)
-    if not comment:
+    if not comment or comment.is_deleted:
         raise HTTPException(404, "Comment not found")
     require_post(db, current_user, comment.post_id)
+    require_user(db, current_user, comment.user_id)
     existing = db.query(CommentLike).filter(
         CommentLike.user_id == current_user.id,
         CommentLike.comment_id == comment_id
@@ -641,7 +676,7 @@ async def delete_comment(
     if comment.user_id != current_user.id and post.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="Not allowed")
 
-    db.delete(comment)
+    comment.is_deleted = True
     db.commit()
     return {"status": "deleted"}
 
@@ -670,15 +705,11 @@ async def delete_post(
     db: Session = Depends(get_db), 
     current_user: User = Depends(get_current_user)
 ):
-    post = visible_posts(db, current_user).filter(Post.id == post_id).first()
-    
-    if not post:
-        raise HTTPException(status_code=404, detail="Post not found")
-        
-    if post.user_id != current_user.id:
-        raise HTTPException(status_code=403, detail="You can only delete your own posts")
-
-    db.delete(post)
+    post = db.get(Post, post_id)
+    if not post or post.is_deleted or post.user_id != current_user.id:
+        raise HTTPException(404, "Post not found")
+    # Retain references for moderation and avoid dangling saved/comment/repost records.
+    post.is_deleted = True
     db.commit()
     return {"status": "deleted"}
 
@@ -690,7 +721,7 @@ async def get_comments(
     current_user: User = Depends(get_current_user)
 ):
     require_post(db, current_user, post_id)
-    all_comments = db.query(Comment).filter(~blocked_clause(current_user.id, Comment.user_id), Comment.user_id.in_(db.query(User.id).filter(User.is_active == True))).options(joinedload(Comment.user))\
+    all_comments = db.query(Comment).filter(Comment.is_deleted == False, ~blocked_clause(current_user.id, Comment.user_id), Comment.user_id.in_(db.query(User.id).filter(User.is_active == True))).options(joinedload(Comment.user))\
         .filter(Comment.post_id == post_id)\
         .order_by(Comment.created_at.asc())\
         .all()

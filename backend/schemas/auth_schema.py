@@ -10,12 +10,12 @@ class UserSignup(BaseModel):
     dob: str
     gender: str
     user_type: Literal["normal", "partner"]
-    college_name: Optional[str] = None
-    partner_details: Optional[str] = None
+    college_name: Optional[str] = Field(default=None, max_length=120)
+    partner_details: Optional[str] = Field(default=None, max_length=500)
     selected_plan: Optional[str] = None
-    address: Optional[str] = None
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
+    address: Optional[str] = Field(default=None, max_length=500)
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
 
     @field_validator("username", "email", mode="before")
     @classmethod
@@ -46,13 +46,15 @@ class TokenResponse(BaseModel):
     user: UserInfo
 
 class UserUpdate(BaseModel):
-    full_name: Optional[str] = None
-    bio: Optional[str] = None
+    full_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    bio: Optional[str] = Field(default=None, max_length=1000)
     profile_image_url: Optional[str] = None
     # 👇 NEW FIELDS
-    college_name: Optional[str] = None
-    partner_details: Optional[str] = None # We will use this for "Course/Year"
+    college_name: Optional[str] = Field(default=None, max_length=120)
+    partner_details: Optional[str] = Field(default=None, max_length=500) # We will use this for "Course/Year"
     username: Optional[str] = Field(default=None, min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_.]+$")
+
+    address: Optional[str] = Field(default=None, max_length=500)
 
 class UserChangePassword(BaseModel):
     old_password: str

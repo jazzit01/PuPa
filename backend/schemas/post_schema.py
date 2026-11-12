@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Literal
 from datetime import datetime
 
 # 1. User Info inside a Post
@@ -49,8 +49,8 @@ class PostCreate(BaseModel):
     content: Optional[str] = Field(default=None, max_length=5000)
     image_url: Optional[str] = None
     video_url: Optional[str] = None
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
     location_name: Optional[str] = None
     repost_of_id: Optional[int] = None
 
@@ -71,6 +71,8 @@ class PostResponse(BaseModel):
     shoutouts_count: int = 0
     is_liked: bool = False
     is_saved: bool = False
+    my_reaction: Optional[str] = None
+    reaction_counts: dict[str, int] = Field(default_factory=dict)
     matched_topics: List[str] = []
     owner_is_followed: bool = False
     same_college: bool = False
@@ -85,3 +87,7 @@ class PostResponse(BaseModel):
 # Resolve circular reference
 PostResponse.model_rebuild()
 CommentOut.model_rebuild()
+
+
+class PostReactionInput(BaseModel):
+    reaction: Literal['like', 'fire', 'laugh', 'celebrate', 'support', 'sad'] | None

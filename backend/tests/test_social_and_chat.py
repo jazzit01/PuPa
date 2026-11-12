@@ -109,3 +109,31 @@ def test_private_follow_request_can_be_cancelled_and_declined(api):
     client.post('/users/1/follow', headers=bob)
     client.delete('/safety/follow-requests/2', headers=alice)
     assert client.get('/users/1', headers=bob).json()['follow_requested'] is False
+
+
+def test_existing_public_follow_never_grants_private_access_without_owner_consent(api):
+    client, factory, alice, bob = pair(api)
+    assert client.post('/users/1/follow', headers=bob).json()['status'] == 'followed'
+    pid = client.post('/posts/', headers=alice, json={'content': 'A private thought'}).json()['id']
+    assert client.get(f'/posts/{pid}', headers=bob).status_code == 200
+    client.put('/users/me/settings', headers=alice, json={'is_private': True})
+    assert client.get(f'/posts/{pid}', headers=bob).status_code == 404
+    assert client.get('/users/1', headers=bob).json()['posts_locked'] is True
+    assert client.get('/users/me', headers=bob).json()['stats']['following'] == 0
+    assert client.get('/users/2/following', headers=bob).json() == []
+    assert client.get('/safety/follow-requests', headers=alice).json() == [{'id': 2, 'username': 'bob'}]
+    assert client.put('/safety/follow-requests/2', headers=alice).status_code == 200
+    assert client.get(f'/posts/{pid}', headers=bob).status_code == 200
+
+
+def test_blocked_comment_author_cannot_be_targeted_through_a_shared_post(api):
+    client, factory, alice, bob = pair(api)
+    signup(client, username='carol', email='carol@example.com')
+    carol = headers(client, 'carol')
+    pid = client.post('/posts/', headers=carol, json={'content': 'Shared public post'}).json()['id']
+    cid = client.post(f'/posts/{pid}/comment', headers=bob, json={'content': 'Comment'}).json()['comment_id']
+    client.put('/safety/blocks/2', headers=alice)
+    assert client.get(f'/posts/{pid}/comments', headers=alice).json() == []
+    assert client.post(f'/posts/comments/{cid}/praise', headers=alice).status_code == 404
+    assert client.post(f'/posts/{pid}/comment', headers=alice, json={'content': 'Bypass', 'parent_id': cid}).status_code == 404
+    assert client.post('/safety/reports', headers=alice, json={'target_type': 'user', 'target_id': 2, 'reason': 'Report after blocking'}).status_code == 201

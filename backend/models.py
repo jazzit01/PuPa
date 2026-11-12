@@ -50,6 +50,8 @@ class Post(Base):
     __tablename__ = "posts"
     id = Column(Integer, primary_key=True, index=True)
     is_hidden = Column(Boolean, nullable=False, default=False, server_default=false())
+    is_deleted = Column(Boolean, nullable=False, default=False, server_default=false())
+    reactions = relationship("PostReaction", cascade="all, delete-orphan")
     content = Column(String, nullable=True)
     image_url = Column(String, nullable=True)
     video_url = Column(String, nullable=True)
@@ -73,6 +75,7 @@ class Like(Base):
 
 class Comment(Base):
     __tablename__ = "comments"
+    is_deleted = Column(Boolean, nullable=False, default=False, server_default=false())
 
     id = Column(Integer, primary_key=True, index=True)
 
@@ -98,6 +101,7 @@ class CommentLike(Base):
 
 class Follow(Base):
     __tablename__ = "follows"
+    private_access_granted = Column(Boolean, nullable=False, default=False, server_default=false())
     follower_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     followed_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
 
@@ -303,3 +307,10 @@ class SubscriptionPlan(Base):
 Index('uq_active_college_review', CommunityEntry.user_id, CommunityEntry.college_id, unique=True,
     postgresql_where=and_(CommunityEntry.kind == 'review', CommunityEntry.is_deleted == False),
     sqlite_where=and_(CommunityEntry.kind == 'review', CommunityEntry.is_deleted == False))
+
+
+class PostReaction(Base):
+    __tablename__ = 'post_reactions'
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    post_id = Column(Integer, ForeignKey('posts.id'), primary_key=True)
+    reaction = Column(String(20), nullable=False)

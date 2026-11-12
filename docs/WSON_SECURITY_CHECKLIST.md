@@ -4,12 +4,12 @@
 - [x] Prevent public signup from selecting admin type, paid entitlement, or verification.
 - [x] Implemented/tested expiring single-use recovery codes and session revocation (actual SMTP delivery remains a release prerequisite).
 - [x] Stable immutable user identity in tokens, strict token type/claims (API tests).
-- [ ] Consistent privacy for feeds/details/reposts/search/media/aggregates/interactions.
-- [ ] Private follow approval, symmetric blocking, moderation/report workflows.
+- [x] Shared policy and regression coverage for feeds/details/repost originals/search/media/aggregates/interactions (independent review remains a release gate).
+- [x] Owner-approved private access, legacy-consent backfill, symmetric blocking, and moderation/report workflows (migration/API tests).
 - [x] Authenticated, size/type validated image uploads and protected reads (API tests; video remains planned).
 - [x] Server-enforced admin roles, deny by default, transactional audit log (API and Chromium tests; external tamper-evident retention pending).
 - [ ] Abuse limits for login/signup/recovery; production trusted proxy configuration.
-- [ ] TLS and explicit CORS; security headers; health/readiness endpoints.
+- [x] Explicit production HTTPS/CORS validation, security headers and schema-aware health endpoints (actual HTTPS deployment remains unapproved).
 - [x] Migrations, PostgreSQL integration checks, CI definition, local deployment configuration (hosted CI and production operations unverified).
 - [ ] Rotate all historically exposed database/JWT/provider credentials (owner action).
 - [ ] Review dependency vulnerabilities, secret scanning, backup restoration, log redaction.

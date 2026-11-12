@@ -1,6 +1,7 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Alert,
   Clipboard,
   FlatList,
@@ -80,6 +81,11 @@ export default function ChatScreen({ route, navigation }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [connectionEpoch, setConnectionEpoch] = useState(0);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') setConnectionEpoch(current => current + 1); });
+    return () => subscription.remove();
+  }, []);
   const [socketState, setSocketState] = useState<'connecting' | 'live' | 'fallback'>('connecting');
 
   const flatListRef = useRef<FlatList>(null);
@@ -99,7 +105,7 @@ export default function ChatScreen({ route, navigation }: any) {
         setLastSyncedAt(new Date());
         refreshUnread();
       } catch (error) {
-        console.log('Chat fetch error', error);
+        console.log('Chat fetch error');
         if (mode !== 'silent') {
           Alert.alert('Chat Error', 'Could not load this conversation.');
         }
@@ -167,7 +173,7 @@ export default function ChatScreen({ route, navigation }: any) {
             setMessages([]);
           }
         } catch (error) {
-          console.log('Chat socket parse error', error);
+          console.log('Chat socket parse error');
         }
       };
 
@@ -180,6 +186,7 @@ export default function ChatScreen({ route, navigation }: any) {
       };
 
       const interval = setInterval(() => {
+        if (AppState.currentState !== 'active') return;
         if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }));
         // Reconcile even with a live socket: events are process-local and may be dropped.
         fetchMessages('silent');
@@ -192,7 +199,7 @@ export default function ChatScreen({ route, navigation }: any) {
           socketRef.current = null;
         }
       };
-    }, [fetchMessages])
+    }, [fetchMessages, connectionEpoch])
   );
 
   const sendMessage = useCallback(
@@ -291,7 +298,7 @@ export default function ChatScreen({ route, navigation }: any) {
         { headers: { Authorization: `Bearer ${userToken}` } }
       );
     } catch (error) {
-      console.log('Reaction error', error);
+      console.log('Reaction error');
       fetchMessages('silent');
     }
   };

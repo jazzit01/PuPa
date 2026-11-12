@@ -1,7 +1,7 @@
 import Image from './MediaImage';
 import PostVideo from './PostVideo';
 import React, { useRef, useState } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, TouchableWithoutFeedback, Animated } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, TouchableWithoutFeedback, Animated, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GraduationCap, BadgeCheck, Sparkles } from 'lucide-react-native';
 import { API_URL } from '../config';
@@ -22,6 +22,9 @@ interface PostCardProps {
   shoutouts: number;
   isLiked: boolean;
   isSaved?: boolean;
+  myReaction?: string | null;
+  reactionCounts?: Record<string, number>;
+  onReact?: (reaction: string | null) => void | Promise<void>;
   hasImage: boolean;
   imageUrl?: string;
   videoUrl?: string;
@@ -42,7 +45,9 @@ interface PostCardProps {
   onSave?: () => void;
 }
 
+const REACTIONS: Record<string, string> = { like: '❤️', fire: '🔥', laugh: '😂', celebrate: '🎉', support: '🤝', sad: '😢' };
 export default function PostCard(props: PostCardProps) {
+  const [reactionMenu, setReactionMenu] = useState(false);
   const lastTap = useRef<number>(0);
   const [showHeart, setShowHeart] = useState(false);
   const heartScale = useRef(new Animated.Value(0)).current;
@@ -168,11 +173,23 @@ export default function PostCard(props: PostCardProps) {
         </View>
       )}
 
+      {props.reactionCounts && Object.keys(props.reactionCounts).some(key => key !== 'like') && <Text style={{ color: '#536c60', paddingBottom: 8 }}>{Object.entries(props.reactionCounts).map(([key, count]) => `${REACTIONS[key] || '❤️'} ${count}`).join('  ')}</Text>}
+      <Modal visible={reactionMenu} transparent animationType="fade" onRequestClose={() => setReactionMenu(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 24 }}>
+          <View accessibilityViewIsModal style={{ padding: 24, backgroundColor: '#fff', borderRadius: 20 }}>
+            <Text style={{ fontSize: 20, fontWeight: '700', marginBottom: 20 }}>React to this post</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{Object.entries(REACTIONS).map(([key, emoji]) => <TouchableOpacity key={key} accessibilityRole="button" accessibilityLabel={key} onPress={() => { setReactionMenu(false); props.onReact?.(key); }} style={{ padding: 12, borderRadius: 12, backgroundColor: key === props.myReaction ? '#d7efe4' : '#f4f7f5' }}><Text style={{ fontSize: 28 }}>{emoji}</Text></TouchableOpacity>)}</View>
+            <TouchableOpacity onPress={() => { setReactionMenu(false); props.onReact?.(null); }}><Text style={{ paddingVertical: 18, color: '#9e4133' }}>Remove reaction</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setReactionMenu(false)}><Text style={{ color: '#007367', fontWeight: '700', paddingVertical: 12 }}>Cancel</Text></TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.iconBtn} onPress={props.onPraise}>
-          <Ionicons name={props.isLiked ? "heart" : "heart-outline"} size={26} color={props.isLiked ? "#E91E63" : "#333"} />
+        <TouchableOpacity style={styles.iconBtn} onPress={props.onPraise} onLongPress={() => props.onReact && setReactionMenu(true)} accessibilityLabel="Praise post; hold to choose a reaction">
+          {props.myReaction && props.myReaction !== 'like' ? <Text style={{ fontSize: 24 }}>{REACTIONS[props.myReaction]}</Text> : <Ionicons name={props.isLiked ? "heart" : "heart-outline"} size={26} color={props.isLiked ? "#E91E63" : "#333"} />}
           {props.likes > 0 && <Text style={[styles.count, props.isLiked && {color: '#E91E63'}]}>{props.likes}</Text>}
         </TouchableOpacity>
+        {props.onReact && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Choose a reaction" style={styles.iconBtn} onPress={() => setReactionMenu(true)}><Ionicons name="happy-outline" size={23} color="#536c60" /></TouchableOpacity>}
         <TouchableOpacity style={styles.iconBtn} onPress={props.onComment}>
           <Ionicons name="chatbubble-outline" size={24} color="#333" />
           {props.comments > 0 && <Text style={styles.count}>{props.comments}</Text>}

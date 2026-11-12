@@ -29,6 +29,13 @@ services:
       dockerfile: backend/Dockerfile
     environment: *backend-env
     ports: [127.0.0.1:8000:8000]
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=256m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 2.0
     volumes: [wson-media:/app/uploads]
     depends_on:
       migrate: {condition: service_completed_successfully}

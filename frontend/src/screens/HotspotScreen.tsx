@@ -103,7 +103,7 @@ export default function HotspotScreen() {
         setTimeout(() => focusHotspot(nextHotspots[0]), 150);
       }
     } catch (error) {
-      console.log('Hotspot fetch error', error);
+      console.log('Hotspot fetch error');
       setLoadError('We could not load hotspot activity right now.');
     } finally {
       setLoading(false);

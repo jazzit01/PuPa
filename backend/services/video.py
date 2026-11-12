@@ -44,3 +44,21 @@ def encode_video(raw, destination):
     except (subprocess.SubprocessError, ValueError, KeyError, OSError, json.JSONDecodeError):
         destination.unlink(missing_ok=True)
         raise HTTPException(415, 'Use a valid MP4/MOV video up to 8 seconds and 1080p')
+
+
+# Reject excess work before reading/spooling an authenticated video body.
+# Bounded workers protect API responsiveness and memory; callers can retry later.
+import asyncio
+from contextlib import asynccontextmanager
+_processing_slots = asyncio.Semaphore(2)
+
+
+@asynccontextmanager
+async def video_processing_slot():
+    if _processing_slots.locked():
+        raise HTTPException(429, 'Video processing is busy. Please retry shortly.', headers={'Retry-After': '10'})
+    await _processing_slots.acquire()
+    try:
+        yield
+    finally:
+        _processing_slots.release()

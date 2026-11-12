@@ -61,8 +61,11 @@ def accept(requester_id: int, db: Session = Depends(get_db), user: User = Depend
     row = db.get(FollowRequest, (requester_id, user.id))
     if not row:
         raise HTTPException(404, 'Request not found')
-    if not db.get(Follow, (requester_id, user.id)):
-        db.add(Follow(follower_id=requester_id, followed_id=user.id))
+    relationship = db.get(Follow, (requester_id, user.id))
+    if relationship:
+        relationship.private_access_granted = True
+    else:
+        db.add(Follow(follower_id=requester_id, followed_id=user.id, private_access_granted=True))
     db.delete(row)
     db.commit()
     return {'status': 'accepted'}
@@ -83,7 +86,8 @@ def report(payload: ReportInput, db: Session = Depends(get_db), user: User = Dep
         from routers.community import require_entry
         require_entry(db, user, payload.target_id)
     else:
-        require_user(db, user, payload.target_id)
+        if not db.get(User, payload.target_id):
+            raise HTTPException(404, 'User not found')
     throttle(db, 'report-create', str(user.id), 20, 3600)
     previous = db.query(Report).filter(Report.reporter_id == user.id, Report.target_type == payload.target_type,
         Report.target_id == payload.target_id, Report.status == 'open').first()

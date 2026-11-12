@@ -14,3 +14,8 @@ Public deployment and live payments require explicit user approval. No billing o
 - [ ] Admin bootstrap/role grants reviewed; audit retention defined; no self-granted roles.
 - [ ] Introduction remains free; no live billing, automatic charges, or payment-based verification.
 - [ ] Explicit public deployment approval received.
+
+- [ ] Review the migration consent queue with private-account owners; do not treat legacy follows as approval.
+- [ ] Resolve/review the remaining lower-severity mobile build-tool advisories; preserve the tested SDK/Metro adapter until a reviewed upstream upgrade replaces it.
+- [ ] Configure native application identifiers and appropriately restricted map-provider keys; verify on actual Android/iOS devices.
+- [ ] Approve a retention/erasure process for deactivated accounts and removed content; retained records are not permanent-erasure claims.

@@ -5,10 +5,10 @@ import { Home, Search, Plus, MapPin, User } from 'lucide-react-native'; // <--- 
 
 // Import Screens
 import HomeScreen from '../screens/HomeScreen';
-import ExploreScreen from '../screens/ExploreScreen';
-import CreatePostScreen from '../screens/CreatePostScreen';
-import HotspotScreen from '../screens/HotspotScreen';
-import ProfileScreen from '../screens/ProfileScreen';
+
+
+
+
 
 const Tab = createBottomTabNavigator();
 
@@ -45,7 +45,7 @@ export default function TabNavigator() {
       {/* 2. EXPLORE */}
       <Tab.Screen 
         name="Explore" 
-        component={ExploreScreen} 
+        getComponent={() => require('../screens/ExploreScreen').default}
         options={{
           tabBarIcon: ({ color, size }) => <Search color={color} size={28} />,
         }}
@@ -54,7 +54,7 @@ export default function TabNavigator() {
       {/* 3. CREATE (Floating Button) */}
       <Tab.Screen 
         name="Create" 
-        component={CreatePostScreen} 
+        getComponent={() => require('../screens/CreatePostScreen').default}
         options={{
           tabBarIcon: ({ focused }) => (
             <View style={{
@@ -74,7 +74,7 @@ export default function TabNavigator() {
       {/* 4. HOTSPOT */}
       <Tab.Screen 
         name="Hotspot" 
-        component={HotspotScreen} 
+        getComponent={() => require('../screens/HotspotScreen').default}
         options={{
           tabBarIcon: ({ color, size }) => <MapPin color={color} size={28} />,
         }}
@@ -83,7 +83,7 @@ export default function TabNavigator() {
       {/* 5. PROFILE */}
       <Tab.Screen 
         name="Profile" 
-        component={ProfileScreen} 
+        getComponent={() => require('../screens/ProfileScreen').default}
         options={{
           tabBarIcon: ({ color, size }) => <User color={color} size={28} />,
         }}

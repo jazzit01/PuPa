@@ -26,7 +26,7 @@ export default function FollowListScreen({ route, navigation }: any) {
       });
       setUsers(res.data);
     } catch (error) {
-      console.log("Error fetching users", error);
+      console.log("Error fetching users");
     } finally {
       setLoading(false);
     }

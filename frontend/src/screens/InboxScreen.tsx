@@ -39,7 +39,7 @@ export default function InboxScreen({ navigation }: any) {
       });
       setConversations(response.data || []);
     } catch (error) {
-      console.log('Inbox error', error);
+      console.log('Inbox error');
       if (mode !== 'silent') {
         Alert.alert('Inbox Error', 'Could not load your conversations.');
       }

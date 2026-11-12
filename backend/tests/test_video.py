@@ -79,3 +79,24 @@ def test_total_chunked_body_limit_returns_413(api):
             yield b'x' * (1024 * 1024)
     response = client.post('/posts/upload-video', headers={**alice, 'Content-Type': 'multipart/form-data; boundary=not-a-real-form'}, content=chunks())
     assert response.status_code == 413
+
+
+def test_video_concurrency_is_bounded_and_slots_release_after_failure():
+    import asyncio
+    from fastapi import HTTPException
+    from services.video import video_processing_slot
+    async def exercise():
+        try:
+            async with video_processing_slot():
+                async with video_processing_slot():
+                    with pytest.raises(HTTPException) as error:
+                        async with video_processing_slot():
+                            raise AssertionError('Excess video processing must not start')
+                    assert error.value.status_code == 429
+                    raise RuntimeError('Simulated decoder failure')
+        except RuntimeError:
+            pass
+        async with video_processing_slot():
+            async with video_processing_slot():
+                pass
+    asyncio.run(exercise())

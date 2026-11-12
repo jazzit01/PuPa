@@ -60,7 +60,7 @@ export default function NotificationsScreen({ navigation }: any) {
       });
       setNotifications(response.data || []);
     } catch (error) {
-      console.log('Notifications error', error);
+      console.log('Notifications error');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -85,7 +85,7 @@ export default function NotificationsScreen({ navigation }: any) {
           { headers: { Authorization: `Bearer ${userToken}` } }
         );
       } catch (error) {
-        console.log('Mark single notification read failed', error);
+        console.log('Mark single notification read failed');
       }
       refreshUnread();
     }
@@ -109,7 +109,7 @@ export default function NotificationsScreen({ navigation }: any) {
       setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
       refreshUnread();
     } catch (error) {
-      console.log('Mark all read error', error);
+      console.log('Mark all read error');
     }
   };
 

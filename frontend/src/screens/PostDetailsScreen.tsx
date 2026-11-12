@@ -1,3 +1,4 @@
+import { usePostReaction } from '../hooks/usePostReaction';
 import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
@@ -44,13 +45,15 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       });
       setComments(commentsRes.data);
     } catch (error) {
-      console.log("Error loading post", error);
+      console.log("Error loading post");
       Alert.alert("Error", "Could not load post details.");
       navigation.goBack();
     } finally {
       setLoading(false);
     }
   };
+
+  const handleReaction = usePostReaction(fetchData);
 
   useEffect(() => {
       if (postId) {
@@ -143,7 +146,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
 
   const handleOptions = () => {
     if (!post) return;
-    const isOwner = userData?.username === post.owner?.username;
+    const isOwner = String(userData?.user_id) === String(post.owner?.id);
     if (isOwner) {
       Alert.alert("Options", "", [
         { 
@@ -229,6 +232,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             comments={post.comments_count}
             shoutouts={post.shoutouts_count}
             isLiked={post.is_liked}
+        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => handleReaction(post.id, reaction)}
             isSaved={post.is_saved}
             videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
         hasImage={!!post.image_url}

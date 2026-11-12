@@ -55,6 +55,8 @@ def test_community_validation_catalogs_unique_reviews_and_free_offers(api):
     assert client.post('/community/entries', headers=bob, json=review).status_code == 409
     with factory() as db:
         assert db.query(CommunityEntry).count() == 1
+    event = client.post('/community/entries', headers=bob, json={**base, 'kind': 'event', 'starts_at': '2026-12-01T18:30:00+05:30'})
+    assert event.status_code == 201 and event.json()['starts_at'] == '2026-12-01T13:00:00+00:00'
     assert client.post('/admin/api/catalog', headers=alice, json={'kind': 'college', 'name': 'pune college', 'reason': 'Duplicate test'}).status_code == 409
     assert client.get('/community/catalog?kind=college').json()[0]['id'] == ids['college']
     client.put(f'/admin/api/catalog/{ids["college"]}', headers=alice, json={'kind': 'college', 'name': 'Pune college', 'is_active': False, 'reason': 'Archived catalog'})

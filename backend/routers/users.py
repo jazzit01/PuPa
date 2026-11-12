@@ -1,7 +1,8 @@
+from services.policy import accepted_follow_clause
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from sqlalchemy import or_, func
+from sqlalchemy import or_, func, exists, select
 from collections import Counter
 import re
 from datetime import datetime, timedelta
@@ -57,7 +58,7 @@ def build_topics_catalog(db: Session, current_user: User):
     topic_counts = {item["name"].replace("#", ""): item["count"] for item in get_topic_counts(db, current_user, days=30, limit=50)}
 
     catalog = []
-    for topic in PREDEFINED_TOPICS:
+    for topic in set(PREDEFINED_TOPICS) | set(topic_counts) | followed_topics:
         catalog.append({
             "name": f"#{topic}",
             "count": topic_counts.get(topic, 0),
@@ -99,8 +100,8 @@ async def toggle_topic_follow(
     current_user: User = Depends(get_current_user)
 ):
     normalized = normalize_topic_name(topic_name)
-    if normalized not in PREDEFINED_TOPICS:
-        raise HTTPException(status_code=400, detail="Topic is not available")
+    if not re.fullmatch(r"\w{1,40}", normalized):
+        raise HTTPException(status_code=422, detail="Use a topic of 1 to 40 letters, numbers or underscores")
 
     existing = db.query(TopicFollow).filter(
         TopicFollow.user_id == current_user.id,
@@ -112,6 +113,8 @@ async def toggle_topic_follow(
         db.commit()
         return {"status": "unfollowed", "topic": f"#{normalized}"}
 
+    if db.query(TopicFollow).filter(TopicFollow.user_id == current_user.id).count() >= 100:
+        raise HTTPException(409, "You can follow at most 100 topics")
     db.add(TopicFollow(user_id=current_user.id, topic_name=normalized))
     db.commit()
     return {"status": "followed", "topic": f"#{normalized}"}
@@ -122,7 +125,7 @@ async def get_discovery_overview(
     current_user: User = Depends(get_current_user)
 ):
     followed_ids = {
-        followed_id for (followed_id,) in db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id).all()
+        followed_id for (followed_id,) in db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id, accepted_follow_clause()).all()
     }
 
     college_counts = db.query(
@@ -131,7 +134,8 @@ async def get_discovery_overview(
     ).filter(
         visible_user_clause(current_user.id),
         User.college_name != None,
-        User.user_type != "partner"
+        User.user_type != "partner",
+        ~exists(select(UserSettings.user_id).where(UserSettings.user_id == User.id, UserSettings.show_college_public == False))
     ).group_by(User.college_name).order_by(func.count(User.id).desc()).all()
 
     related_colleges = []
@@ -144,7 +148,7 @@ async def get_discovery_overview(
     candidate_users = db.query(User).filter(visible_user_clause(current_user.id)).filter(
         User.id != current_user.id,
         User.user_type != "partner"
-    ).all()
+    ).order_by(User.id.desc()).limit(500).all()
 
     suggested_users = []
     for user in candidate_users:
@@ -152,9 +156,9 @@ async def get_discovery_overview(
             continue
 
         score = 0
-        if current_user.college_name and user.college_name == current_user.college_name:
+        if current_user.college_name and user.public_college_name == current_user.college_name:
             score += 120
-        if user.college_name in related_colleges:
+        if user.public_college_name in related_colleges:
             score += 60
         if user.profile_image_url:
             score += 12
@@ -268,8 +272,8 @@ async def get_all_users(db: Session = Depends(get_db), current_user: User = Depe
 async def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     settings = get_or_create_user_settings(db, current_user.id)
     post_count = visible_posts(db, current_user).filter(Post.user_id == current_user.id).count()
-    follower_count = db.query(Follow).filter(Follow.followed_id == current_user.id).count()
-    following_count = db.query(Follow).filter(Follow.follower_id == current_user.id).count()
+    follower_count = db.query(Follow).filter(Follow.followed_id == current_user.id, or_(not settings.is_private, Follow.private_access_granted == True)).count()
+    following_count = db.query(Follow).filter(Follow.follower_id == current_user.id, accepted_follow_clause()).count()
     my_posts = visible_posts(db, current_user).filter(Post.user_id == current_user.id).order_by(Post.created_at.desc()).all()
     
     posts_data = [pack_post(post) for post in decorate_posts(my_posts, db, current_user)]
@@ -279,6 +283,8 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
         "college": current_user.college_name, "college_name": current_user.college_name,
         "bio": current_user.bio, "profile_image_url": current_user.profile_image_url,
         "user_type": current_user.user_type,
+        "partner_details": current_user.partner_details,
+        "address": current_user.address if current_user.user_type == "partner" else None,
         "is_verified_partner": current_user.is_verified_partner,
         "selected_plan": current_user.selected_plan,
         "onboarding_complete": current_user.onboarding_complete,
@@ -305,6 +311,10 @@ async def update_my_settings(
     settings = get_or_create_user_settings(db, current_user.id)
 
     if payload.is_private is not None:
+        if payload.is_private and not settings.is_private:
+            for relationship in db.query(Follow).filter(Follow.followed_id == current_user.id, Follow.private_access_granted == False).all():
+                if not db.get(FollowRequest, (relationship.follower_id, current_user.id)):
+                    db.add(FollowRequest(requester_id=relationship.follower_id, target_id=current_user.id))
         settings.is_private = payload.is_private
     if payload.show_college_public is not None:
         settings.show_college_public = payload.show_college_public
@@ -353,13 +363,14 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
     settings = get_or_create_user_settings(db, user.id)
     is_self = current_user.id == user_id
     post_count = visible_posts(db, current_user).filter(Post.user_id == user_id).count()
-    follower_count = db.query(Follow).filter(Follow.followed_id == user_id).count()
-    following_count = db.query(Follow).filter(Follow.follower_id == user_id).count()
-    is_following = db.query(Follow).filter(Follow.follower_id == current_user.id, Follow.followed_id == user_id).first() is not None
-    follows_you = db.query(Follow).filter(Follow.follower_id == user_id, Follow.followed_id == current_user.id).first() is not None
+    follower_count = db.query(Follow).filter(Follow.followed_id == user_id, or_(not settings.is_private, Follow.private_access_granted == True)).count()
+    following_count = db.query(Follow).filter(Follow.follower_id == user_id, accepted_follow_clause()).count()
+    relationship = db.get(Follow, (current_user.id, user_id))
+    is_following = bool(relationship and (not settings.is_private or relationship.private_access_granted))
+    follows_you = db.query(Follow).filter(Follow.follower_id == user_id, Follow.followed_id == current_user.id, accepted_follow_clause()).first() is not None
     can_view_full_profile = is_self or (not settings.is_private) or is_following
     can_show_college = is_self or settings.show_college_public or is_following
-    can_message = is_self or settings.allow_message_requests or is_following or follows_you
+    can_message = is_self or settings.allow_message_requests or follows_you
 
     posts = visible_posts(db, current_user).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all() if can_view_full_profile else []
     posts_data = [pack_post(post) for post in decorate_posts(posts, db, current_user)]
@@ -369,6 +380,8 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
         "college": user.college_name if can_show_college else None, "college_name": user.college_name if can_show_college else None,
         "bio": user.bio, "profile_image_url": user.profile_image_url,
         "user_type": user.user_type,
+        "partner_details": user.partner_details if can_view_full_profile else None,
+        "address": user.address if user.user_type == "partner" and can_view_full_profile else None,
         "is_verified_partner": user.is_verified_partner,
         "selected_plan": user.selected_plan,
         "is_following": is_following,
@@ -386,44 +399,40 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
 @router.get("/{user_id}/followers")
 async def get_followers(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     require_profile_access(db, current_user, user_id)
-    followers = db.query(User).filter(visible_user_clause(current_user.id)).join(Follow, Follow.follower_id == User.id).filter(Follow.followed_id == user_id).all()
+    settings = db.get(UserSettings, user_id)
+    followers = db.query(User).filter(visible_user_clause(current_user.id)).join(Follow, Follow.follower_id == User.id).filter(Follow.followed_id == user_id, or_(not (settings and settings.is_private), Follow.private_access_granted == True)).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in followers]
 
 @router.get("/{user_id}/following")
 async def get_following(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     require_profile_access(db, current_user, user_id)
-    following = db.query(User).filter(visible_user_clause(current_user.id)).join(Follow, Follow.followed_id == User.id).filter(Follow.follower_id == user_id).all()
+    following = db.query(User).filter(visible_user_clause(current_user.id)).join(Follow, Follow.followed_id == User.id).filter(Follow.follower_id == user_id, accepted_follow_clause()).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in following]
 
 # --- 4. FOLLOW ---
 @router.post("/{user_id}/follow")
 async def toggle_follow(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    if user_id == current_user.id: raise HTTPException(status_code=400, detail="Cannot follow self")
-    
+    if user_id == current_user.id: raise HTTPException(400, 'Cannot follow yourself')
     target = require_user(db, current_user, user_id)
-    existing = db.query(Follow).filter(Follow.follower_id==current_user.id, Follow.followed_id==user_id).first()
-    if existing:
-        db.delete(existing)
-        db.commit()
-        return {"status": "unfollowed"}
-    
     settings = db.get(UserSettings, target.id)
-    if settings and settings.is_private:
+    private = bool(settings and settings.is_private)
+    existing = db.get(Follow, (current_user.id, user_id))
+    if existing and (not private or existing.private_access_granted):
+        db.delete(existing); db.commit()
+        return {'status': 'unfollowed'}
+    if private:
         pending = db.get(FollowRequest, (current_user.id, user_id))
         if pending:
-            db.delete(pending)
-            db.commit()
-            return {"status": "request_cancelled"}
-        if not pending:
-            db.add(FollowRequest(requester_id=current_user.id, target_id=user_id))
-            db.commit()
-        return {"status": "requested"}
+            db.delete(pending); db.commit()
+            return {'status': 'request_cancelled'}
+        db.add(FollowRequest(requester_id=current_user.id, target_id=user_id))
+        db.commit()
+        return {'status': 'requested'}
     db.query(FollowRequest).filter(FollowRequest.requester_id == current_user.id, FollowRequest.target_id == user_id).delete()
-    new_follow = Follow(follower_id=current_user.id, followed_id=user_id)
-    db.add(new_follow)
-    db.add(Notification(type="follow", receiver_id=user_id, sender_id=current_user.id))
+    db.add(Follow(follower_id=current_user.id, followed_id=user_id))
+    db.add(Notification(type='follow', receiver_id=user_id, sender_id=current_user.id))
     db.commit()
-    return {"status": "followed"}
+    return {'status': 'followed'}
 
 # --- 5. UPDATE PROFILE (Corrected with Username) ---
 @router.put("/me")
@@ -435,18 +444,23 @@ async def update_user_me(
     validate_media_reference(db, current_user, user_update.profile_image_url)
     # Username check
     if user_update.username and user_update.username != current_user.username:
-        existing = db.query(User).filter(visible_user_clause(current_user.id)).filter(func.lower(User.username) == user_update.username.lower()).first()
+        existing = db.query(User).filter(func.lower(User.username) == user_update.username.lower()).first()
         if existing: raise HTTPException(status_code=400, detail="Username already taken")
         current_user.username = user_update.username.lower()
 
-    if user_update.full_name: current_user.full_name = user_update.full_name
-    if user_update.bio: current_user.bio = user_update.bio
-    if user_update.profile_image_url: current_user.profile_image_url = user_update.profile_image_url
-    if user_update.college_name: current_user.college_name = user_update.college_name
-    if user_update.partner_details: current_user.partner_details = user_update.partner_details
-    
-    db.commit()
-    db.refresh(current_user)
+    if 'address' in user_update.model_fields_set and current_user.user_type != 'partner':
+        raise HTTPException(403, 'Business address requires a partner account')
+    for name in ('bio', 'profile_image_url', 'college_name', 'partner_details', 'address'):
+        if name in user_update.model_fields_set:
+            setattr(current_user, name, getattr(user_update, name) or None)
+    if user_update.full_name is not None:
+        current_user.full_name = user_update.full_name
+    from sqlalchemy.exc import IntegrityError
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, 'Username is already registered')
     return {"status": "updated", "username": current_user.username}
 
 @router.put("/password")

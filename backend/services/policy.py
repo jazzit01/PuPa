@@ -23,9 +23,9 @@ def basic_post_clause(post, viewer_id, public_only=False):
     allowed = ~private
     if not public_only:
         follows = exists(select(Follow.follower_id).where(
-            Follow.follower_id == viewer_id, Follow.followed_id == post.user_id))
+            Follow.follower_id == viewer_id, Follow.followed_id == post.user_id, Follow.private_access_granted == True))
         allowed = or_(allowed, post.user_id == viewer_id, follows)
-    return and_(post.is_hidden == False,
+    return and_(post.is_hidden == False, post.is_deleted == False,
         exists(select(owner.id).where(owner.id == post.user_id, owner.is_active == True)),
         ~blocked_clause(viewer_id, post.user_id), allowed)
 
@@ -61,10 +61,17 @@ def require_user(db, viewer, user_id):
 def require_profile_access(db, viewer, user_id):
     user = require_user(db, viewer, user_id)
     settings = db.get(UserSettings, user_id)
-    if user_id != viewer.id and settings and settings.is_private and not db.get(Follow, (viewer.id, user_id)):
+    relationship = db.get(Follow, (viewer.id, user_id))
+    if user_id != viewer.id and settings and settings.is_private and not (relationship and relationship.private_access_granted):
         raise HTTPException(404, 'Profile not found')
     return user
 
 
 def public_college(user):
     return user.public_college_name
+
+
+def accepted_follow_clause():
+    """Public relationships are accepted; private access needs an explicit owner grant."""
+    return or_(Follow.private_access_granted == True, ~exists(select(UserSettings.user_id).where(
+        UserSettings.user_id == Follow.followed_id, UserSettings.is_private == True)))

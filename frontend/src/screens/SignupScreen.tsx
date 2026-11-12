@@ -1,3 +1,4 @@
+import { useCatalog } from '../hooks/useCatalog';
 import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
@@ -19,6 +20,8 @@ const CATEGORY_LIST = ["Food & Cafe", "Stationery & Books", "Hostel & PG", "Hang
 const GENDER_LIST = ["Male", "Female", "Other", "Prefer not to say"];
 
 export default function SignupScreen({ navigation }: Props) {
+  const colleges = useCatalog('college');
+  const categories = useCatalog('category');
   const [loading, setLoading] = useState(false);
   const [isPartnerMode, setIsPartnerMode] = useState(false);
 
@@ -175,8 +178,8 @@ export default function SignupScreen({ navigation }: Props) {
     setModalVisible(false);
   };
   const getListData = () => {
-    if (modalType === 'college') return COLLEGE_LIST;
-    if (modalType === 'category') return CATEGORY_LIST;
+    if (modalType === 'college') return colleges.length ? [...colleges.map(item => item.name), 'Other'] : COLLEGE_LIST;
+    if (modalType === 'category') return categories.length ? [...new Set([...categories.map(item => item.name), 'College'])] : CATEGORY_LIST;
     return GENDER_LIST;
   };
 

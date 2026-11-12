@@ -37,14 +37,14 @@ export default function CommunityScreen({ navigation, route }: any) {
     const version = append ? generation.current : ++generation.current;
     setLoading(true);
     try {
-      const params = new URLSearchParams({ limit: '30', ...(kind ? { kind } : {}), ...(college ? { college_id: String(college) } : {}), ...(query ? { q: query } : {}), ...(route.params?.placeId ? { place_id: String(route.params.placeId) } : {}), ...(before ? { before_id: String(before) } : {}) });
+      const params = new URLSearchParams({ limit: '30', ...(route.params?.authorId ? { author_id: String(route.params.authorId) } : {}), ...(kind ? { kind } : {}), ...(college ? { college_id: String(college) } : {}), ...(query ? { q: query } : {}), ...(route.params?.placeId ? { place_id: String(route.params.placeId) } : {}), ...(before ? { before_id: String(before) } : {}) });
       const result = await axios.get(`${API_URL}/community/entries?${params}`, { headers: { Authorization: `Bearer ${userToken}` } });
       if (version !== generation.current) return;
       setEntries((current) => append ? [...current, ...result.data.filter((entry: CommunityEntry) => !current.some((item) => item.id === entry.id))] : result.data);
       setHasMore(result.data.length === 30);
     } catch { Alert.alert('Campus & local', 'Could not load community posts.'); }
     finally { if (version === generation.current) setLoading(false); }
-  }, [kind, college, query, userToken, route.params?.placeId]);
+  }, [kind, college, query, userToken, route.params?.placeId, route.params?.authorId]);
   useFocusEffect(useCallback(() => { load(); return () => { generation.current += 1; }; }, [load]));
   useEffect(() => {
     Promise.all([axios.get(`${API_URL}/community/catalog`, options), axios.get(`${API_URL}/community/config`)]).then(([a, b]) => { setCatalog(a.data); setBanner(b.data.banner_message); setPublishing(b.data.community_posting_enabled); }).catch(() => {});

@@ -58,7 +58,7 @@ export default function SettingsScreen({ navigation, route }: any) {
       setProfile(profileRes.data);
       setSettings(settingsRes.data);
     } catch (error) {
-      console.log('Settings load error', error);
+      console.log('Settings load error');
       Alert.alert('Error', 'Could not load your settings.');
     } finally {
       setScreenLoading(false);
@@ -82,7 +82,7 @@ export default function SettingsScreen({ navigation, route }: any) {
       );
       setSettings(response.data);
     } catch (error) {
-      console.log('Settings update error', error);
+      console.log('Settings update error');
       setSettings((prev) => ({ ...prev, [key]: previous }));
       Alert.alert('Error', 'Could not update this setting.');
     } finally {

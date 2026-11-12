@@ -1,3 +1,4 @@
+import { usePostReaction } from '../hooks/usePostReaction';
 import Image from '../components/MediaImage';
 import React, { useState, useCallback } from 'react';
 import {
@@ -93,13 +94,15 @@ export default function ExploreScreen() {
       setTrendingPosts(postsRes.data.trending_posts || []);
       setLatestPosts(postsRes.data.latest_posts || []);
     } catch (error) {
-      console.log('Explore discovery error', error);
+      console.log('Explore discovery error');
       setLoadError('We could not load discovery right now.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, [userToken]);
+
+  const handleReaction = usePostReaction(fetchExplore);
 
   useFocusEffect(
     useCallback(() => {
@@ -125,7 +128,7 @@ export default function ExploreScreen() {
       });
       setSearchResults(response.data || { people: [], topics: [], colleges: [], businesses: [] });
     } catch (error) {
-      console.log('Explore search error', error);
+      console.log('Explore search error');
     } finally {
       setSearching(false);
     }
@@ -294,7 +297,7 @@ export default function ExploreScreen() {
   };
 
   const handleOptions = (post: any) => {
-    const isOwner = userData?.username === post.owner?.username;
+    const isOwner = String(userData?.user_id) === String(post.owner?.id);
     if (isOwner) {
       Alert.alert('Options', '', [
         { text: 'Delete', style: 'destructive', onPress: () => handleDelete(post.id) },
@@ -359,6 +362,7 @@ export default function ExploreScreen() {
         comments={post.comments_count}
         shoutouts={post.shoutouts_count}
         isLiked={post.is_liked}
+        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => handleReaction(post.id, reaction)}
         isSaved={post.is_saved}
         videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
         hasImage={!!post.image_url}

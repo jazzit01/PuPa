@@ -75,7 +75,7 @@ def require_entry(db, user, entry_id):
 
 def utc(value):
     if value is None: return None
-    return (value if value.tzinfo else value.replace(tzinfo=timezone.utc)).isoformat()
+    return (value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)).isoformat()
 
 
 def pack_entries(entries, db):
@@ -113,10 +113,11 @@ def catalog(kind: Literal['college', 'category', 'place'] | None = None, q: str 
 
 
 @router.get('/entries')
-def entries(kind: Kind | None = None, college_id: int | None = Query(None, gt=0), category_id: int | None = Query(None, gt=0),
+def entries(author_id: int | None = Query(None, gt=0), kind: Kind | None = None, college_id: int | None = Query(None, gt=0), category_id: int | None = Query(None, gt=0),
     place_id: int | None = Query(None, gt=0), q: str = Query('', max_length=100), before_id: int | None = Query(None, gt=0),
     limit: int = Query(30, ge=1, le=50), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     query = entries_query(db, user)
+    if author_id: query = query.filter(CommunityEntry.user_id == author_id)
     if kind: query = query.filter(CommunityEntry.kind == kind)
     if college_id: query = query.filter(CommunityEntry.college_id == college_id)
     if category_id: query = query.filter(CommunityEntry.category_id == category_id)

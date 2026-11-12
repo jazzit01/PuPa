@@ -40,6 +40,8 @@ jobs:
           alembic -c backend/alembic.ini check
       - run: playwright install --with-deps chromium
       - run: python backend/tests/admin_browser_smoke.py
+      - run: docker build -f backend/Dockerfile -t wson-api:ci .
+      - run: python backend/tests/container_smoke.py --image wson-api:ci
   mobile:
     runs-on: ubuntu-latest
     defaults:

@@ -1,3 +1,4 @@
+import { useCatalog } from '../hooks/useCatalog';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import axios from 'axios';
@@ -5,6 +6,7 @@ import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 export default function OnboardingScreen() {
   const { userToken, refreshOnboarding, logout } = useAuth();
+  const colleges = useCatalog('college');
   const [college, setCollege] = useState('');
   const [topics, setTopics] = useState<string[]>([]);
   const [available, setAvailable] = useState<string[]>([]);
@@ -26,6 +28,7 @@ export default function OnboardingScreen() {
     <Text style={styles.brand}>WSON</Text><Text style={styles.title}>Find your corner of Pune.</Text>
     <Text style={styles.help}>Choose what interests you. Your account is free, and you can change these preferences later.</Text>
     <Text style={styles.label}>Your college (optional)</Text><TextInput accessibilityLabel="College" placeholder="College name" maxLength={120} value={college} onChangeText={setCollege} style={styles.input} />
+    <View style={styles.topics}>{colleges.map(item => <TouchableOpacity key={item.id} style={[styles.chip, college === item.name && styles.selected]} onPress={() => setCollege(item.name)}><Text style={{ color: college === item.name ? '#fff' : '#00675e' }}>{item.name}</Text></TouchableOpacity>)}</View>
     <Text style={styles.label}>Topics you want to see</Text><View style={styles.topics}>
       {available.map((topic) => <TouchableOpacity key={topic} accessibilityRole="checkbox" accessibilityState={{ checked: topics.includes(topic) }} onPress={() => setTopics((current) => current.includes(topic) ? current.filter((name) => name !== topic) : [...current, topic])} style={[styles.chip, topics.includes(topic) && styles.selected]}><Text style={{ color: topics.includes(topic) ? '#fff' : '#00675e' }}>#{topic}</Text></TouchableOpacity>)}
     </View>

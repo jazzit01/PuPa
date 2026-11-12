@@ -18,7 +18,7 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
         });
         setCollegeName(response.data?.college || null);
       } catch (error) {
-        console.log('Trending college error', error);
+        console.log('Trending college error');
       }
     };
 

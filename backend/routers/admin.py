@@ -152,7 +152,7 @@ def review_post(post_id: int, db: Session = Depends(get_db), actor: User = Depen
 @router.patch('/api/posts/{post_id}/visibility')
 def visibility(post_id: int, payload: PostVisibility, db: Session = Depends(get_db), actor: User = Depends(staff)):
     post = db.get(Post, post_id)
-    if not post:
+    if not post or post.is_deleted:
         raise HTTPException(404, 'Post not found')
     before = post.is_hidden
     post.is_hidden = payload.hidden

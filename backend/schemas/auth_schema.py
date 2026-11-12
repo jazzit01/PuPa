@@ -1,12 +1,12 @@
-from pydantic import BaseModel, field_validator, Field
+from pydantic import BaseModel, field_validator, Field, EmailStr
 from typing import Optional, Literal
 from datetime import datetime, date
 
 class UserSignup(BaseModel):
-    username: str
-    email: str
+    username: str = Field(min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_.]+$")
+    email: EmailStr
     password: str
-    full_name: str
+    full_name: str = Field(min_length=1, max_length=100)
     dob: str
     gender: str
     user_type: Literal["normal", "partner"]
@@ -17,10 +17,17 @@ class UserSignup(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
 
+    @field_validator("username", "email", mode="before")
+    @classmethod
+    def normalize_identity(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
+
     @field_validator("dob")
     @classmethod
     def validate_dob(cls, value: str) -> str:
-        date.fromisoformat(value)
+        parsed = date.fromisoformat(value)
+        if parsed > date.today():
+            raise ValueError("Birth date cannot be in the future")
         return value
 
 class UserLogin(BaseModel):
@@ -45,14 +52,14 @@ class UserUpdate(BaseModel):
     # 👇 NEW FIELDS
     college_name: Optional[str] = None
     partner_details: Optional[str] = None # We will use this for "Course/Year"
-    username: Optional[str] = None
+    username: Optional[str] = Field(default=None, min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_.]+$")
 
 class UserChangePassword(BaseModel):
     old_password: str
     new_password: str
 
 class RecoveryRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=254)
+    email: EmailStr
 
 class ForgotPasswordReset(BaseModel):
     token: str = Field(min_length=20, max_length=128)

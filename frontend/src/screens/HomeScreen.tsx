@@ -1,7 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { 
   StyleSheet, Text, View, TouchableOpacity, SafeAreaView, 
-  ScrollView, Platform, Alert, RefreshControl, ActivityIndicator, Share
+  FlatList, Platform, Alert, RefreshControl, ActivityIndicator, Share
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { Heart, MessageCircle, PenSquare, Image as ImageIcon, Sparkles } from 'lucide-react-native'; 
@@ -15,32 +15,53 @@ import { useUnread } from '../context/UnreadContext';
 
 export default function HomeScreen() {
   const { userData, userToken } = useAuth();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   
   // Get Badge Counts
   const { unreadChat, unreadNotif } = useUnread();
 
+  const [mode, setMode] = useState<'for_you' | 'following'>('for_you');
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const generation = useRef(0);
+  const pendingMore = useRef(false);
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchPosts = useCallback(async () => {
+    const request = ++generation.current;
     try {
-      const response = await axios.get(`${API_URL}/posts/feed`, {
+      const response = await axios.get(`${API_URL}/posts/feed?mode=${mode}&limit=30`, {
         headers: { Authorization: `Bearer ${userToken}` }
       });
+      if (request !== generation.current) return;
       setPosts(response.data);
+      setHasMore(response.data.length === 30);
     } catch (error) {
       console.log("Error fetching feed");
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [userToken]);
+  }, [userToken, mode]);
 
   useFocusEffect(useCallback(() => { fetchPosts(); }, [fetchPosts]));
 
   const onRefresh = () => { setRefreshing(true); fetchPosts(); };
+
+  const loadMore = async () => {
+    if (!hasMore || pendingMore.current || !posts.length) return;
+    const request = generation.current;
+    pendingMore.current = true; setLoadingMore(true);
+    try {
+      const result = await axios.get(`${API_URL}/posts/feed?mode=${mode}&limit=30&before_id=${Math.min(...posts.map(post => post.id))}`, { headers: { Authorization: `Bearer ${userToken}` } });
+      if (request !== generation.current) return;
+      setPosts(previous => [...previous, ...result.data.filter((post: any) => !previous.some(item => item.id === post.id))]);
+      setHasMore(result.data.length === 30);
+    } catch { Alert.alert('Feed', 'Could not load more posts.'); }
+    finally { pendingMore.current = false; setLoadingMore(false); }
+  };
 
   // --- HANDLERS ---
   const handlePraise = async (postId: number) => {
@@ -123,7 +144,7 @@ export default function HomeScreen() {
       ]);
     } else {
       Alert.alert("Options", "", [
-        { text: "Report", onPress: () => Alert.alert("Reported") },
+        { text: "Report", onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
         { text: "Save", onPress: () => handleSave(post.id) },
         { text: "Cancel", style: "cancel" }
       ]);
@@ -186,33 +207,10 @@ export default function HomeScreen() {
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color="#008080" /></View>
       ) : (
-        <ScrollView contentContainerStyle={styles.feed} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-          <View style={styles.heroBlock}>
-            <View style={styles.heroCopy}>
-              <View style={styles.heroBadge}>
-                <Sparkles size={14} color="#008080" />
-                <Text style={styles.heroBadgeText}>Curated Feed</Text>
-              </View>
-              <Text style={styles.heroTitle}>Text that lands. Images that travel. Feed that feels alive.</Text>
-              <Text style={styles.heroSubtitle}>
-                Followed creators, campus-adjacent voices, and verified partner posts rise first so the timeline feels intentional.
-              </Text>
-            </View>
-
-            <View style={styles.heroStats}>
-              <View style={styles.heroStatCard}>
-                <ImageIcon size={16} color="#008080" />
-                <Text style={styles.heroStatValue}>{imageCount}</Text>
-                <Text style={styles.heroStatLabel}>Photo drops</Text>
-              </View>
-              <View style={styles.heroStatCard}>
-                <PenSquare size={16} color="#008080" />
-                <Text style={styles.heroStatValue}>{textCount}</Text>
-                <Text style={styles.heroStatLabel}>Text posts</Text>
-              </View>
-            </View>
-          </View>
-
+        <FlatList data={posts} keyExtractor={post => String(post.id)} contentContainerStyle={styles.feed}
+          initialNumToRender={8} maxToRenderPerBatch={8} windowSize={7}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          ListHeaderComponent={<>
           <TouchableOpacity style={styles.composeCard} onPress={openComposer} activeOpacity={0.9}>
             <View style={styles.composeIconWrap}>
               <PenSquare size={18} color="#008080" />
@@ -227,7 +225,11 @@ export default function HomeScreen() {
           </TouchableOpacity>
 
           <View style={styles.feedIntro}>
-            <Text style={styles.feedTitle}>For You</Text>
+            <View style={{ flexDirection: 'row', gap: 24 }}>
+              {(['for_you', 'following'] as const).map(feed => <TouchableOpacity key={feed} accessibilityRole="tab" accessibilityState={{ selected: mode === feed }} onPress={() => { if (mode !== feed) { generation.current += 1; setLoading(true); setMode(feed); } }}>
+                <Text style={[styles.feedTitle, { color: mode === feed ? '#008080' : '#94A3A4' }]}>{feed === 'for_you' ? 'For You' : 'Following'}</Text>
+              </TouchableOpacity>)}
+            </View>
             <Text style={styles.feedSubtitle}>Ranked by follows, freshness, post momentum, and topics you follow.</Text>
           </View>
 
@@ -242,7 +244,8 @@ export default function HomeScreen() {
             </View>
           )}
 
-          {posts.map((post) => {
+          </>}
+          renderItem={({ item: post }) => {
             let formattedOriginal = null;
             if (post.original_post) {
                 formattedOriginal = {
@@ -296,15 +299,15 @@ export default function HomeScreen() {
                 onOptions={() => handleOptions(post)}
                 onPraise={() => handlePraise(post.id)}
                 // @ts-ignore
-                onComment={() => navigation.navigate('PostDetails', { post })}
+                onComment={() => navigation.navigate('PostDetails', { postId: post.id })}
                 onShoutout={() => handleShoutout(post.id)}
                 onShare={() => handleShare(post.content || "Check this out!")}
                 onSave={() => handleSave(post.id)}
               />
             );
-          })}
-          <View style={{height: 100}} />
-        </ScrollView>
+          }}
+          ListFooterComponent={<View style={{ padding: 24, paddingBottom: 100 }}>{loadingMore ? <ActivityIndicator color="#008080" /> : hasMore && posts.length > 0 ? <TouchableOpacity onPress={loadMore}><Text style={{ textAlign: 'center', color: '#008080', fontWeight: '700' }}>Load more posts</Text></TouchableOpacity> : null}</View>}
+        />
       )}
     </SafeAreaView>
   );

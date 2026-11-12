@@ -50,7 +50,7 @@ type DiscoverySearch = {
 
 export default function ExploreScreen() {
   const { userToken, userData } = useAuth();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
 
   const [query, setQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -303,7 +303,7 @@ export default function ExploreScreen() {
 
     Alert.alert('Options', '', [
       { text: 'Save', onPress: () => handleSave(post.id) },
-      { text: 'Report', onPress: () => Alert.alert('Reported', 'Thanks. We will review it.') },
+      { text: 'Report', onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
       { text: 'Cancel', style: 'cancel' },
     ]);
   };

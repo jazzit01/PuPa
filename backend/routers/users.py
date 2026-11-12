@@ -10,6 +10,7 @@ from database import get_db
 from models import User, Post, Follow, Like, Comment, Message, Notification, TopicFollow, UserSettings
 from services.policy import visible_user_clause, visible_posts, post_visibility_clause, require_user, require_profile_access
 from services.media import validate_media_reference
+from routers.posts import decorate_posts, pack_post
 from models import FollowRequest
 from schemas.auth_schema import UserUpdate, UserChangePassword, UserSettingsUpdate
 from routers.auth import get_current_user, verify_password, get_password_hash
@@ -320,14 +321,7 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
     following_count = db.query(Follow).filter(Follow.follower_id == current_user.id).count()
     my_posts = visible_posts(db, current_user).filter(Post.user_id == current_user.id).order_by(Post.created_at.desc()).all()
     
-    posts_data = []
-    for p in my_posts:
-        posts_data.append({
-            "id": p.id, "content": p.content, "image_url": p.image_url, "created_at": p.created_at,
-            "location_name": p.location_name, "location_lat": p.location_lat,
-            "likes_count": 0, "comments_count": 0, "shoutouts_count": 0, "is_liked": False,
-            "owner": {"username": current_user.username, "profile_image_url": current_user.profile_image_url}
-        })
+    posts_data = [pack_post(post) for post in decorate_posts(my_posts, db, current_user)]
 
     return {
         "id": current_user.id, "username": current_user.username, "full_name": current_user.full_name,
@@ -336,6 +330,7 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
         "user_type": current_user.user_type,
         "is_verified_partner": current_user.is_verified_partner,
         "selected_plan": current_user.selected_plan,
+        "onboarding_complete": current_user.onboarding_complete,
         "settings": serialize_settings(settings),
         "is_private": settings.is_private,
         "can_view_full_profile": True,
@@ -369,6 +364,36 @@ async def update_my_settings(
     db.refresh(settings)
     return serialize_settings(settings)
 
+from pydantic import BaseModel, Field
+
+
+class OnboardingInput(BaseModel):
+    college_name: str | None = Field(default=None, max_length=120)
+    topics: list[str] = Field(default_factory=list, max_length=12)
+
+
+@router.get('/me/onboarding')
+def onboarding(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return {'complete': user.onboarding_complete, 'college_name': user.college_name,
+        'topics': [name for (name,) in db.query(TopicFollow.topic_name).filter(TopicFollow.user_id == user.id)],
+        'available_topics': PREDEFINED_TOPICS}
+
+
+@router.put('/me/onboarding')
+def finish_onboarding(payload: OnboardingInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    topics = {normalize_topic_name(topic) for topic in payload.topics}
+    if not topics.issubset(PREDEFINED_TOPICS):
+        raise HTTPException(422, 'Choose topics from the available list')
+    if payload.college_name is not None:
+        user.college_name = payload.college_name.strip() or None
+    db.query(TopicFollow).filter(TopicFollow.user_id == user.id).delete(synchronize_session=False)
+    for topic in topics:
+        db.add(TopicFollow(user_id=user.id, topic_name=topic))
+    user.onboarding_complete = True
+    db.commit()
+    return {'complete': True}
+
+
 # --- 3. PUBLIC PROFILE ---
 @router.get("/{user_id}")
 async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -386,12 +411,7 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
     can_message = is_self or settings.allow_message_requests or is_following or follows_you
 
     posts = visible_posts(db, current_user).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all() if can_view_full_profile else []
-    posts_data = [{
-        "id": p.id, "content": p.content, "image_url": p.image_url, "created_at": p.created_at,
-        "location_name": p.location_name, "location_lat": p.location_lat,
-        "likes_count": 0, "comments_count": 0, "shoutouts_count": 0, "is_liked": False,
-        "owner": {"username": user.username, "profile_image_url": user.profile_image_url}
-    } for p in posts]
+    posts_data = [pack_post(post) for post in decorate_posts(posts, db, current_user)]
 
     return {
         "id": user.id, "username": user.username, "full_name": user.full_name,
@@ -401,6 +421,7 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
         "is_verified_partner": user.is_verified_partner,
         "selected_plan": user.selected_plan,
         "is_following": is_following,
+        "follow_requested": db.get(FollowRequest, (current_user.id, user_id)) is not None,
         "follows_you": follows_you,
         "is_private": settings.is_private,
         "can_view_full_profile": can_view_full_profile,
@@ -437,10 +458,16 @@ async def toggle_follow(user_id: int, db: Session = Depends(get_db), current_use
     
     settings = db.get(UserSettings, target.id)
     if settings and settings.is_private:
-        if not db.get(FollowRequest, (current_user.id, user_id)):
+        pending = db.get(FollowRequest, (current_user.id, user_id))
+        if pending:
+            db.delete(pending)
+            db.commit()
+            return {"status": "request_cancelled"}
+        if not pending:
             db.add(FollowRequest(requester_id=current_user.id, target_id=user_id))
             db.commit()
         return {"status": "requested"}
+    db.query(FollowRequest).filter(FollowRequest.requester_id == current_user.id, FollowRequest.target_id == user_id).delete()
     new_follow = Follow(follower_id=current_user.id, followed_id=user_id)
     db.add(new_follow)
     db.add(Notification(type="follow", receiver_id=user_id, sender_id=current_user.id))
@@ -457,9 +484,9 @@ async def update_user_me(
     validate_media_reference(db, current_user, user_update.profile_image_url)
     # Username check
     if user_update.username and user_update.username != current_user.username:
-        existing = db.query(User).filter(visible_user_clause(current_user.id)).filter(User.username == user_update.username).first()
+        existing = db.query(User).filter(visible_user_clause(current_user.id)).filter(func.lower(User.username) == user_update.username.lower()).first()
         if existing: raise HTTPException(status_code=400, detail="Username already taken")
-        current_user.username = user_update.username
+        current_user.username = user_update.username.lower()
 
     if user_update.full_name: current_user.full_name = user_update.full_name
     if user_update.bio: current_user.bio = user_update.bio

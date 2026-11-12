@@ -17,21 +17,21 @@ export default function PostDetailsScreen({ route, navigation }: any) {
   const initialPost = route.params?.post;
   const postId = route.params?.postId || initialPost?.id;
 
-  const [post, setPost] = useState<any>(initialPost || null);
+  const [post, setPost] = useState<any>(null);
   const [comments, setComments] = useState<any[]>([]);
   const [newComment, setNewComment] = useState('');
 
   const [replyToCommentId, setReplyToCommentId] = useState<number | null>(null);
   const [replyToUsername, setReplyToUsername] = useState<string | null>(null);
   
-  const [loading, setLoading] = useState(!initialPost); // Load if no data yet
+  const [loading, setLoading] = useState(true); // Load if no data yet
   const [sending, setSending] = useState(false);
 
   // 1. Fetch Data (Post + Comments)
   const fetchData = async () => {
     try {
-      // Only fetch post if we don't have it
-      if (!post) {
+      // Recheck server privacy even if navigation supplied a cached post.
+      {
           const postRes = await axios.get(`${API_URL}/posts/${postId}`, {
               headers: { Authorization: `Bearer ${userToken}` }
           });
@@ -174,7 +174,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       ]);
     } else {
       Alert.alert("Options", "", [
-        { text: "Report", onPress: () => Alert.alert("Reported") },
+        { text: "Report", onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
         { text: "Save", onPress: handleSave },
         { text: "Cancel", style: "cancel" }
       ]);

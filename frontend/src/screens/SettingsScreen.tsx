@@ -127,12 +127,12 @@ export default function SettingsScreen({ navigation, route }: any) {
 
   const handleDeleteAccount = () => {
     Alert.alert(
-      'Delete Account?',
-      'This permanently removes your profile, posts, and account history.',
+      'Deactivate Account?',
+      'Your account and posts will be hidden and sessions revoked. Data is retained for moderation and recovery; this does not permanently erase your history.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete Forever',
+          text: 'Deactivate',
           style: 'destructive',
           onPress: async () => {
             try {
@@ -204,6 +204,9 @@ export default function SettingsScreen({ navigation, route }: any) {
           </TouchableOpacity>
         </View>
 
+        <TouchableOpacity onPress={() => navigation.navigate('Safety')} accessibilityRole="button">
+          <Text style={styles.sectionHeader}>Safety: follow requests and blocked accounts →</Text>
+        </TouchableOpacity>
         <Text style={styles.sectionHeader}>Privacy</Text>
         <View style={styles.card}>
           <View style={styles.settingRow}>

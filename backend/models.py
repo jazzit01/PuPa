@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Date, Boolean, ForeignKey, Float, DateTime
+from sqlalchemy import Column, Integer, String, Date, Boolean, ForeignKey, Float, DateTime, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func, false
 from database import Base
@@ -121,6 +121,8 @@ class UserSettings(Base):
 
 class Message(Base):
     __tablename__ = "messages"
+    __table_args__ = (UniqueConstraint("sender_id", "client_id", name="uq_message_sender_client"),)
+    client_id = Column(String(80), nullable=True)
     id = Column(Integer, primary_key=True, index=True)
     content = Column(String, nullable=False)
     timestamp = Column(DateTime(timezone=True), server_default=func.now())

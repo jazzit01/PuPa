@@ -7,6 +7,8 @@ import { API_URL } from '../config';
 
 interface UserData { user_id: string; username: string; }
 interface AuthContextType {
+  onboardingComplete: boolean;
+  refreshOnboarding: () => Promise<void>;
   isLoading: boolean;
   userToken: string | null;
   userData: UserData | null;
@@ -18,13 +20,14 @@ const tokenKey = 'wson.accessToken';
 const nativeStorage = Platform.OS !== 'web';
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  const [onboardingComplete, setOnboardingComplete] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [userToken, setUserToken] = useState<string | null>(null);
   const [userData, setUserData] = useState<UserData | null>(null);
   const tokenRef = useRef<string | null>(null);
 
   const clearSession = async () => {
-    tokenRef.current = null; setUserToken(null); setUserData(null);
+    tokenRef.current = null; setUserToken(null); setUserData(null); setOnboardingComplete(false);
     if (nativeStorage) await SecureStore.deleteItemAsync(tokenKey);
     await AsyncStorage.multiRemove(['userToken', 'userData']);
   };
@@ -39,6 +42,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (token) {
           const response = await axios.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
           if (active) {
+            setOnboardingComplete(!!response.data.onboarding_complete);
             tokenRef.current = token; setUserToken(token);
             setUserData({ user_id: String(response.data.id), username: response.data.username });
           }
@@ -61,8 +65,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const login = async (token: string, data: UserData) => {
+    const profile = await axios.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
+    setOnboardingComplete(!!profile.data.onboarding_complete);
     if (nativeStorage) await SecureStore.setItemAsync(tokenKey, token, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
     tokenRef.current = token; setUserToken(token); setUserData({ ...data, user_id: String(data.user_id) });
+  };
+  const refreshOnboarding = async () => {
+    const result = await axios.get(`${API_URL}/users/me/onboarding`, { headers: { Authorization: `Bearer ${tokenRef.current}` } });
+    setOnboardingComplete(!!result.data.complete);
   };
   const logout = async () => {
     try {
@@ -70,6 +80,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch { /* Local signout remains available offline. */ }
     finally { await clearSession(); }
   };
-  return <AuthContext.Provider value={{ login, logout, isLoading, userToken, userData }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ login, logout, isLoading, userToken, userData, onboardingComplete, refreshOnboarding }}>{children}</AuthContext.Provider>;
 };
 export const useAuth = () => useContext(AuthContext);

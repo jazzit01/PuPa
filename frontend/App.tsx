@@ -21,6 +21,8 @@ import ChatScreen from './src/screens/ChatScreen';
 import PostDetailsScreen from './src/screens/PostDetailsScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import SafetyScreen from './src/screens/SafetyScreen';
+import OnboardingScreen from './src/screens/OnboardingScreen';
 import TopicFeedScreen from './src/screens/TopicFeedScreen';
 import HotspotAreaScreen from './src/screens/HotspotAreaScreen';
 import TabNavigator from './src/navigation/TabNavigator';
@@ -29,7 +31,7 @@ const Stack = createStackNavigator();
 
 // --- 2. The Main Stack Logic ---
 function AppNavigator() {
-  const { userToken, isLoading } = useAuth();
+  const { userToken, isLoading, onboardingComplete } = useAuth();
 
   if (isLoading) {
     return (
@@ -52,6 +54,8 @@ function AppNavigator() {
             <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
             <Stack.Screen name="SelectPlan" component={SelectPlanScreen} />
           </>
+        ) : !onboardingComplete ? (
+          <Stack.Screen name="Onboarding" component={OnboardingScreen} />
         ) : (
           // APP STACK
           <>
@@ -68,6 +72,7 @@ function AppNavigator() {
             <Stack.Screen name="Inbox" component={InboxScreen} />
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="Settings" component={SettingsScreen} />
+            <Stack.Screen name="Safety" component={SafetyScreen} />
             <Stack.Screen name="TopicFeed" component={TopicFeedScreen} />
             <Stack.Screen name="HotspotArea" component={HotspotAreaScreen} />
           </>

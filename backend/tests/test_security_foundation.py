@@ -193,3 +193,13 @@ def test_admin_shell_has_restrictive_headers(api):
     assert response.status_code == 200
     assert "frame-ancestors 'none'" in response.headers['Content-Security-Policy']
     assert response.headers['X-Content-Type-Options'] == 'nosniff'
+
+
+def test_signup_normalizes_identity_and_rejects_invalid_data(api):
+    client, _ = api
+    assert signup(client, username='Alice', email='Alice@Example.com').status_code == 200
+    assert signup(client, username='ALICE', email='other@example.com').status_code == 400
+    assert signup(client, username='other', email='ALICE@example.com').status_code == 400
+    assert signup(client, username='valid', email='not-an-email').status_code == 422
+    assert signup(client, username='x', email='other@example.com').status_code == 422
+    assert signup(client, username='another', email='other@example.com', dob='2999-01-01').status_code == 422

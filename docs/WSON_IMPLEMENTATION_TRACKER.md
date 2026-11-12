@@ -14,8 +14,8 @@ Status vocabulary: **verified** = implemented with recorded checks; **partial** 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Specifications, migration foundation, secure identity/recovery, privacy, upload controls, RBAC/admin/auditing, tests/CI/deployment | In progress |
-| 2 | Follow requests, blocking/reporting, following feed and onboarding, integrated mobile safety flows | Planned |
-| 3 | Reliable messaging and notification synchronization, secure mobile token storage and networking | Planned |
+| 2 | Follow requests, blocking/reporting, following feed and onboarding, integrated mobile safety flows | Implemented; API/typecheck/export verified; device validation pending |
+| 3 | Reliable messaging and notification synchronization, secure mobile token storage and networking | Implemented core; unit/API/socket checks passed; push/multi-worker delivery pending |
 | 4 | Eight-second video validation/playback, richer reactions, search completeness and mobile performance | Planned |
 | 5 | College/community discussions, reviews, projects/collaboration, events/services/opportunities, business offers | Planned |
 | 6 | Admin catalogs/configuration/subscription planning, operational readiness and release hardening | Planned |
@@ -48,3 +48,20 @@ Validation evidence:
 - Frontend `npx tsc --noEmit`: passed. Android JavaScript/assets export: passed (2,947 modules), not an APK or physical-device test.
 - API Docker image built with verified CA trust. Started locally with PostgreSQL as non-root; `/health/ready` and `/health/live` returned success.
 - CI definition added; hosted CI outcome is not yet claimed. No public deployment or payment activation occurred.
+
+### Social safety and reliable messaging checkpoint
+
+- Added cursor-bounded For You (ranked within each recent page) and chronological following feeds; mobile timeline uses a virtualized FlatList and explicit pagination. No measured device performance budget is claimed yet.
+- Added persisted topic/college onboarding with optional skip, integrated into authenticated app navigation.
+- Mobile safety screen submits real reports, blocks/unblocks accounts, and approves/declines private follow requests. All active feed/detail report actions now open that screen instead of showing false success alerts. Follow buttons represent pending requests and allow cancellation. The unused legacy profile now reuses the integrated screen.
+- Blocking/suspension now applies to inbox, unread counts, conversations, message mutations, notifications, search, and follows; message-circle restrictions cannot be bypassed by following the recipient. Profile post projections now include actual counts and safe original-post data.
+- Added migration `0003`: sender-scoped message request IDs prevent duplicate sends/retries. Replies are checked against the same conversation and visible history.
+- Fixed the mobile event merge bug that replaced history with one message. Added confirmation deduplication, snapshot reconciliation, bounded older-history loading, read receipts, correct per-recipient reaction events (including clearing), and UTC message timestamps.
+- Socket tokens travel in the first frame, not URLs. Session validity is rechecked on incoming frames and event delivery. Foreground polling still reconciles while sockets are live, since socket fanout remains process-local.
+- Stabilized unread refresh callbacks (avoids connection churn), fetches independent badges concurrently, and suppresses background polling. Release push/background delivery remains planned.
+- Signup normalizes/validates emails and handles, protects against case-variant identity reuse, and validates birth dates. Password recovery transport remains unconfigured; no successful real email delivery is claimed.
+- Account removal is explicitly deactivation with retained records, not a false permanent-erasure promise. A reviewed erasure/retention process remains a release task.
+
+Validation: **37 PostgreSQL-backed API/migration tests passed**, including live WebSocket read/reaction/revocation tests. SQLite suite passed 36 tests before the final signup-validation test was added; that additional test passed in the PostgreSQL run. **Six Node chat-sync tests passed**. Frontend typecheck and Android export (2,950 modules) passed. Chromium admin smoke and PostgreSQL migration/drift checks passed again. Hosted GitHub Actions status could not be read: `api.github.com` returned Forbidden; no hosted-CI success is claimed.
+
+Next: authenticated eight-second video upload/playback; community/college/opportunity/business-offer integration and admin catalogs/configuration. Device smoke tests, real mail delivery, credential rotation, multi-worker fanout/push, and release approval remain open.

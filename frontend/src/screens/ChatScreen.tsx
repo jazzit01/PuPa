@@ -21,6 +21,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL, WS_URL } from '../config';
 import { useUnread } from '../context/UnreadContext';
+import { mergeMessages } from '../utils/chatSync';
 
 type ChatMessage = {
   id: number | string;
@@ -28,6 +29,7 @@ type ChatMessage = {
   timestamp: string;
   sender_id: number;
   receiver_id?: number;
+  client_id?: string | null;
   reply_to_id?: number | null;
   reaction?: string | null;
   is_read?: boolean;
@@ -61,32 +63,16 @@ function formatClock(rawDate: string) {
   return new Date(rawDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function mergeMessages(serverMessages: ChatMessage[], existingMessages: ChatMessage[]) {
-  const localOnly = existingMessages.filter(
-    (message) => message.localStatus === 'sending' || message.localStatus === 'failed'
-  );
-
-  const incoming: ChatMessage[] = serverMessages.map((message) => ({ ...message, localStatus: 'sent' }));
-  const merged = [...incoming];
-
-  localOnly.forEach((localMessage) => {
-    const alreadyExists = merged.some((item) => item.id === localMessage.id);
-    if (!alreadyExists) {
-      merged.push(localMessage);
-    }
-  });
-
-  return merged.sort(
-    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-  );
-}
-
 export default function ChatScreen({ route, navigation }: any) {
   const { otherUserId, otherUsername } = route.params;
   const { userToken, userData } = useAuth();
   const { refreshUnread } = useUnread();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [olderLoading, setOlderLoading] = useState(false);
+  const [hasOlder, setHasOlder] = useState(true);
+  const scrollOnUpdate = useRef(true);
+  const historyBoundary = useRef<number | undefined>(undefined);
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [selectedMsg, setSelectedMsg] = useState<ChatMessage | null>(null);
@@ -109,7 +95,7 @@ export default function ChatScreen({ route, navigation }: any) {
         const response = await axios.get(`${API_URL}/chat/${otherUserId}`, {
           headers: { Authorization: `Bearer ${userToken}` },
         });
-        setMessages((prev) => mergeMessages(response.data || [], prev));
+        setMessages((prev) => mergeMessages(response.data || [], prev, 'snapshot', historyBoundary.current));
         setLastSyncedAt(new Date());
         refreshUnread();
       } catch (error) {
@@ -131,17 +117,18 @@ export default function ChatScreen({ route, navigation }: any) {
       fetchMessages('initial');
       setSocketState('connecting');
 
-      const socket = new WebSocket(`${WS_URL}/chat/ws?token=${encodeURIComponent(userToken || '')}`);
+      const socket = new WebSocket(`${WS_URL}/chat/ws`);
       socketRef.current = socket;
 
       socket.onopen = () => {
-        setSocketState('live');
+        socket.send(JSON.stringify({ token: userToken }));
       };
 
       socket.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data);
           if (payload.event === 'chat.ready' || payload.event === 'chat.pong') {
+            setSocketState('live');
             return;
           }
 
@@ -154,6 +141,11 @@ export default function ChatScreen({ route, navigation }: any) {
             setMessages((prev) => mergeMessages([payload.message], prev));
             setLastSyncedAt(new Date());
             refreshUnread();
+            return;
+          }
+
+          if (payload.event === 'conversation.read') {
+            setMessages((prev) => prev.map((message) => payload.message_ids?.includes(message.id) ? { ...message, is_read: true } : message));
             return;
           }
 
@@ -188,9 +180,9 @@ export default function ChatScreen({ route, navigation }: any) {
       };
 
       const interval = setInterval(() => {
-        if (socket.readyState !== WebSocket.OPEN) {
-          fetchMessages('silent');
-        }
+        if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }));
+        // Reconcile even with a live socket: events are process-local and may be dropped.
+        fetchMessages('silent');
       }, 8000);
 
       return () => {
@@ -208,9 +200,10 @@ export default function ChatScreen({ route, navigation }: any) {
       const cleanContent = content.trim();
       if (!cleanContent) return;
 
-      const optimisticId = tempId || `temp-${Date.now()}`;
+      const optimisticId = tempId || `temp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const optimisticMessage: ChatMessage = {
         id: optimisticId,
+        client_id: optimisticId,
         content: cleanContent,
         sender_id: parseInt(userData?.user_id || '0', 10),
         receiver_id: otherUserId,
@@ -230,14 +223,12 @@ export default function ChatScreen({ route, navigation }: any) {
       try {
         const response = await axios.post(
           `${API_URL}/chat/${otherUserId}`,
-          { content: cleanContent, reply_to_id: replyToId || null },
+          { content: cleanContent, reply_to_id: replyToId || null, client_id: optimisticId },
           { headers: { Authorization: `Bearer ${userToken}` } }
         );
 
         setMessages((prev) =>
-          prev.map((message) =>
-            message.id === optimisticId ? { ...response.data, localStatus: 'sent' } : message
-          )
+          mergeMessages([response.data], prev.filter((message) => message.id !== optimisticId))
         );
         setLastSyncedAt(new Date());
       } catch (error: any) {
@@ -254,6 +245,18 @@ export default function ChatScreen({ route, navigation }: any) {
     [otherUserId, userData?.user_id, userData?.username, userToken]
   );
 
+  const loadOlder = async () => {
+    const ids = messages.map((message) => message.id).filter((id): id is number => typeof id === 'number');
+    if (olderLoading || !ids.length) return;
+    if (historyBoundary.current === undefined) historyBoundary.current = Math.min(...ids);
+    setOlderLoading(true); scrollOnUpdate.current = false;
+    try {
+      const result = await axios.get(`${API_URL}/chat/${otherUserId}?before_id=${Math.min(...ids)}&limit=100`, { headers: { Authorization: `Bearer ${userToken}` } });
+      setMessages((prev) => mergeMessages(result.data, prev)); setHasOlder(result.data.length === 100);
+    } catch { Alert.alert('Chat', 'Could not load older messages.'); }
+    finally { setOlderLoading(false); }
+  };
+
   const handleSend = async () => {
     const cleanDraft = draft.trim();
     if (!cleanDraft) return;
@@ -261,6 +264,7 @@ export default function ChatScreen({ route, navigation }: any) {
     const replyTarget = typeof replyingTo?.id === 'number' ? replyingTo.id : null;
     setDraft('');
     setReplyingTo(null);
+    scrollOnUpdate.current = true;
     await sendMessage(cleanDraft, replyTarget);
   };
 
@@ -508,7 +512,8 @@ export default function ChatScreen({ route, navigation }: any) {
             renderItem={renderItem}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchMessages('refresh')} />}
             contentContainerStyle={styles.listContent}
-            onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+            onContentSizeChange={() => { if (scrollOnUpdate.current) flatListRef.current?.scrollToEnd({ animated: true }); }}
+            ListHeaderComponent={hasOlder && messages.length > 0 ? <TouchableOpacity disabled={olderLoading} onPress={loadOlder}><Text style={{ textAlign: 'center', padding: 14, color: '#008080' }}>{olderLoading ? 'Loading history...' : 'Load older messages'}</Text></TouchableOpacity> : null}
             ListEmptyComponent={
               <View style={styles.emptyState}>
                 <Text style={styles.emptyTitle}>Start the thread.</Text>

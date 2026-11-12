@@ -20,7 +20,7 @@ import PostCard from '../components/PostCard';
 import { timeAgo } from '../utils/timeAgo';
 
 export default function TopicFeedScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { userToken, userData } = useAuth();
   const topicName = route.params?.topicName || '';
@@ -169,7 +169,7 @@ export default function TopicFeedScreen() {
 
     Alert.alert('Options', '', [
       { text: 'Save', onPress: () => handleSave(post.id) },
-      { text: 'Report', onPress: () => Alert.alert('Reported', 'Thanks. We will review it.') },
+      { text: 'Report', onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
       { text: 'Cancel', style: 'cancel' },
     ]);
   };

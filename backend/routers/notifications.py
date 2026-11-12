@@ -2,12 +2,21 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
 from typing import List
 from database import get_db
-from models import Notification, User
+from models import Notification, User, Post
+from services.policy import blocked_clause, post_visibility_clause
+from sqlalchemy import or_, exists, select
 from routers.auth import get_current_user
 from pydantic import BaseModel
 from datetime import datetime
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
+
+
+def visible_notifications(user_id):
+    return (~blocked_clause(user_id, Notification.sender_id),
+        exists(select(User.id).where(User.id == Notification.sender_id, User.is_active == True)),
+        or_(Notification.post_id == None, Notification.post_id.in_(select(Post.id).where(post_visibility_clause(user_id)))))
+
 
 class NotificationResponse(BaseModel):
     id: int
@@ -31,6 +40,7 @@ async def get_unread_notif_count(
 ):
     count = db.query(Notification).filter(
         Notification.receiver_id == current_user.id,
+        *visible_notifications(current_user.id),
         Notification.is_read == False
     ).count()
     return {"count": count}
@@ -44,6 +54,7 @@ async def mark_all_read(
     # Update all unread notifications for this user to read=True
     db.query(Notification).filter(
         Notification.receiver_id == current_user.id,
+        *visible_notifications(current_user.id),
         Notification.is_read == False
     ).update({"is_read": True})
     
@@ -75,7 +86,7 @@ async def get_notifications(
 ):
     notifs = db.query(Notification)\
         .options(joinedload(Notification.sender), joinedload(Notification.post))\
-        .filter(Notification.receiver_id == current_user.id)\
+        .filter(Notification.receiver_id == current_user.id, *visible_notifications(current_user.id))\
         .order_by(Notification.created_at.desc())\
         .all()
         

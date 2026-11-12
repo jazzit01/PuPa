@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request, BackgroundTasks
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import or_, func, update
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 import bcrypt
@@ -57,7 +58,7 @@ def get_user_from_token(token: str, db: Session):
     except (JWTError, ValueError, TypeError, AttributeError):
         raise credentials_exception
 
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).populate_existing().filter(User.id == user_id).first()
     if user is None or not user.is_active or payload.get("ver") != user.session_version:
         raise credentials_exception
     return user
@@ -70,9 +71,9 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
 @router.post("/signup")
 async def signup(user: UserSignup, request: Request, db: Session = Depends(get_db)):
     throttle(db, "signup", client_ip(request), 20, 3600)
-    if db.query(User).filter(User.username == user.username).first():
+    if db.query(User).filter(func.lower(User.username) == user.username.lower()).first():
         raise HTTPException(status_code=400, detail="Username already taken")
-    if db.query(User).filter(User.email == user.email).first():
+    if db.query(User).filter(func.lower(User.email) == user.email.lower()).first():
         raise HTTPException(status_code=400, detail="Email already registered")
     
     hashed_password = get_password_hash(user.password)
@@ -94,7 +95,11 @@ async def signup(user: UserSignup, request: Request, db: Session = Depends(get_d
     )
     
     db.add(new_user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Username or email is already registered")
     db.refresh(new_user)
     return {"status": "User created successfully"}
 

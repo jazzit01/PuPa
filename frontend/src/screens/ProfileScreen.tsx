@@ -137,39 +137,10 @@ export default function ProfileScreen({ route }: any) {
   const handleFollow = async () => {
     if (!profile || !userData) return;
 
-    const wasFollowing = !!profile.is_following;
-    setProfile((prev: any) => ({
-      ...prev,
-      is_following: !wasFollowing,
-      stats: prev?.stats
-        ? {
-            ...prev.stats,
-            followers: wasFollowing ? prev.stats.followers - 1 : prev.stats.followers + 1,
-          }
-        : prev?.stats,
-    }));
-
     try {
-      await axios.post(
-        `${API_URL}/users/${targetUserId}/follow`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
-      fetchProfile();
-    } catch (error) {
-      console.log('Follow action failed', error);
-      setProfile((prev: any) => ({
-        ...prev,
-        is_following: wasFollowing,
-        stats: prev?.stats
-          ? {
-              ...prev.stats,
-              followers: wasFollowing ? prev.stats.followers + 1 : prev.stats.followers - 1,
-            }
-          : prev?.stats,
-      }));
-      Alert.alert('Error', 'Failed to update follow status.');
-    }
+      await axios.post(`${API_URL}/users/${targetUserId}/follow`, {}, { headers: { Authorization: `Bearer ${userToken}` } });
+      await fetchProfile();
+    } catch { Alert.alert('Follow', 'Could not update follow status.'); }
   };
 
   const profilePosts = profile?.posts || [];
@@ -208,11 +179,12 @@ export default function ProfileScreen({ route }: any) {
     : [
         { label: 'Share Profile', icon: 'share-social-outline', action: handleShareProfile },
         {
-          label: 'Report User',
+          label: 'Report / Block User',
           icon: 'flag-outline',
           action: () => {
             setMenuVisible(false);
-            Alert.alert('Reported', 'Thanks. We will review this account.');
+            // @ts-ignore
+            navigation.navigate('Safety', { target: { type: 'user', id: Number(targetUserId), label: `@${profile.username}` } });
           },
         },
       ];
@@ -378,7 +350,7 @@ export default function ProfileScreen({ route }: any) {
               onPress={handleFollow}
             >
               <Text style={profile?.is_following ? styles.secondaryActionText : styles.primaryActionText}>
-                {profile?.is_following ? 'Following' : profile?.follows_you ? 'Follow Back' : 'Follow'}
+                {profile?.is_following ? 'Following' : profile?.follow_requested ? 'Requested' : profile?.follows_you ? 'Follow Back' : 'Follow'}
               </Text>
             </TouchableOpacity>
 

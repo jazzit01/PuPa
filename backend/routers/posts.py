@@ -1,7 +1,7 @@
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Query
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, desc
-from typing import List
+from typing import List, Literal
 from io import BytesIO
 from PIL import Image, UnidentifiedImageError
 from config import UPLOAD_DIR
@@ -202,17 +202,20 @@ async def create_post(
 # 2. Get Feed
 @router.get("/feed", response_model=List[PostResponse])
 async def get_feed(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    mode: Literal['for_you', 'following'] = Query('for_you'),
+    before_id: int | None = Query(None, gt=0), limit: int = Query(30, ge=1, le=50),
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
-    posts = visible_posts(db, current_user).options(
-        joinedload(Post.owner),
-        joinedload(Post.likes),
-        joinedload(Post.comments),
-        joinedload(Post.original_post).joinedload(Post.owner)
-    ).order_by(Post.created_at.desc()).all()
-    
-    return decorate_posts(posts, db, current_user)
+    query = visible_posts(db, current_user).options(
+        joinedload(Post.owner).joinedload(User.settings), joinedload(Post.likes),
+        joinedload(Post.comments), joinedload(Post.original_post).joinedload(Post.owner).joinedload(User.settings))
+    if mode == 'following':
+        query = query.filter(Post.user_id.in_(db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id)))
+    if before_id:
+        query = query.filter(Post.id < before_id)
+    posts = query.order_by(Post.id.desc()).limit(limit).all()
+    decorated = decorate_posts(posts, db, current_user)
+    return sorted(decorated, key=lambda post: post.id, reverse=True) if mode == 'following' else decorated
 
 # 2.1 Get Saved Posts
 @router.get("/saved", response_model=List[PostResponse])
@@ -654,7 +657,7 @@ async def get_comments(
     current_user: User = Depends(get_current_user)
 ):
     require_post(db, current_user, post_id)
-    all_comments = db.query(Comment).filter(~blocked_clause(current_user.id, Comment.user_id)).options(joinedload(Comment.user))\
+    all_comments = db.query(Comment).filter(~blocked_clause(current_user.id, Comment.user_id), Comment.user_id.in_(db.query(User.id).filter(User.is_active == True))).options(joinedload(Comment.user))\
         .filter(Comment.post_id == post_id)\
         .order_by(Comment.created_at.asc())\
         .all()

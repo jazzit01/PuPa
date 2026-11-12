@@ -78,7 +78,11 @@ def readiness():
     try:
         with engine.connect() as connection:
             version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-            if version != "0002":
+            from alembic.config import Config
+            from alembic.script import ScriptDirectory
+            from config import BASE_DIR
+            expected = ScriptDirectory.from_config(Config(str(BASE_DIR / "alembic.ini"))).get_current_head()
+            if version != expected:
                 raise ValueError("Schema revision mismatch")
     except Exception:
         raise HTTPException(503, "Database or schema is not ready")

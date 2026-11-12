@@ -13,18 +13,17 @@ from routers.users import router as users_router
 from routers.chat import router as chat_router
 from routers.notifications import router as notifications_router
 
-# Create Tables
-Base.metadata.create_all(bind=engine)
+# Schema changes are applied with Alembic before startup.
 
 print("\n\n STARTING PUPA SERVER \n\n")
 
-app = FastAPI()
+app = FastAPI(title="WSON API", version="0.1.0")
 
 # CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -47,7 +46,12 @@ if not default_img_path.exists():
     except Exception as e:
         print(f"Could not create default image: {e}")
 
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+from routers.media import router as media_router
+from routers.safety import router as safety_router
+app.include_router(media_router)
+app.include_router(safety_router)
+from routers.admin import router as admin_router
+app.include_router(admin_router)
 
 
 # --- CONNECT ROUTERS ---
@@ -59,4 +63,35 @@ app.include_router(notifications_router)
 
 @app.get("/")
 def read_root():
-    return {"message": "PuPa Server is Running!"}
+    return {"message": "WSON Server is Running!"}
+
+
+@app.get("/health/live")
+def liveness():
+    return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def readiness():
+    from sqlalchemy import text
+    from fastapi import HTTPException
+    try:
+        with engine.connect() as connection:
+            version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
+            if version != "0002":
+                raise ValueError("Schema revision mismatch")
+    except Exception:
+        raise HTTPException(503, "Database or schema is not ready")
+    return {"status": "ready"}
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path.startswith("/admin"):
+        response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    response.headers["Cache-Control"] = "no-store"
+    return response

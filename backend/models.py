@@ -1,11 +1,14 @@
 from sqlalchemy import Column, Integer, String, Date, Boolean, ForeignKey, Float, DateTime
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, false
 from database import Base
 
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
+    role = Column(String(20), nullable=False, default="user", server_default="user")
+    session_version = Column(Integer, nullable=False, default=0, server_default="0")
+    onboarding_complete = Column(Boolean, nullable=False, default=False, server_default=false())
     email = Column(String, unique=True, index=True, nullable=False)
     username = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
@@ -39,9 +42,14 @@ class User(Base):
         foreign_keys="Notification.receiver_id"
     )
 
+    @property
+    def public_college_name(self):
+        return self.college_name if not self.settings or self.settings.show_college_public else None
+
 class Post(Base):
     __tablename__ = "posts"
     id = Column(Integer, primary_key=True, index=True)
+    is_hidden = Column(Boolean, nullable=False, default=False, server_default=false())
     content = Column(String, nullable=True)
     image_url = Column(String, nullable=True)
     location_lat = Column(Float, nullable=True)
@@ -167,3 +175,64 @@ class SavedPost(Base):
 
     user = relationship("User")
     post = relationship("Post")
+
+# WSON security and administration state. Commercial plans never grant roles.
+class PasswordReset(Base):
+    __tablename__ = "password_resets"
+    digest = Column(String(64), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    consumed_at = Column(DateTime, nullable=True)
+    session_version = Column(Integer, nullable=False)
+
+
+class RateLimitBucket(Base):
+    __tablename__ = "rate_limit_buckets"
+    key = Column(String(64), primary_key=True)
+    window = Column(Integer, primary_key=True)
+    count = Column(Integer, nullable=False)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id = Column(Integer, primary_key=True)
+    actor_id = Column(Integer, nullable=False, index=True)
+    action = Column(String(80), nullable=False)
+    target_type = Column(String(40), nullable=False)
+    target_id = Column(Integer, nullable=False)
+    details = Column(String, nullable=False)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class Block(Base):
+    __tablename__ = "blocks"
+    blocker_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    blocked_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class FollowRequest(Base):
+    __tablename__ = "follow_requests"
+    requester_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    target_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class Report(Base):
+    __tablename__ = "reports"
+    id = Column(Integer, primary_key=True)
+    reporter_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    target_type = Column(String(20), nullable=False)
+    target_id = Column(Integer, nullable=False)
+    reason = Column(String(1000), nullable=False)
+    status = Column(String(20), nullable=False, default="open", server_default="open")
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class MediaAsset(Base):
+    __tablename__ = "media_assets"
+    filename = Column(String(100), primary_key=True)
+    owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    content_type = Column(String(40), nullable=False)
+    byte_size = Column(Integer, nullable=False)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())

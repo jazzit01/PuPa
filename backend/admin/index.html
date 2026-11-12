@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WSON Administration</title><link rel="stylesheet" href="/admin/style.css"><script src="/admin/app.js" defer></script></head>
+<body><header><strong>WSON</strong><span>Administration</span><button id="logout" hidden>Sign out</button></header>
+<main><p id="notice" role="status" aria-live="polite"></p>
+<section id="login"><h1>Welcome back.</h1><p>Sign in with a staff account. Access is checked by the server.</p><form id="login-form"><label>Username or email<input id="username" autocomplete="username" required maxlength="254"></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form></section>
+<div id="workspace" hidden><h1>What's on your community?</h1><p id="identity"></p><section id="analytics" class="metrics"></section>
+<section><h2>Accounts</h2><form id="search-form"><label>Search username<input id="search" maxlength="100"></label><button>Search</button></form><div id="users"></div><button id="previous-users">Previous</button><button id="next-users">Next</button></section>
+<section><h2>Moderation queue</h2><div id="reports"></div><button id="refresh-reports">Refresh queue</button><button id="next-reports">Next reports</button></section>
+<section id="audit-section"><h2>Audit trail</h2><div id="audit"></div><button id="refresh-audit">Refresh audit</button><button id="next-audit">Older entries</button></section>
+<p>Introductory accounts are free. Billing and automatic charges are inactive.</p></div></main></body></html>

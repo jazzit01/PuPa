@@ -1,79 +1,75 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useState, useEffect, useContext, useRef } from 'react';
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import axios from 'axios';
+import { API_URL } from '../config';
 
-// Define the shape of User Data
-interface UserData {
-  user_id: string;
-  username: string;
-}
-
+interface UserData { user_id: string; username: string; }
 interface AuthContextType {
   isLoading: boolean;
   userToken: string | null;
-  userData: UserData | null; 
-  login: (token: string, data: UserData) => void;
-  logout: () => void;
+  userData: UserData | null;
+  login: (token: string, data: UserData) => Promise<void>;
+  logout: () => Promise<void>;
 }
-
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
+const tokenKey = 'wson.accessToken';
+const nativeStorage = Platform.OS !== 'web';
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const [isLoading, setIsLoading] = useState(true); // Default to loading to check storage
+  const [isLoading, setIsLoading] = useState(true);
   const [userToken, setUserToken] = useState<string | null>(null);
   const [userData, setUserData] = useState<UserData | null>(null);
+  const tokenRef = useRef<string | null>(null);
 
-  const isLoggedIn = async () => {
-    try {
-      // Check storage for existing session
-      let foundToken = await AsyncStorage.getItem('userToken');
-      let foundData = await AsyncStorage.getItem('userData'); 
-      
-      if (foundToken && foundData) {
-        setUserToken(foundToken);
-        setUserData(JSON.parse(foundData));
-      }
-    } catch (e) {
-      console.log(`isLoggedIn Error: ${e}`);
-    }
-    // Always stop loading, even if no token found
-    setIsLoading(false);
+  const clearSession = async () => {
+    tokenRef.current = null; setUserToken(null); setUserData(null);
+    if (nativeStorage) await SecureStore.deleteItemAsync(tokenKey);
+    await AsyncStorage.multiRemove(['userToken', 'userData']);
   };
 
   useEffect(() => {
-    isLoggedIn();
+    let active = true;
+    const restore = async () => {
+      try {
+        // Legacy plaintext tokens are discarded rather than silently retained.
+        await AsyncStorage.multiRemove(['userToken', 'userData']);
+        const token = nativeStorage ? await SecureStore.getItemAsync(tokenKey) : null;
+        if (token) {
+          const response = await axios.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
+          if (active) {
+            tokenRef.current = token; setUserToken(token);
+            setUserData({ user_id: String(response.data.id), username: response.data.username });
+          }
+        }
+      } catch (error: any) {
+        // Remove revoked/expired tokens; transient network failures permit a later retry on restart.
+        if (error.response?.status === 401 && nativeStorage) await SecureStore.deleteItemAsync(tokenKey);
+      } finally { if (active) setIsLoading(false); }
+    };
+    const interceptor = axios.interceptors.response.use((response) => response, async (error) => {
+      const requestUrl = error.config?.url || '';
+      const auth = error.config?.headers?.Authorization;
+      if (error.response?.status === 401 && requestUrl.startsWith(`${API_URL}/`) && tokenRef.current && auth === `Bearer ${tokenRef.current}`) {
+        await clearSession();
+      }
+      return Promise.reject(error);
+    });
+    restore();
+    return () => { active = false; axios.interceptors.response.eject(interceptor); };
   }, []);
 
   const login = async (token: string, data: UserData) => {
-    // 1. Save to Storage
-    await AsyncStorage.setItem('userToken', token);
-    await AsyncStorage.setItem('userData', JSON.stringify(data));
-
-    // 2. Update State (Triggers App Navigation)
-    setUserToken(token);
-    setUserData(data);
+    if (nativeStorage) await SecureStore.setItemAsync(tokenKey, token, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+    tokenRef.current = token; setUserToken(token); setUserData({ ...data, user_id: String(data.user_id) });
   };
-
   const logout = async () => {
-    setIsLoading(true);
     try {
-        // 1. Clear Storage
-        await AsyncStorage.removeItem('userToken');
-        await AsyncStorage.removeItem('userData');
-        
-        // 2. Clear State
-        setUserToken(null);
-        setUserData(null);
-    } catch(e) {
-        console.log("Logout Error", e);
-    }
-    setIsLoading(false);
+      if (tokenRef.current) await axios.post(`${API_URL}/auth/logout`, {}, { headers: { Authorization: `Bearer ${tokenRef.current}` }, timeout: 5000 });
+    } catch { /* Local signout remains available offline. */ }
+    finally { await clearSession(); }
   };
-
-  return (
-    <AuthContext.Provider value={{ login, logout, isLoading, userToken, userData }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ login, logout, isLoading, userToken, userData }}>{children}</AuthContext.Provider>;
 };
-
 export const useAuth = () => useContext(AuthContext);

@@ -19,7 +19,18 @@ from main import app
 
 @pytest.fixture
 def api():
-    engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
+    postgres_url = os.getenv('WSON_TEST_DATABASE_URL')
+    schema = None
+    if postgres_url:
+        from uuid import uuid4
+        from sqlalchemy import text
+        schema = 'wson_test_' + uuid4().hex
+        base_engine = create_engine(postgres_url)
+        with base_engine.begin() as connection:
+            connection.execute(text(f'CREATE SCHEMA {schema}'))
+        engine = base_engine.execution_options(schema_translate_map={None: schema})
+    else:
+        base_engine = engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
     def override_db():
@@ -31,4 +42,7 @@ def api():
             yield client, factory
     finally:
         app.dependency_overrides.clear()
-        engine.dispose()
+        if schema:
+            with base_engine.begin() as connection:
+                connection.execute(text(f'DROP SCHEMA {schema} CASCADE'))
+        base_engine.dispose()

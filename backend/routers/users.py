@@ -8,6 +8,9 @@ from datetime import datetime, timedelta
 
 from database import get_db
 from models import User, Post, Follow, Like, Comment, Message, Notification, TopicFollow, UserSettings
+from services.policy import visible_user_clause, visible_posts, post_visibility_clause, require_user, require_profile_access
+from services.media import validate_media_reference
+from models import FollowRequest
 from schemas.auth_schema import UserUpdate, UserChangePassword, UserSettingsUpdate
 from routers.auth import get_current_user, verify_password, get_password_hash
 
@@ -31,9 +34,9 @@ PREDEFINED_TOPICS = [
 def normalize_topic_name(topic: str):
     return topic.strip().lower().replace("#", "")
 
-def get_topic_counts(db: Session, days: int = 7, limit: int = 12):
+def get_topic_counts(db: Session, current_user: User, days: int = 7, limit: int = 12):
     time_window = datetime.utcnow() - timedelta(days=days)
-    recent_posts = db.query(Post.content).filter(
+    recent_posts = db.query(Post.content).filter(post_visibility_clause(current_user.id),
         Post.created_at >= time_window,
         Post.content != None
     ).limit(500).all()
@@ -50,7 +53,7 @@ def build_topics_catalog(db: Session, current_user: User):
     followed_topics = {
         topic_name for (topic_name,) in db.query(TopicFollow.topic_name).filter(TopicFollow.user_id == current_user.id).all()
     }
-    topic_counts = {item["name"].replace("#", ""): item["count"] for item in get_topic_counts(db, days=30, limit=50)}
+    topic_counts = {item["name"].replace("#", ""): item["count"] for item in get_topic_counts(db, current_user, days=30, limit=50)}
 
     catalog = []
     for topic in PREDEFINED_TOPICS:
@@ -125,6 +128,7 @@ async def get_discovery_overview(
         User.college_name,
         func.count(User.id).label("count")
     ).filter(
+        visible_user_clause(current_user.id),
         User.college_name != None,
         User.user_type != "partner"
     ).group_by(User.college_name).order_by(func.count(User.id).desc()).all()
@@ -136,7 +140,7 @@ async def get_discovery_overview(
         if len(related_colleges) >= 3:
             break
 
-    candidate_users = db.query(User).filter(
+    candidate_users = db.query(User).filter(visible_user_clause(current_user.id)).filter(
         User.id != current_user.id,
         User.user_type != "partner"
     ).all()
@@ -161,14 +165,14 @@ async def get_discovery_overview(
                 "id": user.id,
                 "username": user.username,
                 "full_name": user.full_name,
-                "college_name": user.college_name,
+                "college_name": user.public_college_name,
                 "profile_image_url": user.profile_image_url,
                 "score": score
             })
 
     suggested_users.sort(key=lambda item: item["score"], reverse=True)
 
-    business_candidates = db.query(User).filter(
+    business_candidates = db.query(User).filter(visible_user_clause(current_user.id)).filter(
         User.id != current_user.id,
         or_(
             User.user_type == "partner",
@@ -182,7 +186,7 @@ async def get_discovery_overview(
         if business.id in followed_ids:
             continue
 
-        recent_posts_count = db.query(Post).filter(
+        recent_posts_count = visible_posts(db, current_user).filter(
             Post.user_id == business.id,
             Post.created_at >= (datetime.utcnow() - timedelta(days=14))
         ).count()
@@ -223,7 +227,7 @@ async def global_discovery_search(
     if len(term) < 2:
         return {"people": [], "topics": [], "colleges": [], "businesses": []}
 
-    people = db.query(User).filter(
+    people = db.query(User).filter(visible_user_clause(current_user.id)).filter(
         User.id != current_user.id,
         User.user_type != "partner",
         or_(
@@ -233,7 +237,7 @@ async def global_discovery_search(
         )
     ).limit(8).all()
 
-    businesses = db.query(User).filter(
+    businesses = db.query(User).filter(visible_user_clause(current_user.id)).filter(
         User.id != current_user.id,
         or_(
             User.user_type == "partner",
@@ -252,12 +256,14 @@ async def global_discovery_search(
         User.college_name,
         func.count(User.id).label("student_count")
     ).filter(
+        visible_user_clause(current_user.id),
         User.college_name != None,
+        User.id.in_([u.id for u in db.query(User).filter(visible_user_clause(current_user.id)).all() if u.public_college_name]),
         User.college_name.contains(term)
     ).group_by(User.college_name).order_by(func.count(User.id).desc()).limit(8).all()
 
     matched_topics = []
-    for topic in get_topic_counts(db, days=30, limit=50):
+    for topic in get_topic_counts(db, current_user, days=30, limit=50):
         if term.lower() in topic["name"].lower():
             matched_topics.append(topic)
 
@@ -267,7 +273,7 @@ async def global_discovery_search(
                 "id": user.id,
                 "username": user.username,
                 "full_name": user.full_name,
-                "college_name": user.college_name,
+                "college_name": user.public_college_name,
                 "profile_image_url": user.profile_image_url
             }
             for user in people
@@ -293,26 +299,26 @@ async def global_discovery_search(
 
 # --- 1. SEARCH ---
 @router.get("/search/{query}")
-async def search_users(query: str, db: Session = Depends(get_db)):
-    users = db.query(User).filter(
+async def search_users(query: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    users = db.query(User).filter(visible_user_clause(current_user.id)).filter(
         or_(User.username.contains(query), User.full_name.contains(query))
     ).limit(10).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "type": u.user_type, "profile_image_url": u.profile_image_url} for u in users]
 
 # --- [PuPa FIX] GET ALL USERS (For Explore) ---
 @router.get("/")
-async def get_all_users(db: Session = Depends(get_db)):
-    users = db.query(User).order_by(User.id.desc()).limit(50).all()
+async def get_all_users(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    users = db.query(User).filter(visible_user_clause(current_user.id)).order_by(User.id.desc()).limit(50).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in users]
 
 # --- 2. MY PROFILE ---
 @router.get("/me")
 async def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     settings = get_or_create_user_settings(db, current_user.id)
-    post_count = db.query(Post).filter(Post.user_id == current_user.id).count()
+    post_count = visible_posts(db, current_user).filter(Post.user_id == current_user.id).count()
     follower_count = db.query(Follow).filter(Follow.followed_id == current_user.id).count()
     following_count = db.query(Follow).filter(Follow.follower_id == current_user.id).count()
-    my_posts = db.query(Post).filter(Post.user_id == current_user.id).order_by(Post.created_at.desc()).all()
+    my_posts = visible_posts(db, current_user).filter(Post.user_id == current_user.id).order_by(Post.created_at.desc()).all()
     
     posts_data = []
     for p in my_posts:
@@ -366,11 +372,11 @@ async def update_my_settings(
 # --- 3. PUBLIC PROFILE ---
 @router.get("/{user_id}")
 async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    user = db.query(User).filter(User.id == user_id).first()
+    user = db.query(User).filter(visible_user_clause(current_user.id)).filter(User.id == user_id).first()
     if not user: raise HTTPException(status_code=404, detail="User not found")
     settings = get_or_create_user_settings(db, user.id)
     is_self = current_user.id == user_id
-    post_count = db.query(Post).filter(Post.user_id == user_id).count()
+    post_count = visible_posts(db, current_user).filter(Post.user_id == user_id).count()
     follower_count = db.query(Follow).filter(Follow.followed_id == user_id).count()
     following_count = db.query(Follow).filter(Follow.follower_id == user_id).count()
     is_following = db.query(Follow).filter(Follow.follower_id == current_user.id, Follow.followed_id == user_id).first() is not None
@@ -379,7 +385,7 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
     can_show_college = is_self or settings.show_college_public or is_following
     can_message = is_self or settings.allow_message_requests or is_following or follows_you
 
-    posts = db.query(Post).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all() if can_view_full_profile else []
+    posts = visible_posts(db, current_user).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all() if can_view_full_profile else []
     posts_data = [{
         "id": p.id, "content": p.content, "image_url": p.image_url, "created_at": p.created_at,
         "location_name": p.location_name, "location_lat": p.location_lat,
@@ -406,13 +412,15 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
 
 # --- [PuPa FIX] FOLLOW LISTS ---
 @router.get("/{user_id}/followers")
-async def get_followers(user_id: int, db: Session = Depends(get_db)):
-    followers = db.query(User).join(Follow, Follow.follower_id == User.id).filter(Follow.followed_id == user_id).all()
+async def get_followers(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_profile_access(db, current_user, user_id)
+    followers = db.query(User).filter(visible_user_clause(current_user.id)).join(Follow, Follow.follower_id == User.id).filter(Follow.followed_id == user_id).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in followers]
 
 @router.get("/{user_id}/following")
-async def get_following(user_id: int, db: Session = Depends(get_db)):
-    following = db.query(User).join(Follow, Follow.followed_id == User.id).filter(Follow.follower_id == user_id).all()
+async def get_following(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_profile_access(db, current_user, user_id)
+    following = db.query(User).filter(visible_user_clause(current_user.id)).join(Follow, Follow.followed_id == User.id).filter(Follow.follower_id == user_id).all()
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in following]
 
 # --- 4. FOLLOW ---
@@ -420,12 +428,19 @@ async def get_following(user_id: int, db: Session = Depends(get_db)):
 async def toggle_follow(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     if user_id == current_user.id: raise HTTPException(status_code=400, detail="Cannot follow self")
     
+    target = require_user(db, current_user, user_id)
     existing = db.query(Follow).filter(Follow.follower_id==current_user.id, Follow.followed_id==user_id).first()
     if existing:
         db.delete(existing)
         db.commit()
         return {"status": "unfollowed"}
     
+    settings = db.get(UserSettings, target.id)
+    if settings and settings.is_private:
+        if not db.get(FollowRequest, (current_user.id, user_id)):
+            db.add(FollowRequest(requester_id=current_user.id, target_id=user_id))
+            db.commit()
+        return {"status": "requested"}
     new_follow = Follow(follower_id=current_user.id, followed_id=user_id)
     db.add(new_follow)
     db.add(Notification(type="follow", receiver_id=user_id, sender_id=current_user.id))
@@ -439,9 +454,10 @@ async def update_user_me(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    validate_media_reference(db, current_user, user_update.profile_image_url)
     # Username check
     if user_update.username and user_update.username != current_user.username:
-        existing = db.query(User).filter(User.username == user_update.username).first()
+        existing = db.query(User).filter(visible_user_clause(current_user.id)).filter(User.username == user_update.username).first()
         if existing: raise HTTPException(status_code=400, detail="Username already taken")
         current_user.username = user_update.username
 
@@ -459,11 +475,13 @@ async def update_user_me(
 async def change_password(p: UserChangePassword, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     if not verify_password(p.old_password, current_user.password_hash): raise HTTPException(status_code=400, detail="Wrong password")
     current_user.password_hash = get_password_hash(p.new_password)
+    current_user.session_version += 1
     db.commit()
     return {"status": "updated"}
 
 @router.delete("/me")
 async def delete_account(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    db.delete(current_user)
+    current_user.is_active = False
+    current_user.session_version += 1
     db.commit()
     return {"status": "deleted"}

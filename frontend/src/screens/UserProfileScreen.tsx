@@ -1,7 +1,8 @@
+import Image from '../components/MediaImage';
 import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, TouchableOpacity, SafeAreaView, Modal,
-  ScrollView, Platform, ActivityIndicator, Alert, Share, Image, TouchableWithoutFeedback
+  ScrollView, Platform, ActivityIndicator, Alert, Share, TouchableWithoutFeedback
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';

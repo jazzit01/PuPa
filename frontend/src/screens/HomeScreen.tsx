@@ -155,7 +155,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.brandText}>PuPa</Text>
+        <Text style={styles.brandText}>WSON</Text>
         <TrendingPill compact={true} />
 
         <View style={styles.headerIcons}>

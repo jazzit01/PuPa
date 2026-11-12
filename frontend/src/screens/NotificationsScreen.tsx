@@ -1,8 +1,8 @@
+import Image from '../components/MediaImage';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Platform,
   RefreshControl,
   SafeAreaView,

@@ -1,3 +1,4 @@
+import Image from '../components/MediaImage';
 import React, { useState, useCallback } from 'react';
 import {
   StyleSheet,
@@ -6,7 +7,6 @@ import {
   TextInput,
   TouchableOpacity,
   FlatList,
-  Image,
   SafeAreaView,
   Platform,
   ActivityIndicator,

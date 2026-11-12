@@ -184,7 +184,7 @@ export default function SignupScreen({ navigation }: Props) {
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.formContainer}>
-          <Text style={styles.logo}>PuPa</Text>
+          <Text style={styles.logo}>WSON</Text>
           <Text style={styles.subtitle}>Create Account</Text>
 
           <View style={styles.toggleContainer}>

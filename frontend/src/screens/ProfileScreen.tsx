@@ -1,10 +1,10 @@
+import Image from '../components/MediaImage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Dimensions,
   FlatList,
-  Image,
   Modal,
   Platform,
   RefreshControl,
@@ -129,7 +129,7 @@ export default function ProfileScreen({ route }: any) {
     setMenuVisible(false);
     try {
       await Share.share({
-        message: `Check out @${profile?.username} on PuPa.`,
+        message: `Check out @${profile?.username} on WSON.`,
       });
     } catch {}
   };
@@ -253,7 +253,7 @@ export default function ProfileScreen({ route }: any) {
         <View>
           <Text style={styles.username}>@{profile?.username}</Text>
           <Text style={styles.topSubline}>
-            {isMe ? 'Your public face on PuPa.' : profile?.follows_you ? 'Follows you' : 'Profile'}
+            {isMe ? 'Your public face on WSON.' : profile?.follows_you ? 'Follows you' : 'Profile'}
           </Text>
         </View>
 

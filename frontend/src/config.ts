@@ -1,25 +1,12 @@
 import Constants from 'expo-constants';
 
-const FALLBACK_API_HOST = '10.67.94.150';
-
-function extractExpoHost() {
-  const candidateHosts = [
-    Constants.expoConfig?.hostUri,
-    (Constants as any)?.manifest2?.extra?.expoGo?.debuggerHost,
-    (Constants as any)?.manifest?.debuggerHost,
-  ].filter(Boolean) as string[];
-
-  for (const candidate of candidateHosts) {
-    const host = candidate.split(':')[0]?.trim();
-    if (host && host !== 'localhost' && host !== '127.0.0.1') {
-      return host;
-    }
-  }
-
-  return null;
+function developmentHost() {
+  return Constants.expoConfig?.hostUri?.split(':')[0] || 'localhost';
 }
 
-const resolvedHost = process.env.EXPO_PUBLIC_API_HOST || extractExpoHost() || FALLBACK_API_HOST;
-
-export const API_URL = `http://${resolvedHost}:8000`;
-export const WS_URL = `ws://${resolvedHost}:8000`;
+const configuredUrl = process.env.EXPO_PUBLIC_API_URL;
+if (!__DEV__ && (!configuredUrl || !configuredUrl.startsWith('https://'))) {
+  throw new Error('Release builds require EXPO_PUBLIC_API_URL with HTTPS');
+}
+export const API_URL = (configuredUrl || `http://${process.env.EXPO_PUBLIC_API_HOST || developmentHost()}:8000`).replace(/\/$/, '');
+export const WS_URL = API_URL.replace(/^http/, 'ws');

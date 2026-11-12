@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime
 
@@ -9,7 +9,7 @@ class UserOut(BaseModel):
     profile_image_url: Optional[str] = None # <--- CRITICAL FIX: Allows null
     full_name: Optional[str] = None
     user_type: Optional[str] = None
-    college_name: Optional[str] = None
+    college_name: Optional[str] = Field(default=None, validation_alias="public_college_name")
     is_verified_partner: bool = False
     selected_plan: Optional[str] = None
     
@@ -18,7 +18,7 @@ class UserOut(BaseModel):
 
 # 2. Comments
 class CommentCreate(BaseModel):
-    content: str
+    content: str = Field(min_length=1, max_length=2000)
     parent_id: int | None = None
 
 class CommentOut(BaseModel):
@@ -46,7 +46,7 @@ class CommentResponse(BaseModel):
 
 # 3. Posts
 class PostCreate(BaseModel):
-    content: Optional[str] = None
+    content: Optional[str] = Field(default=None, max_length=5000)
     image_url: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None

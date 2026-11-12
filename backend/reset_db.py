@@ -1,7 +1,4 @@
-from database import engine
-from models import Base
-print("🗑️ Dropping all tables...")
-Base.metadata.drop_all(bind=engine)
-print("✨ Creating new tables...")
-Base.metadata.create_all(bind=engine)
-print("✅ Database Reset Complete.")
+"""Legacy schema utility superseded by reviewed migrations."""
+
+if __name__ == "__main__":
+    raise SystemExit("Use Alembic migrations. See deployment/README.md; this legacy utility no longer changes databases.")

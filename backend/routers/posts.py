@@ -2,7 +2,12 @@ from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, desc
 from typing import List
-import shutil
+from io import BytesIO
+from PIL import Image, UnidentifiedImageError
+from config import UPLOAD_DIR
+from models import MediaAsset
+from services.policy import visible_posts, require_post, post_visibility_clause, blocked_clause
+from services.media import validate_media_reference
 import uuid
 import os
 import re 
@@ -28,6 +33,8 @@ def decorate_posts(posts: list[Post], db: Session, current_user: User):
     followed_topics = {
         topic_name for (topic_name,) in db.query(TopicFollow.topic_name).filter(TopicFollow.user_id == current_user.id).all()
     }
+    allowed_ids = {row.id for row in visible_posts(db, current_user).filter(Post.id.in_([p.id for p in posts])).all()}
+    posts = [p for p in posts if p.id in allowed_ids]
     post_ids = [p.id for p in posts]
     shoutout_counts = {}
     if post_ids:
@@ -88,6 +95,9 @@ def decorate_posts(posts: list[Post], db: Session, current_user: User):
     results.sort(key=lambda item: (getattr(item, "feed_score", 0), item.created_at), reverse=True)
     return results
 
+def pack_post(post):
+    return PostResponse.model_validate(post).model_dump()
+
 def mix_posts_with_businesses(base_posts: list[Post], business_posts: list[Post], business_interval: int = 4):
     mixed: list[Post] = []
     used_ids = set()
@@ -119,80 +129,48 @@ def mix_posts_with_businesses(base_posts: list[Post], business_posts: list[Post]
 
 # --- TRENDING ALGORITHM (Last 60 Minutes) ---
 @router.get("/trending")
-async def get_trending(db: Session = Depends(get_db)):
-    """
-    Calculates recent platform momentum based on the last 60 minutes of activity.
-    Returns: top college, top location, and top hashtags.
-    """
-    # 1. Time Window (Last 60 Minutes)
-    time_window = datetime.utcnow() - timedelta(minutes=60)
-    
-    # --- A. TOP COLLEGES (Who is posting?) ---
-    top_colleges = db.query(
-        User.college_name,
-        func.count(Post.id).label('post_count')
-    ).join(Post).filter(
-        Post.created_at >= time_window,
-        User.college_name != None
-    ).group_by(User.college_name).all()
-
-    # --- B. TOP LOCATIONS (Where are they?) ---
-    top_locations = db.query(
-        Post.location_name,
-        func.count(Post.id).label('count')
-    ).filter(
-        Post.created_at >= time_window,
-        Post.location_name != None
-    ).group_by(Post.location_name).order_by(desc('count')).limit(1).all()
-
-    # --- C. TOP TOPICS (What are they saying?) ---
-    # Fetch recent post content to extract hashtags manually
-    recent_posts = db.query(Post).options(
-        joinedload(Post.owner),
-        joinedload(Post.likes),
-        joinedload(Post.comments),
-    ).filter(
-        Post.created_at >= time_window,
-        Post.content != None
-    ).limit(200).all()
-
-    hashtag_counter = Counter()
-    college_scores = {}
-    for post in recent_posts:
-        if post.content:
-            tags = extract_topics(post.content)
-            hashtag_counter.update(tags)
-        if post.owner and post.owner.college_name:
-            college_scores[post.owner.college_name] = college_scores.get(post.owner.college_name, 0) + 1 + len(post.likes) + len(post.comments)
-
-    for college_name, post_count in top_colleges:
-        college_scores[college_name] = college_scores.get(college_name, 0) + post_count
-
-    # Get top 3 tags
-    top_topics = hashtag_counter.most_common(3)
-    top_college_name = max(college_scores.items(), key=lambda item: item[1])[0] if college_scores else (top_colleges[0][0] if top_colleges else "All Colleges")
-
-    # --- D. FORMAT RESULT ---
-    return {
-        "hotspot": top_locations[0][0] if top_locations else "Pune City",
-        "college": top_college_name,
-        "topics": [{"name": f"#{tag}", "count": count} for tag, count in top_topics]
-    }
+async def get_trending(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    posts = visible_posts(db, current_user, public_only=True).options(joinedload(Post.owner)).filter(
+        Post.created_at >= datetime.utcnow() - timedelta(minutes=60)).order_by(Post.id.desc()).limit(1000).all()
+    colleges, locations, topics = Counter(), Counter(), Counter()
+    for post in posts:
+        if post.owner.public_college_name:
+            colleges[post.owner.public_college_name] += 1 + len(post.likes) + len(post.comments)
+        if post.location_name:
+            locations[post.location_name] += 1
+        topics.update(extract_topics(post.content))
+    return {"hotspot": locations.most_common(1)[0][0] if locations else "Pune City",
+        "college": colleges.most_common(1)[0][0] if colleges else "All Colleges",
+        "topics": [{"name": f"#{tag}", "count": count} for tag, count in topics.most_common(3)]}
 
 # 0. Upload Image Endpoint
 @router.post("/upload")
-async def upload_image(file: UploadFile = File(...)):
-    # Ensure directory exists
-    os.makedirs("uploads", exist_ok=True)
-    
-    file_extension = file.filename.split(".")[-1]
-    unique_filename = f"{uuid.uuid4()}.{file_extension}"
-    file_location = f"uploads/{unique_filename}"
-    
-    with open(file_location, "wb+") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-        
-    return {"url": f"/uploads/{unique_filename}"}
+async def upload_image(file: UploadFile = File(...), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    # Read one bounded buffer; ignore client filenames, extensions and claimed MIME types.
+    raw = await file.read(8 * 1024 * 1024 + 1)
+    await file.close()
+    if len(raw) > 8 * 1024 * 1024:
+        raise HTTPException(413, "Images must be at most 8 MB")
+    try:
+        with Image.open(BytesIO(raw)) as image:
+            if image.format not in {"JPEG", "PNG", "WEBP"} or image.width * image.height > 16_000_000:
+                raise ValueError("Unsupported image")
+            image.load()
+            output = BytesIO()
+            image.convert("RGB").save(output, format="JPEG", quality=85)
+    except (UnidentifiedImageError, ValueError, OSError, Image.DecompressionBombError):
+        raise HTTPException(415, "Upload a valid JPEG, PNG, or WebP image up to 16 megapixels")
+    filename = f"{uuid.uuid4()}.jpg"
+    encoded = output.getvalue()
+    path = UPLOAD_DIR / filename
+    path.write_bytes(encoded)
+    try:
+        db.add(MediaAsset(filename=filename, owner_id=current_user.id, content_type="image/jpeg", byte_size=len(encoded)))
+        db.commit()
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    return {"url": f"/uploads/{filename}"}
 
 # 1. Create a Post
 @router.post("/", response_model=PostResponse)
@@ -201,6 +179,12 @@ async def create_post(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user) 
 ):
+    validate_media_reference(db, current_user, post.image_url)
+    if post.repost_of_id:
+        original = require_post(db, current_user, post.repost_of_id)
+        post.repost_of_id = original.repost_of_id or original.id
+    if not (post.content and post.content.strip()) and not post.image_url and not post.repost_of_id:
+        raise HTTPException(422, "A post needs text or media")
     new_post = Post(
         content=post.content,
         image_url=post.image_url,
@@ -221,7 +205,7 @@ async def get_feed(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    posts = db.query(Post).options(
+    posts = visible_posts(db, current_user).options(
         joinedload(Post.owner),
         joinedload(Post.likes),
         joinedload(Post.comments),
@@ -237,7 +221,7 @@ async def get_saved_posts(
     current_user: User = Depends(get_current_user)
 ):
     # Join Post with SavedPost to get posts saved by current_user
-    posts = db.query(Post).join(SavedPost, Post.id == SavedPost.post_id).options(
+    posts = visible_posts(db, current_user).join(SavedPost, Post.id == SavedPost.post_id).options(
         joinedload(Post.owner),
         joinedload(Post.likes),
         joinedload(Post.comments),
@@ -258,7 +242,7 @@ async def get_popular_posts(
     Returns posts sorted by a popularity score:
     Score = (Likes * 1) + (Comments * 2)
     """
-    posts = db.query(Post).options(
+    posts = visible_posts(db, current_user).options(
         joinedload(Post.owner),
         joinedload(Post.likes),
         joinedload(Post.comments),
@@ -286,7 +270,7 @@ async def get_explore_discovery(
     recent_window = datetime.utcnow() - timedelta(days=2)
     latest_window = datetime.utcnow() - timedelta(days=7)
 
-    recent_posts = db.query(Post).options(
+    recent_posts = visible_posts(db, current_user).options(
         joinedload(Post.owner),
         joinedload(Post.likes),
         joinedload(Post.comments),
@@ -309,7 +293,7 @@ async def get_explore_discovery(
     trending_posts = mix_posts_with_businesses(discovery_posts, business_posts, business_interval=4)[:20]
     trending_ids = {post.id for post in trending_posts}
 
-    latest_posts = db.query(Post).options(
+    latest_posts = visible_posts(db, current_user).options(
         joinedload(Post.owner),
         joinedload(Post.likes),
         joinedload(Post.comments),
@@ -325,8 +309,8 @@ async def get_explore_discovery(
     ][:15]
 
     return {
-        "trending_posts": trending_posts,
-        "latest_posts": latest_posts
+        "trending_posts": [pack_post(post) for post in trending_posts],
+        "latest_posts": [pack_post(post) for post in latest_posts]
     }
 
 @router.get("/hotspots")
@@ -336,7 +320,7 @@ async def get_hotspots(
 ):
     time_window = datetime.utcnow() - timedelta(minutes=60)
 
-    recent_posts = db.query(Post).options(
+    recent_posts = visible_posts(db, current_user, public_only=True).options(
         joinedload(Post.owner),
         joinedload(Post.likes),
         joinedload(Post.comments),
@@ -371,6 +355,8 @@ async def get_hotspots(
 
     hotspots = []
     for location_name, data in grouped.items():
+        if len({post.user_id for post in data["posts"]}) < 3:
+            continue
         posts = sorted(
             data["posts"],
             key=lambda item: (item.feed_score, item.created_at),
@@ -379,11 +365,11 @@ async def get_hotspots(
         top_post = posts[0]
         hotspots.append({
             "location_name": location_name,
-            "latitude": data["latitude_total"] / data["count"],
-            "longitude": data["longitude_total"] / data["count"],
+            "latitude": round(data["latitude_total"] / data["count"], 2),
+            "longitude": round(data["longitude_total"] / data["count"], 2),
             "post_count": data["count"],
             "activity_score": data["activity_score"],
-            "top_post": top_post,
+            "top_post": pack_post(top_post),
         })
 
     hotspots.sort(key=lambda item: item["activity_score"], reverse=True)
@@ -396,7 +382,7 @@ async def get_hotspot_posts(
     current_user: User = Depends(get_current_user)
 ):
     time_window = datetime.utcnow() - timedelta(minutes=60)
-    posts = db.query(Post).options(
+    posts = visible_posts(db, current_user).options(
         joinedload(Post.owner),
         joinedload(Post.likes),
         joinedload(Post.comments),
@@ -419,7 +405,7 @@ async def get_hotspot_posts(
         "location_name": location_name,
         "post_count": len(decorated),
         "activity_score": sum(1 + post.likes_count + post.comments_count + post.shoutouts_count for post in decorated),
-        "posts": decorated,
+        "posts": [pack_post(post) for post in decorated],
     }
 
 @router.get("/topics/{topic_name}")
@@ -431,7 +417,7 @@ async def get_topic_posts(
     normalized = topic_name.strip().lower().replace("#", "")
     lookup = f"%#{normalized}%"
 
-    posts = db.query(Post).options(
+    posts = visible_posts(db, current_user).options(
         joinedload(Post.owner),
         joinedload(Post.likes),
         joinedload(Post.comments),
@@ -450,7 +436,7 @@ async def get_topic_posts(
     return {
         "topic": f"#{normalized}",
         "is_following": is_following,
-        "posts": decorated,
+        "posts": [pack_post(post) for post in decorated],
     }
 
 # 2.2 Toggle Save Post
@@ -460,6 +446,7 @@ async def toggle_save(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    require_post(db, current_user, post_id)
     existing = db.query(SavedPost).filter(
         SavedPost.user_id == current_user.id,
         SavedPost.post_id == post_id
@@ -478,6 +465,7 @@ async def toggle_save(
 # 3. Toggle Praise (Like/Unlike)
 @router.post("/{post_id}/praise")
 async def toggle_praise(post_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_post(db, current_user, post_id)
     existing_like = db.query(Like).filter(Like.user_id == current_user.id, Like.post_id == post_id).first()
     
     if existing_like:
@@ -489,7 +477,7 @@ async def toggle_praise(post_id: int, db: Session = Depends(get_db), current_use
         db.add(new_like)
         
         # --- NOTIFICATION LOGIC ENABLED ---
-        post = db.query(Post).filter(Post.id == post_id).first()
+        post = visible_posts(db, current_user).filter(Post.id == post_id).first()
         if post and post.user_id != current_user.id:
             notif = Notification(type="like", receiver_id=post.user_id, sender_id=current_user.id, post_id=post.id)
             db.add(notif)
@@ -505,7 +493,8 @@ async def add_comment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    post = db.query(Post).filter(Post.id == post_id).first()
+    require_post(db, current_user, post_id)
+    post = visible_posts(db, current_user).filter(Post.id == post_id).first()
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
 
@@ -556,6 +545,10 @@ async def like_comment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    comment = db.get(Comment, comment_id)
+    if not comment:
+        raise HTTPException(404, "Comment not found")
+    require_post(db, current_user, comment.post_id)
     existing = db.query(CommentLike).filter(
         CommentLike.user_id == current_user.id,
         CommentLike.comment_id == comment_id
@@ -576,6 +569,10 @@ async def unlike_comment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    comment = db.get(Comment, comment_id)
+    if not comment:
+        raise HTTPException(404, "Comment not found")
+    require_post(db, current_user, comment.post_id)
     existing = db.query(CommentLike).filter(
         CommentLike.user_id == current_user.id,
         CommentLike.comment_id == comment_id
@@ -600,7 +597,7 @@ async def delete_comment(
     if not comment:
         raise HTTPException(status_code=404, detail="Comment not found")
 
-    post = db.query(Post).filter(Post.id == comment.post_id).first()
+    post = visible_posts(db, current_user).filter(Post.id == comment.post_id).first()
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
 
@@ -619,6 +616,8 @@ async def create_shoutout(
     db: Session = Depends(get_db), 
     current_user: User = Depends(get_current_user)
 ):
+    original = require_post(db, current_user, post_id)
+    post_id = original.repost_of_id or original.id
     new_post = Post(
         user_id=current_user.id,
         repost_of_id=post_id,
@@ -635,7 +634,7 @@ async def delete_post(
     db: Session = Depends(get_db), 
     current_user: User = Depends(get_current_user)
 ):
-    post = db.query(Post).filter(Post.id == post_id).first()
+    post = visible_posts(db, current_user).filter(Post.id == post_id).first()
     
     if not post:
         raise HTTPException(status_code=404, detail="Post not found")
@@ -654,7 +653,8 @@ async def get_comments(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    all_comments = db.query(Comment).options(joinedload(Comment.user))\
+    require_post(db, current_user, post_id)
+    all_comments = db.query(Comment).filter(~blocked_clause(current_user.id, Comment.user_id)).options(joinedload(Comment.user))\
         .filter(Comment.post_id == post_id)\
         .order_by(Comment.created_at.asc())\
         .all()
@@ -697,7 +697,7 @@ async def get_post(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    post = db.query(Post).options(
+    post = visible_posts(db, current_user).options(
         joinedload(Post.owner),
         joinedload(Post.likes),
         joinedload(Post.comments),

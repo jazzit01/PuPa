@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, Field
 from typing import Optional, Literal
 from datetime import datetime, date
 
@@ -51,8 +51,11 @@ class UserChangePassword(BaseModel):
     old_password: str
     new_password: str
 
+class RecoveryRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
 class ForgotPasswordReset(BaseModel):
-    email: str
+    token: str = Field(min_length=20, max_length=128)
     new_password: str
 
 class UserSettingsUpdate(BaseModel):

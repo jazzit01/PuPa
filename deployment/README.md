@@ -1,0 +1,37 @@
+# Development and deployment preparation
+
+Nothing here deploys publicly or activates billing. Use the existing checkout; each cloud task is already isolated.
+
+## Local development
+
+1. Python 3.12: create a virtual environment and install `backend/requirements-dev.txt`.
+2. Set `DATABASE_URL` and a random `SECRET_KEY` in the process environment or ignored `backend/.env`. PostgreSQL is the supported deployment database. SQLite is supported for isolated tests.
+3. From `backend/`, run `alembic upgrade head` for an empty database, then `uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log`.
+4. From `frontend/`, run `npm ci`, set `EXPO_PUBLIC_API_URL` to the API address reachable by the device, and run `npm start`. Release bundles require an explicit HTTPS API URL. No tokens or credentials belong in `EXPO_PUBLIC_*` values.
+5. `GET /health/ready` checks the database schema; `/health/live` checks the process. Admin shell is `/admin`, with no default account. Register normally, then use trusted server access: `python manage_admin.py --username NAME --role admin --reason 'Initial operator bootstrap'`. Role changes revoke existing sessions and write an audit record. Sign in again.
+6. Password recovery requires `SMTP_HOST`, `SMTP_PORT` (STARTTLS), `MAIL_FROM`, and optional `SMTP_USERNAME`/`SMTP_PASSWORD`. Supply these securely, never in Git or chat. Until configured, every recovery request returns the same 503. Only code generated after a request and emailed to that account can reset its password. Configure SPF/DKIM/DMARC and verify delivery before release.
+
+Alternatively set `WSON_DEV_SECRET_KEY` and use `docker compose -f deployment/compose.dev.yml up --build`. It starts a new local PostgreSQL database, migrates it, and binds the API to loopback. The development database password in this file is intentionally local-only. Never use it for production.
+
+## Upgrading an existing PuPa database
+
+Back up first; inspect the actual schema and compare it with migration `0001_legacy_baseline.py` in a disposable restored database. If it matches the baseline, run `alembic stamp 0001`, then `alembic upgrade head`. Do not run the empty-database baseline against an existing schema. Do not stamp an unknown/drifted schema just to bypass an error. The repository had no migration history; real production database drift remains an operator review requirement.
+
+`0002` adds roles (all existing users start with `user`), session versions, onboarding state, moderation visibility, recovery tokens, media ownership, blocks, follow requests, reports and audits. Legacy username-subject tokens intentionally stop working: sign in again. No existing data/verification/plans are automatically rewritten. Existing accepted private-account followers remain accepted; new followers require approval. Unknown historical media filenames are denied unless referenced by a visible post or profile. New images are authenticated, bounded, decoded and re-encoded without metadata.
+
+## Container and release preparation
+
+Build with `docker build -f backend/Dockerfile -t wson-api .`. In a managed cloud environment, pass a trusted combined CA using `--secret id=proxy_ca,src=/etc/ssl/certs/ca-certificates.crt`. Do not disable certificate verification. The API runs as UID 10001. Mount durable writable storage for `/app/uploads`; keep application code read-only. Run migrations once as a controlled release job, never opportunistically on every API worker.
+
+Production requires `APP_ENV=production`, PostgreSQL, a random signing key of at least 32 characters, explicit HTTPS CORS origins, HTTPS termination, SMTP, durable media/backups, and rate-limit retention. Default proxy headers are disabled in the container; configure only known proxy IPs before enabling them so IP throttling cannot be bypassed. Browser tokens are kept only in memory; native mobile tokens use Expo SecureStore. HTTP access logs are disabled by default to avoid logging recovery/socket credentials.
+
+Credential rotation is mandatory: historic database credentials and signing keys must be revoked at the provider. Do not rewrite shared Git history without a separate recovery plan. Audit rows are append-only through the API; database administrators remain trusted and tamper-evident external retention is a release follow-up. Single-process socket events are an optimization; durable cross-worker fanout and background push are future work.
+
+## Verification
+
+- `python -m pytest backend/tests -q`
+- `python backend/tests/admin_browser_smoke.py` (Playwright plus Chromium required; uses isolated temporary DB and server)
+- `cd frontend && npx tsc --noEmit`
+- `EXPO_PUBLIC_API_URL=https://api.example.invalid CI=1 EXPO_NO_TELEMETRY=1 npx expo export --platform android --output-dir /tmp/wson-android --max-workers 2`
+
+These commands do not establish physical-device behavior, actual SMTP delivery, public production readiness, or completion of the full WSON specification. See the tracker and release checklist.

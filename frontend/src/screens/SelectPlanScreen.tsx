@@ -52,7 +52,7 @@ export default function SelectPlanScreen({ route, navigation }: any) {
         {/* HERO TEXT */}
         <View style={styles.heroSection}>
           <Text style={styles.tagline}>LAUNCH OFFER ⚡</Text>
-          <Text style={styles.title}>Partner with PuPa</Text>
+          <Text style={styles.title}>Partner with WSON</Text>
           <Text style={styles.subtitle}>
             Create your business profile and connect with nearby students.
           </Text>

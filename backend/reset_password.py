@@ -1,25 +1,31 @@
+"""Trusted operator recovery only; never log or echo the new password."""
+from getpass import getpass
+import json
 from database import SessionLocal
-from models import User
-from passlib.context import CryptContext
+from models import User, AuditLog
+from routers.auth import get_password_hash
 
-# Setup
-db = SessionLocal()
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-# Inputs
-target_username = input("Enter the username to reset: ")
-new_password = input("Enter the new password: ")
+def main():
+    username = input('Username: ').strip()
+    reason = input('Audit reason: ').strip()
+    if len(reason) < 3:
+        raise SystemExit('An audit reason is required')
+    password = getpass('New password (hidden): ')
+    if password != getpass('Confirm password (hidden): '):
+        raise SystemExit('Passwords do not match')
+    hashed = get_password_hash(password)
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.username == username).first()
+        if not user:
+            raise SystemExit('Account not found')
+        user.password_hash = hashed
+        user.session_version += 1
+        db.add(AuditLog(actor_id=0, action='operator.password_reset', target_type='user', target_id=user.id,
+            details=json.dumps({'reason': reason})))
+        db.commit()
+    print('Password changed and existing sessions revoked.')
 
-# Find User
-user = db.query(User).filter(User.username == target_username).first()
 
-if user:
-    # Hash and Update
-    hashed_pw = pwd_context.hash(new_password)
-    user.password_hash = hashed_pw
-    db.commit()
-    print(f"\n✅ SUCCESS! Password for '{target_username}' changed to '{new_password}'")
-else:
-    print(f"\n❌ User '{target_username}' not found.")
-
-db.close()
+if __name__ == '__main__':
+    main()

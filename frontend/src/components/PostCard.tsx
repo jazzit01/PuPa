@@ -1,5 +1,6 @@
+import Image from './MediaImage';
 import React, { useRef, useState } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Image, TouchableWithoutFeedback, Animated } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, TouchableWithoutFeedback, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GraduationCap, BadgeCheck, Sparkles } from 'lucide-react-native';
 import { API_URL } from '../config';

@@ -35,7 +35,7 @@ function AppNavigator() {
     return (
       <SafeAreaView style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#008080" />
-        <Text style={styles.loadingBrand}>PuPa</Text>
+        <Text style={styles.loadingBrand}>WSON</Text>
         <Text style={styles.loadingText}>Restoring your session...</Text>
       </SafeAreaView>
     );

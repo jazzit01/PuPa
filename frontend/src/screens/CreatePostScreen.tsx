@@ -1,8 +1,8 @@
+import Image from '../components/MediaImage';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Keyboard,
   Modal,
   Platform,

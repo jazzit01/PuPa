@@ -1,7 +1,8 @@
+import Image from '../components/MediaImage';
 import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  SafeAreaView, ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, ScrollView, Modal, FlatList 
+  SafeAreaView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Modal, FlatList
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';

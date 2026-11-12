@@ -82,7 +82,7 @@ export default function LoginScreen({ navigation }: Props) {
       style={styles.container}
     >
       <View style={styles.formContainer}>
-        <Text style={styles.logo}>PuPa</Text>
+        <Text style={styles.logo}>WSON</Text>
         <Text style={styles.subtitle}>The Student Network</Text>
 
         <View style={styles.inputContainer}>

@@ -70,7 +70,7 @@ def decorate_posts(posts: list[Post], db: Session, current_user: User):
             relationship_score += 90
         if owner.id in followed_ids:
             relationship_score += 120
-        if current_user.college_name and owner.college_name and current_user.college_name == owner.college_name:
+        if current_user.college_name and owner.public_college_name and current_user.college_name == owner.public_college_name:
             relationship_score += 24
         if owner.user_type == "partner":
             relationship_score += 35
@@ -82,7 +82,7 @@ def decorate_posts(posts: list[Post], db: Session, current_user: User):
             relationship_score += 6
         owner_is_followed = owner.id in followed_ids
         same_college = bool(
-            current_user.college_name and owner.college_name and current_user.college_name == owner.college_name
+            current_user.college_name and owner.public_college_name and current_user.college_name == owner.public_college_name
         )
         matched_topics = [f"#{topic}" for topic in extract_topics(p.content) if topic in followed_topics]
         if matched_topics:

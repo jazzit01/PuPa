@@ -52,6 +52,8 @@ from routers.media import router as media_router
 from routers.safety import router as safety_router
 app.include_router(media_router)
 app.include_router(safety_router)
+from routers.community import router as community_router
+app.include_router(community_router)
 from routers.admin import router as admin_router
 app.include_router(admin_router)
 
@@ -98,6 +100,6 @@ async def security_headers(request, call_next):
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Frame-Options"] = "DENY"
     if request.url.path.startswith("/admin"):
-        response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+        response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self' blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     response.headers["Cache-Control"] = "no-store"
     return response

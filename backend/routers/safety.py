@@ -7,12 +7,13 @@ from database import get_db
 from models import User, Block, Follow, FollowRequest, Report
 from routers.auth import get_current_user
 from services.policy import require_user, require_post
+from services.security import throttle
 
 router = APIRouter(prefix='/safety', tags=['Safety'])
 
 
 class ReportInput(BaseModel):
-    target_type: Literal['user', 'post']
+    target_type: Literal['user', 'post', 'entry']
     target_id: int = Field(gt=0)
     reason: str = Field(min_length=3, max_length=1000)
 
@@ -78,8 +79,15 @@ def reject(requester_id: int, db: Session = Depends(get_db), user: User = Depend
 def report(payload: ReportInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     if payload.target_type == 'post':
         require_post(db, user, payload.target_id)
+    elif payload.target_type == 'entry':
+        from routers.community import require_entry
+        require_entry(db, user, payload.target_id)
     else:
         require_user(db, user, payload.target_id)
+    throttle(db, 'report-create', str(user.id), 20, 3600)
+    previous = db.query(Report).filter(Report.reporter_id == user.id, Report.target_type == payload.target_type,
+        Report.target_id == payload.target_id, Report.status == 'open').first()
+    if previous: return {'id': previous.id, 'status': previous.status}
     row = Report(reporter_id=user.id, **payload.model_dump())
     db.add(row)
     db.commit()

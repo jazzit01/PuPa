@@ -1,6 +1,6 @@
-from sqlalchemy import Column, Integer, String, Date, Boolean, ForeignKey, Float, DateTime, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Date, Boolean, ForeignKey, Float, DateTime, UniqueConstraint, Index, and_
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func, false
+from sqlalchemy.sql import func, false, true
 from database import Base
 
 class User(Base):
@@ -240,3 +240,66 @@ class MediaAsset(Base):
     byte_size = Column(Integer, nullable=False)
     duration_seconds = Column(Float, nullable=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class CatalogItem(Base):
+    __tablename__ = 'catalog_items'
+    __table_args__ = (UniqueConstraint('kind', 'name', name='uq_catalog_kind_name'),)
+    id = Column(Integer, primary_key=True)
+    kind = Column(String(20), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    description = Column(String(500), nullable=False, default='', server_default='')
+    is_active = Column(Boolean, nullable=False, default=True, server_default=true())
+
+
+class CommunityEntry(Base):
+    __tablename__ = 'community_entries'
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    kind = Column(String(20), nullable=False, index=True)
+    title = Column(String(140), nullable=False)
+    body = Column(String(6000), nullable=False)
+    college_id = Column(Integer, ForeignKey('catalog_items.id'), nullable=True, index=True)
+    category_id = Column(Integer, ForeignKey('catalog_items.id'), nullable=True)
+    place_id = Column(Integer, ForeignKey('catalog_items.id'), nullable=True)
+    rating = Column(Integer, nullable=True)
+    starts_at = Column(DateTime(timezone=True), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    external_url = Column(String(1000), nullable=True)
+    status = Column(String(20), nullable=False, default='open', server_default='open')
+    is_hidden = Column(Boolean, nullable=False, default=False, server_default=false())
+    is_deleted = Column(Boolean, nullable=False, default=False, server_default=false())
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class CommunityReply(Base):
+    __tablename__ = 'community_replies'
+    id = Column(Integer, primary_key=True)
+    entry_id = Column(Integer, ForeignKey('community_entries.id'), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    body = Column(String(2000), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class PlatformConfig(Base):
+    __tablename__ = 'platform_config'
+    id = Column(Integer, primary_key=True)
+    banner_message = Column(String(240), nullable=False, default='', server_default='')
+    community_posting_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+
+
+class SubscriptionPlan(Base):
+    __tablename__ = 'subscription_plans'
+    id = Column(Integer, primary_key=True)
+    name = Column(String(100), nullable=False, unique=True)
+    description = Column(String(500), nullable=False)
+    amount_minor = Column(Integer, nullable=False)
+    currency = Column(String(3), nullable=False, default='INR', server_default='INR')
+    interval = Column(String(10), nullable=False)
+    status = Column(String(10), nullable=False, default='draft', server_default='draft')
+
+
+Index('uq_active_college_review', CommunityEntry.user_id, CommunityEntry.college_id, unique=True,
+    postgresql_where=and_(CommunityEntry.kind == 'review', CommunityEntry.is_deleted == False),
+    sqlite_where=and_(CommunityEntry.kind == 'review', CommunityEntry.is_deleted == False))

@@ -25,6 +25,7 @@ jobs:
           cache: pip
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pip install -r backend/requirements-dev.txt
+      - run: pip-audit -r backend/requirements.txt --progress-spinner off --vulnerability-service pypi
       - run: python -m pytest backend/tests -q
       - name: PostgreSQL API integration tests (isolated per-test schemas)
         env:

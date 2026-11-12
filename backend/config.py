@@ -34,13 +34,15 @@ def get_required_env(name: str) -> str:
 DATABASE_URL = get_required_env("DATABASE_URL")
 SECRET_KEY = get_required_env("SECRET_KEY")
 ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+if ALGORITHM not in {"HS256", "HS384", "HS512"}:
+    raise RuntimeError("JWT_ALGORITHM must be an approved HMAC algorithm")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 CORS_ORIGINS = [
     origin.strip()
     for origin in os.getenv("CORS_ORIGINS", "http://localhost:8081").split(",")
     if origin.strip()
 ]
-UPLOAD_DIR = BASE_DIR / "uploads"
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads"))).resolve()
 
 APP_ENV = os.getenv("APP_ENV", "development")
 SMTP_HOST = os.getenv("SMTP_HOST", "")

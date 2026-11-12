@@ -213,89 +213,40 @@ async def get_discovery_overview(
 
     return {
         "suggested_users": suggested_users[:10],
-        "trending_topics": get_topic_counts(db),
+        "trending_topics": get_topic_counts(db, current_user),
         "recommended_businesses": recommended_businesses[:10],
         "topic_catalog": build_topics_catalog(db, current_user)
     }
 
 @router.get("/discovery/search/{query}")
-async def global_discovery_search(
-    query: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
+async def global_discovery_search(query: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    from sqlalchemy import exists, select, and_
+    from models import CatalogItem, CommunityEntry
+    from routers.community import entries_query
     term = query.strip()
-    if len(term) < 2:
-        return {"people": [], "topics": [], "colleges": [], "businesses": []}
-
-    people = db.query(User).filter(visible_user_clause(current_user.id)).filter(
-        User.id != current_user.id,
-        User.user_type != "partner",
-        or_(
-            User.username.contains(term),
-            User.full_name.contains(term),
-            User.college_name.contains(term)
-        )
-    ).limit(8).all()
-
-    businesses = db.query(User).filter(visible_user_clause(current_user.id)).filter(
-        User.id != current_user.id,
-        or_(
-            User.user_type == "partner",
-            User.is_verified_partner == True,
-            User.selected_plan.in_(("monthly", "yearly"))
-        ),
-        or_(
-            User.username.contains(term),
-            User.full_name.contains(term),
-            User.partner_details.contains(term),
-            User.college_name.contains(term)
-        )
-    ).limit(8).all()
-
-    college_rows = db.query(
-        User.college_name,
-        func.count(User.id).label("student_count")
-    ).filter(
-        visible_user_clause(current_user.id),
-        User.college_name != None,
-        User.id.in_([u.id for u in db.query(User).filter(visible_user_clause(current_user.id)).all() if u.public_college_name]),
-        User.college_name.contains(term)
-    ).group_by(User.college_name).order_by(func.count(User.id).desc()).limit(8).all()
-
-    matched_topics = []
-    for topic in get_topic_counts(db, current_user, days=30, limit=50):
-        if term.lower() in topic["name"].lower():
-            matched_topics.append(topic)
-
+    empty = {"people": [], "topics": [], "colleges": [], "businesses": [], "places": [], "campus_colleges": [], "opportunities": []}
+    if len(term) < 2: return empty
+    if len(term) > 100: raise HTTPException(422, 'Search must be at most 100 characters')
+    public_college = ~exists(select(UserSettings.user_id).where(UserSettings.user_id == User.id, UserSettings.show_college_public == False))
+    people = db.query(User).filter(visible_user_clause(current_user.id), User.id != current_user.id, User.user_type != 'partner',
+        or_(User.username.ilike(f'%{term}%'), User.full_name.ilike(f'%{term}%'), and_(public_college, User.college_name.ilike(f'%{term}%')))).limit(8).all()
+    businesses = db.query(User).filter(visible_user_clause(current_user.id), User.id != current_user.id, User.user_type == 'partner',
+        or_(User.username.ilike(f'%{term}%'), User.full_name.ilike(f'%{term}%'), User.partner_details.ilike(f'%{term}%'))).limit(8).all()
+    colleges = db.query(User.college_name, func.count(User.id)).filter(visible_user_clause(current_user.id), public_college,
+        User.college_name.ilike(f'%{term}%')).group_by(User.college_name).limit(8).all()
+    places = db.query(CatalogItem).filter(CatalogItem.kind == 'place', CatalogItem.is_active == True, CatalogItem.name.ilike(f'%{term}%')).limit(8).all()
+    campus = db.query(CatalogItem).filter(CatalogItem.kind == 'college', CatalogItem.is_active == True, CatalogItem.name.ilike(f'%{term}%')).limit(8).all()
+    opportunities = entries_query(db, current_user).filter(CommunityEntry.kind == 'opportunity', CommunityEntry.status == 'open',
+        or_(CommunityEntry.expires_at == None, CommunityEntry.expires_at > datetime.utcnow()),
+        or_(CommunityEntry.title.ilike(f'%{term}%'), CommunityEntry.body.ilike(f'%{term}%'))).order_by(CommunityEntry.id.desc()).limit(8).all()
     return {
-        "people": [
-            {
-                "id": user.id,
-                "username": user.username,
-                "full_name": user.full_name,
-                "college_name": user.public_college_name,
-                "profile_image_url": user.profile_image_url
-            }
-            for user in people
-        ],
-        "topics": matched_topics[:8],
-        "colleges": [
-            {"name": college_name, "student_count": student_count}
-            for college_name, student_count in college_rows
-        ],
-        "businesses": [
-            {
-                "id": business.id,
-                "username": business.username,
-                "full_name": business.full_name,
-                "profile_image_url": business.profile_image_url,
-                "partner_details": business.partner_details,
-                "is_verified_partner": business.is_verified_partner,
-                "selected_plan": business.selected_plan
-            }
-            for business in businesses
-        ]
+        "people": [{"id": u.id, "username": u.username, "full_name": u.full_name, "college_name": u.public_college_name, "profile_image_url": u.profile_image_url} for u in people],
+        "businesses": [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url, "partner_details": u.partner_details, "is_verified_partner": u.is_verified_partner, "selected_plan": u.selected_plan} for u in businesses],
+        "colleges": [{"name": name, "student_count": count} for name, count in colleges],
+        "topics": [topic for topic in get_topic_counts(db, current_user, days=30, limit=50) if term.lower() in topic['name'].lower()][:8],
+        "places": [{"id": row.id, "name": row.name} for row in places],
+        "campus_colleges": [{"id": row.id, "name": row.name} for row in campus],
+        "opportunities": [{"id": row.id, "title": row.title} for row in opportunities],
     }
 
 # --- 1. SEARCH ---

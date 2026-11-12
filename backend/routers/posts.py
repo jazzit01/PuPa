@@ -64,7 +64,7 @@ def decorate_posts(posts: list[Post], db: Session, current_user: User):
             relationship_score += 24
         if owner.user_type == "partner":
             relationship_score += 35
-        if owner.is_verified_partner or owner.selected_plan:
+        if owner.is_verified_partner:
             relationship_score += 50
         if p.image_url:
             relationship_score += 10
@@ -302,7 +302,7 @@ async def get_explore_discovery(
     business_posts = [
         post for post in recent_posts
         if post.owner.id != current_user.id and (
-            post.owner.user_type == "partner" or post.owner.is_verified_partner or post.owner.selected_plan
+            post.owner.user_type == "partner" or post.owner.is_verified_partner
         )
     ]
 
@@ -320,7 +320,7 @@ async def get_explore_discovery(
     latest_posts = [
         post for post in latest_posts
         if post.id not in trending_ids and post.owner.id != current_user.id and (
-            post.owner.id not in followed_ids or post.owner.user_type == "partner" or post.owner.is_verified_partner or post.owner.selected_plan
+            post.owner.id not in followed_ids or post.owner.user_type == "partner" or post.owner.is_verified_partner
         )
     ][:15]
 

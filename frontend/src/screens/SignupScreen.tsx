@@ -147,12 +147,9 @@ export default function SignupScreen({ navigation }: Props) {
       selected_plan: null as string | null 
     };
 
-    if (!isPartnerMode || (isPartnerMode && partnerCategory === "College")) {
-        if (isPartnerMode) payload.selected_plan = "free_tier";
-        createAccountDirectly(payload);
-    } else {
-        navigation.navigate('SelectPlan', { signupData: payload });
-    }
+    // Introductory registration is free for every business category.
+    if (isPartnerMode) payload.selected_plan = "free_tier";
+    createAccountDirectly(payload);
   };
 
   const createAccountDirectly = async (payload: any) => {

@@ -260,7 +260,7 @@ export default function HomeScreen() {
                 ownerImage={post.owner.profile_image_url}
                 userType={post.owner.user_type}
                 collegeName={post.owner.college_name}
-                isVerified={!!post.owner.is_verified_partner || !!post.owner.selected_plan}
+                isVerified={!!post.owner.is_verified_partner}
                 highlightReason={
                   post.matched_topics?.length
                     ? `Because you follow ${post.matched_topics[0]}`
@@ -270,7 +270,7 @@ export default function HomeScreen() {
                     ? `${post.owner.college_name} circle`
                     : post.engagement_score >= 8
                     ? 'Trending right now'
-                    : post.owner.is_verified_partner || post.owner.selected_plan
+                    : post.owner.is_verified_partner
                     ? 'Verified partner spotlight'
                     : post.owner.user_type === 'partner'
                       ? 'Business update'

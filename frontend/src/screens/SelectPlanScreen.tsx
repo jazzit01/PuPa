@@ -10,7 +10,6 @@ import { API_URL } from '../config';
 export default function SelectPlanScreen({ route, navigation }: any) {
   const { signupData } = route.params;
   
-  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'yearly'>('yearly'); // Default to Yearly (Up-sell)
   const [loading, setLoading] = useState(false);
 
   const handleCompleteSignup = async () => {
@@ -18,7 +17,7 @@ export default function SelectPlanScreen({ route, navigation }: any) {
     try {
       const finalPayload = {
         ...signupData,
-        selected_plan: selectedPlan
+        selected_plan: 'free_tier'
       };
 
       await axios.post(`${API_URL}/auth/signup`, finalPayload);
@@ -44,7 +43,7 @@ export default function SelectPlanScreen({ route, navigation }: any) {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#333" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Unlock Growth 🚀</Text>
+        <Text style={styles.headerTitle}>Free business registration</Text>
         <View style={{width: 24}} />
       </View>
 
@@ -55,77 +54,11 @@ export default function SelectPlanScreen({ route, navigation }: any) {
           <Text style={styles.tagline}>LAUNCH OFFER ⚡</Text>
           <Text style={styles.title}>Partner with PuPa</Text>
           <Text style={styles.subtitle}>
-            Get verified, reach thousands of students, and put your business on the map.
+            Create your business profile and connect with nearby students.
           </Text>
         </View>
 
-        {/* --- MONTHLY PLAN --- */}
-        <TouchableOpacity 
-          activeOpacity={0.8}
-          style={[styles.card, selectedPlan === 'monthly' && styles.cardSelected]} 
-          onPress={() => setSelectedPlan('monthly')}
-        >
-          {/* DISCOUNT BADGE */}
-          <View style={[styles.discountBadge, {backgroundColor: '#e0f2f1'}]}>
-            <Text style={[styles.discountText, {color: '#008080'}]}>50% OFF</Text>
-          </View>
-
-          <View style={styles.row}>
-            <View style={styles.radio}>
-              {selectedPlan === 'monthly' && <View style={styles.radioInner} />}
-            </View>
-            <View style={{flex: 1}}>
-              <Text style={styles.planName}>Monthly Starter</Text>
-              <Text style={styles.planDesc}>Flexible. Cancel anytime.</Text>
-            </View>
-            <View style={{alignItems: 'flex-end'}}>
-              <Text style={styles.oldPrice}>₹1,999</Text>
-              <Text style={styles.price}>₹999<Text style={styles.period}>/mo</Text></Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        {/* --- YEARLY PLAN (HIGHLIGHTED) --- */}
-        <TouchableOpacity 
-          activeOpacity={0.8}
-          style={[styles.card, selectedPlan === 'yearly' && styles.cardSelected]} 
-          onPress={() => setSelectedPlan('yearly')}
-        >
-          {/* BEST VALUE BADGE */}
-          <View style={styles.bestValueBadge}>
-            <Text style={styles.bestValueText}>🔥 BEST VALUE</Text>
-          </View>
-
-          <View style={styles.row}>
-            <View style={styles.radio}>
-              {selectedPlan === 'yearly' && <View style={styles.radioInner} />}
-            </View>
-            <View style={{flex: 1}}>
-              <Text style={styles.planName}>Yearly Pro</Text>
-              <Text style={styles.planDesc}>2 Months Free + Priority.</Text>
-            </View>
-            <View style={{alignItems: 'flex-end'}}>
-              <Text style={styles.oldPrice}>₹19,999</Text>
-              <Text style={styles.price}>₹9,999<Text style={styles.period}>/yr</Text></Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        {/* BENEFITS LIST */}
-        <View style={styles.benefits}>
-          <View style={styles.benefitItem}>
-            <Ionicons name="checkmark-circle" size={20} color="#008080" />
-            <Text style={styles.benefitText}>Verified Blue Tick ☑️</Text>
-          </View>
-          <View style={styles.benefitItem}>
-            <Ionicons name="checkmark-circle" size={20} color="#008080" />
-            <Text style={styles.benefitText}>Unlimited Posts on Feed</Text>
-          </View>
-          <View style={styles.benefitItem}>
-            <Ionicons name="checkmark-circle" size={20} color="#008080" />
-            <Text style={styles.benefitText}>Priority on Hotspot Map 📍</Text>
-          </View>
-        </View>
+        <Text style={styles.subtitle}>Business registration is free during the introductory period. No payment is required. Registration does not grant verification or paid promotion.</Text>
 
         {/* CTA BUTTON */}
         <TouchableOpacity style={styles.button} onPress={handleCompleteSignup} disabled={loading}>
@@ -133,16 +66,16 @@ export default function SelectPlanScreen({ route, navigation }: any) {
             <ActivityIndicator color="#fff" />
           ) : (
             <View>
-              <Text style={styles.buttonText}>Claim Offer</Text>
+              <Text style={styles.buttonText}>Create free account</Text>
               <Text style={styles.buttonSubText}>
-                Pay ₹{selectedPlan === 'monthly' ? '999' : '9,999'} today
+                Free during the introductory period
               </Text>
             </View>
           )}
         </TouchableOpacity>
 
         <Text style={styles.secureText}>
-          <Ionicons name="lock-closed" size={12} color="#999" /> Secure Payment via UPI/Card
+          <Ionicons name="lock-closed" size={12} color="#999" /> No payment required
         </Text>
 
       </ScrollView>

@@ -313,7 +313,7 @@ export default function ProfileScreen({ route }: any) {
 
         <View style={styles.identityRow}>
           <Text style={styles.fullName}>{profile?.full_name}</Text>
-          {(profile?.is_verified_partner || profile?.selected_plan) && <BadgeCheck size={16} color="#008080" strokeWidth={2.4} />}
+          {(profile?.is_verified_partner) && <BadgeCheck size={16} color="#008080" strokeWidth={2.4} />}
         </View>
 
         <Text style={styles.bioText}>{profile?.bio || 'A sharp profile makes every post land harder.'}</Text>

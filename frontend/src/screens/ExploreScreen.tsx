@@ -315,7 +315,7 @@ export default function ExploreScreen() {
   };
 
   const buildHighlightReason = (owner: any) => {
-    if (owner?.is_verified_partner || owner?.selected_plan) return 'Verified partner spotlight';
+    if (owner?.is_verified_partner) return 'Verified partner spotlight';
     if (owner?.user_type === 'partner') return 'Student-facing business';
     if (owner?.college_name) return `${owner.college_name} discovery`;
     return null;
@@ -339,7 +339,7 @@ export default function ExploreScreen() {
         ownerImage={post.owner.profile_image_url}
         userType={post.owner.user_type}
         collegeName={post.owner.college_name}
-        isVerified={!!post.owner.is_verified_partner || !!post.owner.selected_plan}
+        isVerified={!!post.owner.is_verified_partner}
         highlightReason={
           post.matched_topics?.length
             ? `Because you follow ${post.matched_topics[0]}`
@@ -416,7 +416,7 @@ export default function ExploreScreen() {
           source={{ uri: item.profile_image_url ? `${API_URL}${item.profile_image_url}` : 'https://via.placeholder.com/60' }}
           style={styles.businessAvatar}
         />
-        {(item.is_verified_partner || item.selected_plan) && <BadgeCheck size={16} color="#008080" strokeWidth={2.4} />}
+        {(item.is_verified_partner) && <BadgeCheck size={16} color="#008080" strokeWidth={2.4} />}
       </View>
       <Text style={styles.businessName} numberOfLines={1}>
         @{item.username}
@@ -520,7 +520,7 @@ export default function ExploreScreen() {
       <View style={styles.searchBody}>
         <View style={styles.searchTitleRow}>
           <Text style={styles.searchName}>@{item.username}</Text>
-          {type === 'businesses' && (item.is_verified_partner || item.selected_plan) && (
+          {type === 'businesses' && (item.is_verified_partner) && (
             <BadgeCheck size={14} color="#008080" strokeWidth={2.4} />
           )}
         </View>

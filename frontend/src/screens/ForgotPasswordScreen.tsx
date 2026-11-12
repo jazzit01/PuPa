@@ -1,117 +1,24 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { 
-  StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  KeyboardAvoidingView, Platform, Alert, ActivityIndicator 
+  StyleSheet, Text, View, TouchableOpacity,
+  KeyboardAvoidingView, Platform
 } from 'react-native';
-import axios from 'axios';
-import { API_URL } from '../config';
 
 interface Props {
   navigation: any;
 }
 
 export default function ForgotPasswordScreen({ navigation }: Props) {
-  const [email, setEmail] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const validatePassword = (pwd: string) => /^(?=.*[0-9])(?=.*[a-zA-Z]).{8,}$/.test(pwd);
-
-  const handleReset = async () => {
-    if (!email) {
-      Alert.alert("Missing Info", "Please enter your email.");
-      return;
-    }
-
-    if (!newPassword || !confirmPassword) {
-      Alert.alert("Missing Info", "Enter and confirm your new password.");
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      Alert.alert("Mismatch", "The new passwords do not match.");
-      return;
-    }
-
-    if (!validatePassword(newPassword)) {
-      Alert.alert("Weak Password", "Use at least 8 characters with letters and numbers.");
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      await axios.post(`${API_URL}/auth/forgot-password`, {
-        email: email.trim().toLowerCase(),
-        new_password: newPassword,
-      });
-
-      setLoading(false);
-      Alert.alert("Password Reset", "Your password has been updated. Log in with the new one.", [
-        { text: "OK", onPress: () => navigation.goBack() }
-      ]);
-    } catch (error: any) {
-      setLoading(false);
-      const message = error.response?.data?.detail || "Could not reset password.";
-      Alert.alert("Reset Failed", message);
-    }
-  };
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.container}>
       <View style={styles.formContainer}>
         
         <Text style={styles.logo}>PuPa</Text>
-        <Text style={styles.subtitle}>Reset your secret handshake</Text>
+        <Text style={styles.subtitle}>Password recovery is temporarily unavailable</Text>
         <Text style={styles.instruction}>
-          No email loop. Set a new password here and get back into your account directly.
+          We are adding secure account verification. If you are signed in, change your password in Settings using your current password.
         </Text>
-
-        <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>Quick Recovery</Text>
-          <Text style={styles.infoText}>Use the email on your account, then choose a stronger password you have not used before.</Text>
-        </View>
-
-        <View style={styles.inputContainer}>
-          <Text style={styles.label}>Email</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="name@example.com"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            keyboardType="email-address"
-          />
-
-          <Text style={styles.label}>New Password</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="8+ chars with letters and numbers"
-            value={newPassword}
-            onChangeText={setNewPassword}
-            autoCapitalize="none"
-            secureTextEntry
-          />
-
-          <Text style={styles.label}>Confirm Password</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Re-enter new password"
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            autoCapitalize="none"
-            secureTextEntry
-          />
-        </View>
-
-        <TouchableOpacity style={styles.button} onPress={handleReset} disabled={loading}>
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>Reset Password</Text>
-          )}
-        </TouchableOpacity>
 
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 20 }}>
           <Text style={styles.footerText}>

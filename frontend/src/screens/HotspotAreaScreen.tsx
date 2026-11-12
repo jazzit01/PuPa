@@ -207,7 +207,7 @@ export default function HotspotAreaScreen() {
         ownerImage={post.owner.profile_image_url}
         userType={post.owner.user_type}
         collegeName={post.owner.college_name}
-        isVerified={!!post.owner.is_verified_partner || !!post.owner.selected_plan}
+        isVerified={!!post.owner.is_verified_partner}
         highlightReason={buildHighlightReason(post)}
         time={timeAgo(post.created_at)}
         content={post.content}

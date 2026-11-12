@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from passlib.context import CryptContext
-from datetime import timedelta, datetime
+import bcrypt
+from datetime import timedelta, datetime, date
 from jose import JWTError, jwt
 from typing import Optional
 
@@ -12,7 +12,6 @@ from config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
 from models import User
 from schemas.auth_schema import UserSignup, TokenResponse, ForgotPasswordReset
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # Ensure this matches the route prefix below
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token")
 
@@ -20,10 +19,16 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 
 # --- HELPERS ---
 def get_password_hash(password):
-    return pwd_context.hash(password)
+    encoded = password.encode("utf-8")
+    if not 8 <= len(encoded) <= 72:
+        raise HTTPException(status_code=422, detail="Password must be 8 to 72 UTF-8 bytes")
+    return bcrypt.hashpw(encoded, bcrypt.gensalt()).decode("ascii")
 
 def verify_password(plain_password, hashed_password):
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("ascii"))
+    except (ValueError, UnicodeError):
+        return False
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
@@ -46,7 +51,7 @@ def get_user_from_token(token: str, db: Session):
         raise credentials_exception
 
     user = db.query(User).filter(User.username == username).first()
-    if user is None:
+    if user is None or not user.is_active:
         raise credentials_exception
     return user
 
@@ -69,12 +74,12 @@ async def signup(user: UserSignup, db: Session = Depends(get_db)):
         email=user.email,
         password_hash=hashed_password,
         full_name=user.full_name,
-        dob=user.dob,
+        dob=date.fromisoformat(user.dob),
         gender=user.gender,
         user_type=user.user_type,
         college_name=user.college_name,
         partner_details=user.partner_details,
-        selected_plan=user.selected_plan,
+        selected_plan="free_tier" if user.user_type == "partner" else None,
         address=user.address,
         latitude=user.latitude,
         longitude=user.longitude
@@ -90,7 +95,7 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
     user = db.query(User).filter(
         or_(User.username == form_data.username, User.email == form_data.username)
     ).first()
-    if not user or not verify_password(form_data.password, user.password_hash):
+    if not user or not user.is_active or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
@@ -118,11 +123,9 @@ async def check_username(username: str, db: Session = Depends(get_db)):
 
 @router.post("/forgot-password")
 async def forgot_password_reset(payload: ForgotPasswordReset, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="No account found with that email")
-
-    user.password_hash = get_password_hash(payload.new_password)
-    db.commit()
-    return {"status": "password_reset"}
-
+    # Fail closed until ownership verification and secure delivery are implemented.
+    # Never disclose whether the submitted email belongs to an account.
+    raise HTTPException(
+        status_code=503,
+        detail="Password recovery is temporarily unavailable. Signed-in users can change their password in Settings.",
+    )

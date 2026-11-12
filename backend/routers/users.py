@@ -173,7 +173,7 @@ async def get_discovery_overview(
         or_(
             User.user_type == "partner",
             User.is_verified_partner == True,
-            User.selected_plan != None
+            User.selected_plan.in_(("monthly", "yearly"))
         )
     ).all()
 
@@ -190,8 +190,6 @@ async def get_discovery_overview(
         score = (recent_posts_count * 5)
         if business.is_verified_partner:
             score += 80
-        if business.selected_plan:
-            score += 50
         if business.profile_image_url:
             score += 10
 
@@ -240,7 +238,7 @@ async def global_discovery_search(
         or_(
             User.user_type == "partner",
             User.is_verified_partner == True,
-            User.selected_plan != None
+            User.selected_plan.in_(("monthly", "yearly"))
         ),
         or_(
             User.username.contains(term),

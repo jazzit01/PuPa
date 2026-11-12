@@ -184,7 +184,7 @@ export default function TopicFeedScreen() {
     if (post.matched_topics?.length) return `Because you follow ${post.matched_topics[0]}`;
     if (post.owner_is_followed) return 'From someone you follow';
     if (post.same_college && post.owner?.college_name) return `${post.owner.college_name} circle`;
-    if (post.owner?.is_verified_partner || post.owner?.selected_plan) return 'Verified partner spotlight';
+    if (post.owner?.is_verified_partner) return 'Verified partner spotlight';
     return `Inside ${topic.topic}`;
   };
 
@@ -205,7 +205,7 @@ export default function TopicFeedScreen() {
         ownerImage={post.owner.profile_image_url}
         userType={post.owner.user_type}
         collegeName={post.owner.college_name}
-        isVerified={!!post.owner.is_verified_partner || !!post.owner.selected_plan}
+        isVerified={!!post.owner.is_verified_partner}
         highlightReason={buildHighlightReason(post)}
         time={timeAgo(post.created_at)}
         content={post.content}

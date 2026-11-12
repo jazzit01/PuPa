@@ -1,6 +1,6 @@
-from pydantic import BaseModel
-from typing import Optional
-from datetime import datetime
+from pydantic import BaseModel, field_validator
+from typing import Optional, Literal
+from datetime import datetime, date
 
 class UserSignup(BaseModel):
     username: str
@@ -9,13 +9,19 @@ class UserSignup(BaseModel):
     full_name: str
     dob: str
     gender: str
-    user_type: str 
+    user_type: Literal["normal", "partner"]
     college_name: Optional[str] = None
     partner_details: Optional[str] = None
     selected_plan: Optional[str] = None
     address: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+
+    @field_validator("dob")
+    @classmethod
+    def validate_dob(cls, value: str) -> str:
+        date.fromisoformat(value)
+        return value
 
 class UserLogin(BaseModel):
     username: str

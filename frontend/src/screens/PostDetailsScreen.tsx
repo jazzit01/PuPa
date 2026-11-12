@@ -212,9 +212,9 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             ownerImage={post.owner?.profile_image_url}
             userType={post.owner?.user_type}
             collegeName={post.owner?.college_name}
-            isVerified={!!post.owner?.is_verified_partner || !!post.owner?.selected_plan}
+            isVerified={!!post.owner?.is_verified_partner}
             highlightReason={
-              post.owner?.is_verified_partner || post.owner?.selected_plan
+              post.owner?.is_verified_partner
                 ? 'Verified partner spotlight'
                 : post.owner?.user_type === 'partner'
                   ? 'Business update'

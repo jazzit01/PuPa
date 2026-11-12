@@ -46,6 +46,9 @@ type DiscoverySearch = {
   topics: any[];
   colleges: any[];
   businesses: any[];
+  places?: any[];
+  opportunities?: any[];
+  campus_colleges?: any[];
 };
 
 export default function ExploreScreen() {
@@ -134,7 +137,7 @@ export default function ExploreScreen() {
     searchResults.people.length > 0 ||
     searchResults.topics.length > 0 ||
     searchResults.colleges.length > 0 ||
-    searchResults.businesses.length > 0;
+    searchResults.businesses.length > 0 || !!searchResults.places?.length || !!searchResults.opportunities?.length || !!searchResults.campus_colleges?.length;
 
   const syncPosts = (updater: (posts: any[]) => any[]) => {
     setTrendingPosts((prev) => updater(prev));
@@ -541,7 +544,7 @@ export default function ExploreScreen() {
           <Search size={18} color="#7A7A7A" />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search people, topics, colleges, businesses"
+            placeholder="People, colleges, places, opportunities"
             placeholderTextColor="#8D8D8D"
             value={query}
             onChangeText={handleSearch}
@@ -563,6 +566,7 @@ export default function ExploreScreen() {
         </View>
       </View>
 
+      <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Community', { q: query.trim() })} style={{ padding: 16, marginHorizontal: 16, borderRadius: 14, backgroundColor: '#e2f2e9' }}><Text style={{ color: '#006e5d', fontWeight: '800' }}>Campus & local → Discussions, projects, events and offers</Text></TouchableOpacity>
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchExplore(); }} />}
         contentContainerStyle={styles.scrollContent}
@@ -692,6 +696,10 @@ export default function ExploreScreen() {
                     {searchResults.businesses.map((item) => renderSearchRow(item, 'businesses'))}
                   </View>
                 )}
+
+                {(searchResults.campus_colleges?.length || 0) > 0 && <View style={styles.section}><Text style={styles.sectionTitle}>College communities</Text>{searchResults.campus_colleges!.map((item: any) => <TouchableOpacity key={item.id} style={styles.collegeRow} onPress={() => navigation.navigate('Community', { collegeId: item.id })}><Text style={styles.searchName}>{item.name} →</Text></TouchableOpacity>)}</View>}
+                {(searchResults.places?.length || 0) > 0 && <View style={styles.section}><Text style={styles.sectionTitle}>Places</Text>{searchResults.places!.map((item: any) => <TouchableOpacity key={item.id} style={styles.collegeRow} onPress={() => navigation.navigate('Community', { placeId: item.id })}><Text style={styles.searchName}>{item.name} →</Text></TouchableOpacity>)}</View>}
+                {(searchResults.opportunities?.length || 0) > 0 && <View style={styles.section}><Text style={styles.sectionTitle}>Opportunities</Text>{searchResults.opportunities!.map((item: any) => <TouchableOpacity key={item.id} style={styles.collegeRow} onPress={() => navigation.navigate('CommunityDetail', { entryId: item.id })}><Text style={styles.searchName}>{item.title} →</Text></TouchableOpacity>)}</View>}
 
                 {!hasSearchResults && (
                   <View style={styles.emptyState}>

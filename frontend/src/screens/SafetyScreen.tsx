@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 type Person = { id: number; username: string };
 export default function SafetyScreen({ route, navigation }: any) {
   const { userToken } = useAuth();
-  const target = route.params?.target as { type: 'user' | 'post'; id: number; label: string } | undefined;
+  const target = route.params?.target as { type: 'user' | 'post' | 'entry'; id: number; label: string } | undefined;
   const [reason, setReason] = useState('');
   const [requests, setRequests] = useState<Person[]>([]);
   const [blocked, setBlocked] = useState<Person[]>([]);

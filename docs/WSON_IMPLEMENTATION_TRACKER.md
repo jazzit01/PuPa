@@ -17,8 +17,8 @@ Status vocabulary: **verified** = implemented with recorded checks; **partial** 
 | 2 | Follow requests, blocking/reporting, following feed and onboarding, integrated mobile safety flows | Implemented; API/typecheck/export verified; device validation pending |
 | 3 | Reliable messaging and notification synchronization, secure mobile token storage and networking | Implemented core; unit/API/socket checks passed; push/multi-worker delivery pending |
 | 4 | Eight-second video validation/playback, richer reactions, search completeness and mobile performance | Planned |
-| 5 | College/community discussions, reviews, projects/collaboration, events/services/opportunities, business offers | Planned |
-| 6 | Admin catalogs/configuration/subscription planning, operational readiness and release hardening | Planned |
+| 5 | College/community discussions, reviews, projects/collaboration, events/services/opportunities, business offers | Basic end-to-end implementation; API/typecheck/export verified; native UX acceptance pending |
+| 6 | Admin catalogs/configuration/subscription planning, operational readiness and release hardening | Admin implemented and Chromium-tested; operational/release gates remain open |
 
 The existing feed, posts, profiles, discovery, map, chat, and notifications are inherited functionality, not newly verified WSON completion. Each phase must record actual changes and test outcomes below. Introductory student/business/college access stays free; billing remains inactive.
 
@@ -86,3 +86,12 @@ Validation: **44 PostgreSQL-backed API/migration tests passed**, including actua
 - Updated six Python runtime pins in response to actual dependency advisories. Runtime `pip-audit -r backend/requirements.txt` now reports **no known vulnerabilities**; added the runtime advisory check to CI. This does not prove absence of vulnerabilities or address historical credential exposure.
 
 Validation: **56 PostgreSQL-backed tests passed** with the updated runtime packages. PostgreSQL migration/drift check passed after replacing generated SQLite integer boolean defaults with portable SQL expressions. Extended Chromium checks passed for staff authorization, verification, hostile text, media review, moderation, catalogs, configuration, draft plans, audit history and signout. Mobile community integration is under validation and not claimed complete at this backend checkpoint: npm remediation exposed a mixed Expo SDK dependency tree, caught by the Android/Hermes export check. The lockfile is being repaired to keep SDK 54 uniform before the next mobile commit.
+
+### Mobile community integration checkpoint
+
+- Added campus/local list, filter/search, typed publishing/editing forms, native date/time pickers, college/category/place choices, ratings, external-link confirmation, detail/reply threads, author messaging, report/close/remove actions, and pagination. Explore links to college communities, places and opportunity detail results.
+- Fixed the dependency tree exposed by security remediation: Expo is pinned uniformly to SDK 54.0.38; native safe-area/SVG versions match its bundled metadata; `expo-constants` is now declared directly instead of depending on accidental transitive hoisting.
+- Kept the fixed `image-size` 2 parser and added a small reviewed, version-guarded install adapter for Metro 0.83.3 to supply image bytes instead of its obsolete filename API. `tools/metro-image-size-compat.cjs` is repeatable and fails if upstream source/version changes; no downloaded integrity checks are disabled. Added real Metro asset-processing tests. This avoids retaining the vulnerable image parser or silently upgrading the mobile SDK major.
+- Frontend dependency audit is now **0 critical / 0 high / 11 moderate / 1 low**; lower-severity build-tool advisories remain a release review item. CI gates high/critical findings. Backend runtime audit remains clean from the previous checkpoint.
+
+Validation: frontend TypeScript passed; **eight Node tests passed** (chat synchronization and actual Metro asset processing/repeatable adapter); uniform Expo dependency-tree check passed; bundled native-version metadata check reported up to date (offline metadata check, not an online compatibility certification); Android/Hermes export passed with 2,969 modules. Native device interactions and actual email delivery are still unverified. The earlier failed mixed-SDK/Hermes and image-parser exports were diagnosed and superseded by this passing build.

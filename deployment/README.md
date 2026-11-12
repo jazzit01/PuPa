@@ -35,3 +35,7 @@ Credential rotation is mandatory: historic database credentials and signing keys
 - `EXPO_PUBLIC_API_URL=https://api.example.invalid CI=1 EXPO_NO_TELEMETRY=1 npx expo export --platform android --output-dir /tmp/wson-android --max-workers 2`
 
 These commands do not establish physical-device behavior, actual SMTP delivery, public production readiness, or completion of the full WSON specification. See the tracker and release checklist.
+
+### Mobile SDK and dependency checks
+
+Use `npm ci` in `frontend`; its tracked postinstall adapter supplies bytes to Metro 0.83.3 so the fixed image-size 2 parser can be used with SDK 54. The adapter verifies the upstream version/source and fails on an unexpected change; review it when upgrading Metro. Do not remove it or force an Expo major upgrade to suppress an audit warning. `npm test` exercises actual Metro image processing and adapter repeatability. The SDK 54 tree is pinned consistently, including the expected native safe-area/SVG packages. Lower-severity Expo/build-tool advisories remain tracked; the current high/critical audit gate does not imply a vulnerability-free dependency tree.

@@ -23,6 +23,8 @@ import NotificationsScreen from './src/screens/NotificationsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SafetyScreen from './src/screens/SafetyScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
+import CommunityScreen from './src/screens/CommunityScreen';
+import CommunityDetailScreen from './src/screens/CommunityDetailScreen';
 import TopicFeedScreen from './src/screens/TopicFeedScreen';
 import HotspotAreaScreen from './src/screens/HotspotAreaScreen';
 import TabNavigator from './src/navigation/TabNavigator';
@@ -73,6 +75,8 @@ function AppNavigator() {
             <Stack.Screen name="Notifications" component={NotificationsScreen} />
             <Stack.Screen name="Settings" component={SettingsScreen} />
             <Stack.Screen name="Safety" component={SafetyScreen} />
+            <Stack.Screen name="Community" component={CommunityScreen} />
+            <Stack.Screen name="CommunityDetail" component={CommunityDetailScreen} />
             <Stack.Screen name="TopicFeed" component={TopicFeedScreen} />
             <Stack.Screen name="HotspotArea" component={HotspotAreaScreen} />
           </>

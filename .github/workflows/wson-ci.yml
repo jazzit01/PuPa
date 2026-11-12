@@ -55,6 +55,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
       - name: Android JavaScript and assets export
         env:
           EXPO_PUBLIC_API_URL: https://api.example.invalid

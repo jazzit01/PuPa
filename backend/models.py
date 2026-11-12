@@ -52,6 +52,7 @@ class Post(Base):
     is_hidden = Column(Boolean, nullable=False, default=False, server_default=false())
     content = Column(String, nullable=True)
     image_url = Column(String, nullable=True)
+    video_url = Column(String, nullable=True)
     location_lat = Column(Float, nullable=True)
     location_long = Column(Float, nullable=True)
     location_name = Column(String, nullable=True)
@@ -237,4 +238,5 @@ class MediaAsset(Base):
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     content_type = Column(String(40), nullable=False)
     byte_size = Column(Integer, nullable=False)
+    duration_seconds = Column(Float, nullable=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())

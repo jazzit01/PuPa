@@ -2,6 +2,7 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY backend/requirements.txt .
 # Optional managed-cloud CA mount. Never disable TLS verification or bake credentials into layers.
 RUN --mount=type=secret,id=proxy_ca \

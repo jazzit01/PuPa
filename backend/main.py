@@ -18,6 +18,8 @@ from routers.notifications import router as notifications_router
 print("\n\n STARTING PUPA SERVER \n\n")
 
 app = FastAPI(title="WSON API", version="0.1.0")
+from services.body_limit import BodyLimitMiddleware
+app.add_middleware(BodyLimitMiddleware)
 
 # CORS
 app.add_middleware(

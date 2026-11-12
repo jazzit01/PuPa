@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Query
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Query, Request
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, desc
 from typing import List, Literal
@@ -8,6 +8,9 @@ from config import UPLOAD_DIR
 from models import MediaAsset
 from services.policy import visible_posts, require_post, post_visibility_clause, blocked_clause
 from services.media import validate_media_reference
+from services.security import throttle
+from services.video import encode_video
+from starlette.concurrency import run_in_threadpool
 import uuid
 import os
 import re 
@@ -145,10 +148,14 @@ async def get_trending(db: Session = Depends(get_db), current_user: User = Depen
 
 # 0. Upload Image Endpoint
 @router.post("/upload")
-async def upload_image(file: UploadFile = File(...), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+async def upload_image(request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     # Read one bounded buffer; ignore client filenames, extensions and claimed MIME types.
-    raw = await file.read(8 * 1024 * 1024 + 1)
-    await file.close()
+    throttle(db, 'upload', str(current_user.id), 60, 3600)
+    async with request.form(max_files=1, max_fields=0) as form:
+        file = form.get('file')
+        if not hasattr(file, 'read'):
+            raise HTTPException(422, 'A file is required')
+        raw = await file.read(8 * 1024 * 1024 + 1)
     if len(raw) > 8 * 1024 * 1024:
         raise HTTPException(413, "Images must be at most 8 MB")
     try:
@@ -172,6 +179,28 @@ async def upload_image(file: UploadFile = File(...), db: Session = Depends(get_d
         raise
     return {"url": f"/uploads/{filename}"}
 
+@router.post('/upload-video')
+async def upload_video(request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    throttle(db, 'video-upload', str(current_user.id), 20, 3600)
+    async with request.form(max_files=1, max_fields=0) as form:
+        file = form.get('file')
+        if not hasattr(file, 'read'):
+            raise HTTPException(422, 'A file is required')
+        raw = await file.read(20 * 1024 * 1024 + 1)
+    if len(raw) > 20 * 1024 * 1024:
+        raise HTTPException(413, 'Videos must be at most 20 MB')
+    filename = f'{uuid.uuid4()}.mp4'
+    path = UPLOAD_DIR / filename
+    duration = await run_in_threadpool(encode_video, raw, path)
+    try:
+        db.add(MediaAsset(filename=filename, owner_id=current_user.id, content_type='video/mp4', byte_size=path.stat().st_size, duration_seconds=duration))
+        db.commit()
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    return {'url': f'/uploads/{filename}', 'duration_seconds': duration}
+
+
 # 1. Create a Post
 @router.post("/", response_model=PostResponse)
 async def create_post(
@@ -180,14 +209,18 @@ async def create_post(
     current_user: User = Depends(get_current_user) 
 ):
     validate_media_reference(db, current_user, post.image_url)
+    validate_media_reference(db, current_user, post.video_url, expected_type='video')
+    if post.image_url and post.video_url:
+        raise HTTPException(422, 'Choose an image or a video, not both')
     if post.repost_of_id:
         original = require_post(db, current_user, post.repost_of_id)
         post.repost_of_id = original.repost_of_id or original.id
-    if not (post.content and post.content.strip()) and not post.image_url and not post.repost_of_id:
+    if not (post.content and post.content.strip()) and not post.image_url and not post.video_url and not post.repost_of_id:
         raise HTTPException(422, "A post needs text or media")
     new_post = Post(
         content=post.content,
         image_url=post.image_url,
+        video_url=post.video_url,
         location_lat=post.latitude,
         location_long=post.longitude,
         location_name=post.location_name,

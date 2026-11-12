@@ -4,7 +4,7 @@ Nothing here deploys publicly or activates billing. Use the existing checkout; e
 
 ## Local development
 
-1. Python 3.12: create a virtual environment and install `backend/requirements-dev.txt`.
+1. Install FFmpeg/ffprobe from a trusted system package source for video processing. Python 3.12: create a virtual environment and install `backend/requirements-dev.txt`.
 2. Set `DATABASE_URL` and a random `SECRET_KEY` in the process environment or ignored `backend/.env`. PostgreSQL is the supported deployment database. SQLite is supported for isolated tests.
 3. From `backend/`, run `alembic upgrade head` for an empty database, then `uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log`.
 4. From `frontend/`, run `npm ci`, set `EXPO_PUBLIC_API_URL` to the API address reachable by the device, and run `npm start`. Release bundles require an explicit HTTPS API URL. No tokens or credentials belong in `EXPO_PUBLIC_*` values.
@@ -17,7 +17,7 @@ Alternatively set `WSON_DEV_SECRET_KEY` and use `docker compose -f deployment/co
 
 Back up first; inspect the actual schema and compare it with migration `0001_legacy_baseline.py` in a disposable restored database. If it matches the baseline, run `alembic stamp 0001`, then `alembic upgrade head`. Do not run the empty-database baseline against an existing schema. Do not stamp an unknown/drifted schema just to bypass an error. The repository had no migration history; real production database drift remains an operator review requirement.
 
-`0002` adds roles (all existing users start with `user`), session versions, onboarding state, moderation visibility, recovery tokens, media ownership, blocks, follow requests, reports and audits. Legacy username-subject tokens intentionally stop working: sign in again. No existing data/verification/plans are automatically rewritten. Existing accepted private-account followers remain accepted; new followers require approval. Unknown historical media filenames are denied unless referenced by a visible post or profile. New images are authenticated, bounded, decoded and re-encoded without metadata.
+`0003` adds idempotent messaging; `0004` adds bounded short-video media. `0002` adds roles (all existing users start with `user`), session versions, onboarding state, moderation visibility, recovery tokens, media ownership, blocks, follow requests, reports and audits. Legacy username-subject tokens intentionally stop working: sign in again. No existing data/verification/plans are automatically rewritten. Existing accepted private-account followers remain accepted; new followers require approval. Unknown historical media filenames are denied unless referenced by a visible post or profile. New images are authenticated, bounded, decoded and re-encoded without metadata.
 
 ## Container and release preparation
 

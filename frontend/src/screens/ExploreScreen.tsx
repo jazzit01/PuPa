@@ -357,6 +357,7 @@ export default function ExploreScreen() {
         shoutouts={post.shoutouts_count}
         isLiked={post.is_liked}
         isSaved={post.is_saved}
+        videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
         hasImage={!!post.image_url}
         imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
         hasLocation={!!post.location_lat}

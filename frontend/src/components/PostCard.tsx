@@ -1,4 +1,5 @@
 import Image from './MediaImage';
+import PostVideo from './PostVideo';
 import React, { useRef, useState } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, TouchableWithoutFeedback, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +24,7 @@ interface PostCardProps {
   isSaved?: boolean;
   hasImage: boolean;
   imageUrl?: string;
+  videoUrl?: string;
   hasLocation: boolean;
   locationName?: string;
   originalPost?: any;
@@ -128,6 +130,7 @@ export default function PostCard(props: PostCardProps) {
         </View>
       )}
       {props.content && <Text style={styles.content}>{props.content}</Text>}
+      {props.videoUrl && <PostVideo uri={props.videoUrl} />}
       {props.hasImage && props.imageUrl && (
         <TouchableWithoutFeedback onPress={handleDoubleTap}>
           <View>
@@ -154,6 +157,7 @@ export default function PostCard(props: PostCardProps) {
                   <Text style={styles.repostUsername}> @{props.originalPost.owner.username}</Text>
               </View>
               {props.originalPost.content && <Text style={styles.repostContent}>{props.originalPost.content}</Text>}
+              {props.originalPost.video_url && <PostVideo uri={`${API_URL}${props.originalPost.video_url}`} />}
               {props.originalPost.full_image_url && (
                 <Image
                   source={{ uri:props.originalPost.full_image_url.startsWith("http://") ||

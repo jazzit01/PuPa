@@ -1,4 +1,5 @@
 import Image from '../components/MediaImage';
+import PostVideo from '../components/PostVideo';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -29,6 +30,7 @@ export default function CreatePostScreen({ navigation }: any) {
 
   const [content, setContent] = useState('');
   const [image, setImage] = useState<string | null>(null);
+  const [video, setVideo] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [loading, setLoading] = useState(false);
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
 
@@ -49,6 +51,7 @@ export default function CreatePostScreen({ navigation }: any) {
 
     if (!result.canceled) {
       setImage(result.assets[0].uri);
+      setVideo(null);
     }
   };
 
@@ -113,8 +116,16 @@ export default function CreatePostScreen({ navigation }: any) {
     }
   };
 
+  const pickVideo = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsEditing: false, videoMaxDuration: 8 });
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    if (asset.duration && asset.duration > 8000) { Alert.alert('Short videos only', 'Choose a video of eight seconds or less.'); return; }
+    setVideo(asset); setImage(null);
+  };
+
   const handlePost = async () => {
-    if (!content.trim() && !image) {
+    if (!content.trim() && !image && !video) {
       Alert.alert('Empty post', 'Add text, a photo, or both.');
       return;
     }
@@ -127,6 +138,7 @@ export default function CreatePostScreen({ navigation }: any) {
     setLoading(true);
     try {
       let serverImageUrl = null;
+      let serverVideoUrl = null;
 
       if (image) {
         const formData = new FormData();
@@ -142,11 +154,20 @@ export default function CreatePostScreen({ navigation }: any) {
         serverImageUrl = uploadRes.data.url;
       }
 
+      if (video) {
+        const form = new FormData();
+        // React Native multipart file source.
+        form.append('file', { uri: video.uri, name: 'clip.mp4', type: video.mimeType || 'video/mp4' } as any);
+        const result = await axios.post(`${API_URL}/posts/upload-video`, form, { headers: { Authorization: `Bearer ${userToken}`, 'Content-Type': 'multipart/form-data' }, timeout: 60000 });
+        serverVideoUrl = result.data.url;
+      }
+
       await axios.post(
         `${API_URL}/posts/`,
         {
           content,
           image_url: serverImageUrl,
+          video_url: serverVideoUrl,
           latitude: location ? location.lat : null,
           longitude: location ? location.long : null,
           location_name: location ? location.name : null,
@@ -158,6 +179,7 @@ export default function CreatePostScreen({ navigation }: any) {
       Alert.alert('Posted', 'Your post is live.');
       setContent('');
       setImage(null);
+      setVideo(null);
       setLocation(null);
       Keyboard.dismiss();
       navigation.navigate('Home');
@@ -241,7 +263,8 @@ export default function CreatePostScreen({ navigation }: any) {
           onFocus={() => setIsEmojiOpen(false)}
         />
 
-        {image && (
+        {video && <View style={{ padding: 16 }}><PostVideo uri={video.uri} /><TouchableOpacity onPress={() => setVideo(null)}><Text style={{ color: '#a32e29', padding: 12 }}>Remove video</Text></TouchableOpacity></View>}
+      {image && (
           <View style={styles.previewCard}>
             <Image source={{ uri: image }} style={styles.previewImage} />
             <View style={styles.previewOverlay}>
@@ -270,6 +293,7 @@ export default function CreatePostScreen({ navigation }: any) {
       </View>
 
       <View style={styles.actionDock}>
+        <TouchableOpacity style={styles.actionButton} onPress={pickVideo} accessibilityRole="button"><Text style={{ color: '#008080', fontWeight: '700' }}>Video · 8s max</Text></TouchableOpacity>
         <TouchableOpacity style={styles.actionButton} onPress={pickImage}>
           <View style={[styles.actionIconWrap, image && styles.actionIconWrapActive]}>
             <ImageIcon size={18} color={image ? '#008080' : '#607274'} />

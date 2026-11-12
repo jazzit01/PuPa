@@ -144,8 +144,8 @@ export default function ProfileScreen({ route }: any) {
   };
 
   const profilePosts = profile?.posts || [];
-  const imagePosts = useMemo(() => profilePosts.filter((post: any) => !!post.image_url), [profilePosts]);
-  const textPosts = useMemo(() => profilePosts.filter((post: any) => !post.image_url), [profilePosts]);
+  const imagePosts = useMemo(() => profilePosts.filter((post: any) => (!!post.image_url || !!post.video_url)), [profilePosts]);
+  const textPosts = useMemo(() => profilePosts.filter((post: any) => (!post.image_url && !post.video_url)), [profilePosts]);
   const canViewFullProfile = isMe || profile?.can_view_full_profile !== false;
 
   const activeData = useMemo(() => {
@@ -388,8 +388,8 @@ export default function ProfileScreen({ route }: any) {
           // @ts-ignore
           onPress={() => navigation.navigate('PostDetails', { post: item })}
         >
-          {item.image_url ? (
-            <Image source={{ uri: `${API_URL}${item.image_url}` }} style={styles.gridImage} />
+          {item.image_url || item.video_url ? (
+            item.video_url ? <View style={[styles.gridImage, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#dcefe8' }]}><Text style={{ color: '#00776d' }}>▶ 8s video</Text></View> : <Image source={{ uri: `${API_URL}${item.image_url}` }} style={styles.gridImage} />
           ) : (
             <View style={styles.gridFallback}>
               <Text style={styles.gridFallbackText}>{item.content?.slice(0, 36) || 'Post'}</Text>

@@ -65,3 +65,13 @@ Validation evidence:
 Validation: **37 PostgreSQL-backed API/migration tests passed**, including live WebSocket read/reaction/revocation tests. SQLite suite passed 36 tests before the final signup-validation test was added; that additional test passed in the PostgreSQL run. **Six Node chat-sync tests passed**. Frontend typecheck and Android export (2,950 modules) passed. Chromium admin smoke and PostgreSQL migration/drift checks passed again. Hosted GitHub Actions status could not be read: `api.github.com` returned Forbidden; no hosted-CI success is claimed.
 
 Next: authenticated eight-second video upload/playback; community/college/opportunity/business-offer integration and admin catalogs/configuration. Device smoke tests, real mail delivery, credential rotation, multi-worker fanout/push, and release approval remain open.
+
+### Short-video checkpoint
+
+- Migration `0004` adds video references and stored encoded duration. Authenticated video uploads accept bounded MP4/MOV media, inspect actual streams/duration/resolution, reject inputs beyond eight seconds/1080p, and transcode to metadata-free H.264/AAC MP4 with an output duration below eight seconds. FFmpeg input network protocols and external data references are disabled; processing has timeouts and a two-thread limit.
+- Protected video reads support HTTP range playback and the same block/private/suspension rules as images. Media references enforce owner and media kind; videos cannot be used as avatars/images.
+- Upload authentication now precedes multipart parsing. A global request-body limit covers chunked uploads as well as bounded per-file reads and per-account upload rates.
+- Mobile composer selects, previews and uploads clips; feeds, details, profile grids and Shoutouts render protected short videos on explicit play rather than autoplay. Expo Video is registered in native configuration.
+- FFmpeg is included in container/CI prerequisites. Thumbnail generation, native-device codec/accessibility testing, background upload and durable object storage remain follow-ups.
+
+Validation: **44 PostgreSQL-backed API/migration tests passed**, including actual FFmpeg transcoding, eight-second boundary/over-limit rejection, range playback authorization, ownership/privacy, fake media, anonymous parsing rejection and chunked body limits. Frontend typecheck and Android export (2,959 modules) passed. PostgreSQL upgrade and metadata-drift checks passed. Physical-device playback is unverified.

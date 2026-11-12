@@ -48,6 +48,7 @@ class CommentResponse(BaseModel):
 class PostCreate(BaseModel):
     content: Optional[str] = Field(default=None, max_length=5000)
     image_url: Optional[str] = None
+    video_url: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     location_name: Optional[str] = None
@@ -57,6 +58,7 @@ class PostResponse(BaseModel):
     id: int
     content: Optional[str] = None
     image_url: Optional[str] = None
+    video_url: Optional[str] = None
     created_at: datetime
     owner: UserOut  
     

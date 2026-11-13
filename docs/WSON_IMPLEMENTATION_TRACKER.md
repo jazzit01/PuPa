@@ -227,3 +227,11 @@ Validation:
 - Blueprint passes Render's official JSON Schema, plus explicit Free-only/no-database/no-disk checks; workflow YAML parses. Original artwork, app identity and signing source are unchanged.
 
 No Render/Neon deployment was activated, no paid resources created/approved, and no live standalone APK is claimed. Required live bindings (`DATABASE_URL`/Neon URL, Render access/hook and real staging HTTPS origin) are not configured here. The owner can complete setup entirely through existing Render/Neon/GitHub browser accounts. Product payments and production deployment remain disabled.
+
+### Post-PR #3 quick audit (13 November 2026)
+
+PR #3 merged feature/wson-foundation into main at `99208cf`; the staging branch remained at `2e9bb38` and its tracked tree matched main before this audit's small CSS fix. Existing workflow branch conditions still target staging explicitly; merging main did not launch staging deployment/APK jobs. Earlier failed runs predate the merge.
+
+Confirmed failures: the latest WSON checks failed only the mobile-width admin-layout assertion (mobile/client job passed); staging deploy/APK runs stopped with staging activation absent; free-account initialization lacked DATABASE_URL; initial signing enrollment lacked its signing password. Older SDK-manager/package-list failures were followed by successful legacy Android builds and require no repeat fix. Current secret/variable name-list APIs return HTTP 403, so current configuration is unverified; historical missing bindings are not proof of their current state. The encrypted staging signing file is absent on both merged trees. Account/APK readiness therefore remains blocked on owner configuration/enrollment and actual HTTPS/Neon readiness.
+
+Safe correction: metric cards now shrink/wrap long numeric/text values at mobile widths. The existing isolated Chromium admin smoke passed after the change. Commit uses skip-CI/skip-Render markers to avoid deployment; hosted verification of this fix remains pending. No merge, deployment, live account initialization, database reset or signing operation was performed.

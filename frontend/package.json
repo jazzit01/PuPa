@@ -9,7 +9,9 @@
     "web": "expo start --web",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "postinstall": "node tools/metro-image-size-compat.cjs",
-    "android:apk": "node tools/build-android-test.cjs"
+    "android:apk": "node tools/build-android-test.cjs",
+    "android:staging": "node tools/build-android-staging.cjs",
+    "staging:preflight": "node tools/staging-config.cjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",

@@ -11,6 +11,10 @@ Development branch: `feature/wson-foundation`, based on verified `develop` commi
 - [Release checklist](docs/WSON_RELEASE_CHECKLIST.md)
 - [Development, migrations, admin bootstrap and container instructions](deployment/README.md)
 
+## Cloud testing
+
+The current phone-testing path is [free Render + Neon staging with a standalone APK](deployment/STAGING.md): no local development setup, Metro or USB. Render Free, a separate Neon Free database and secure GitHub settings are required; no paid hosting is needed. The free API sleeps and the app handles waking it. Staging has not been deployed yet. The older local debug workflow remains available separately.
+
 ## Development
 
 Install Python 3.12 dependencies from `backend/requirements-dev.txt` and configure an ignored `backend/.env` or process variables using the example. Apply Alembic migrations explicitly before starting the API; never stamp an unknown existing database schema. From `frontend`, run `npm ci`, configure `EXPO_PUBLIC_API_URL` for the device, and run `npm start`.

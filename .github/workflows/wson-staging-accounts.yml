@@ -1,0 +1,30 @@
+name: WSON initialize free staging test accounts
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/wson-foundation']
+    paths: ['.github/workflows/wson-staging-accounts.yml']
+permissions:
+  contents: read
+jobs:
+  initialize:
+    if: github.ref == 'refs/heads/feature/wson-foundation'
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r backend/requirements.txt
+      - name: Seed assigned personas without a Render paid shell
+        env:
+          APP_ENV: staging
+          DATABASE_URL: ${{ secrets.WSON_STAGING_DATABASE_URL }}
+          CORS_ORIGINS: ${{ vars.WSON_STAGING_API_URL }}
+          WSON_STAGING_TEST_PASSWORD: ${{ secrets.WSON_STAGING_TEST_PASSWORD }}
+          MEDIA_STORAGE: database
+          UPLOAD_DIR: /tmp/wson/uploads
+        run: python backend/staging_accounts_bootstrap.py --from-environment

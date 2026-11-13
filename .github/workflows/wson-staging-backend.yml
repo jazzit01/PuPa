@@ -1,0 +1,50 @@
+name: WSON staging backend deploy
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/wson-foundation']
+    paths: ['backend/**', 'render.staging.yaml', '.github/workflows/wson-staging-backend.yml']
+permissions:
+  contents: read
+concurrency:
+  group: wson-staging-backend
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/feature/wson-foundation'
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: wson
+          POSTGRES_PASSWORD: ci-staging-test-only
+          POSTGRES_DB: wson_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U wson -d wson_test" --health-interval 5s --health-retries 10
+    env:
+      WSON_STAGING_ENABLED: ${{ vars.WSON_STAGING_ENABLED }}
+      WSON_STAGING_API_URL: ${{ vars.WSON_STAGING_API_URL }}
+      WSON_STAGING_RENDER_SERVICE_ID: ${{ vars.WSON_STAGING_RENDER_SERVICE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r backend/requirements-dev.txt
+      - name: PostgreSQL API and migration tests before deployment
+        env:
+          WSON_TEST_DATABASE_URL: postgresql://wson:ci-staging-test-only@127.0.0.1:5432/wson_test
+        run: python -m pytest backend/tests -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deploy only after explicit staging activation
+        env:
+          RENDER_STAGING_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
+        run: node deployment/deploy-staging.cjs

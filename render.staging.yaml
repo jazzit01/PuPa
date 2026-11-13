@@ -1,0 +1,33 @@
+# FREE staging only. PostgreSQL and media persist in the owner's separate Neon free project.
+services:
+  - type: web
+    name: wson-staging-api
+    runtime: docker
+    repo: https://github.com/jazzit01/PuPa
+    branch: feature/wson-foundation
+    region: singapore
+    plan: free
+    numInstances: 1
+    autoDeployTrigger: 'off'
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    dockerCommand: python staging_start.py
+    healthCheckPath: /health/ready
+    envVars:
+      - key: APP_ENV
+        value: staging
+      - key: DATABASE_URL
+        sync: false # Direct (not pooled) Neon URL selecting wson_staging; keep secret.
+      - key: SECRET_KEY
+        generateValue: true
+      - key: UPLOAD_DIR
+        value: /tmp/wson/uploads # Temporary transcoding only; never durable storage.
+      - key: MEDIA_STORAGE
+        value: database
+      - key: MEDIA_DATABASE_LIMIT_MB
+        value: '100'
+      - key: STAGING_SIGNUP_ENABLED
+        value: 'false'
+      - key: WEB_CONCURRENCY
+        value: '1'
+# No Render database, persistent disk, paid service, or production resource.

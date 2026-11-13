@@ -1,0 +1,63 @@
+name: WSON standalone staging APK
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/wson-foundation']
+    paths: ['frontend/**', 'deployment/android/**', '.github/workflows/wson-android-staging.yml']
+permissions:
+  contents: read
+concurrency:
+  group: wson-staging-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  standalone:
+    if: github.ref == 'refs/heads/feature/wson-foundation'
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      WSON_STAGING_ENABLED: ${{ vars.WSON_STAGING_ENABLED }}
+      WSON_STAGING_API_URL: ${{ vars.WSON_STAGING_API_URL }}
+      WSON_ANDROID_VERSION_CODE: ${{ github.run_number }}
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Require approved, reachable staging before installing SDKs
+        run: |
+          test "$WSON_STAGING_ENABLED" = true || { echo 'Staging awaits hosting approval and configuration. No APK built.'; exit 1; }
+          npm run staging:preflight
+          test -s ../deployment/android/wson-staging-signing.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006 cmake;3.22.1'
+      - run: npm ci
+      - run: npm test
+      - run: npx tsc --noEmit
+      - name: Build and verify standalone staging APK
+        env:
+          WSON_ANDROID_SIGNING_PASSWORD: ${{ secrets.WSON_ANDROID_SIGNING_PASSWORD }}
+          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.WSON_STAGING_MAPS_ANDROID_KEY }}
+        run: npm run android:staging
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wson-staging-arm64-${{ github.run_number }}
+          path: |
+            artifacts/wson-staging-arm64.apk
+            artifacts/wson-staging-arm64.apk.sha256
+            artifacts/wson-staging-build.json
+          if-no-files-found: error
+          retention-days: 3

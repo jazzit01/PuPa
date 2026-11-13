@@ -1,4 +1,6 @@
-# Private WSON testing
+# Private WSON testing (legacy local workflow)
+
+For the current **cloud-only standalone APK and persistent hosting** setup, use [STAGING.md](STAGING.md). The instructions below intentionally describe the older Metro/USB development client.
 
 This workflow creates test infrastructure only. It does not deploy publicly, recover old accounts, configure email delivery, or enable payments. Test data must never be copied into production. The original database remains unverified; the owner requested a fresh start.
 

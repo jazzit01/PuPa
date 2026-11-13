@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Date, Boolean, ForeignKey, Float, DateTime, UniqueConstraint, Index, and_
+from sqlalchemy import Column, Integer, String, Date, Boolean, LargeBinary, ForeignKey, Float, DateTime, UniqueConstraint, Index, and_
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func, false, true
 from database import Base
@@ -331,3 +331,9 @@ class ActivityDay(Base):
     user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
     day = Column(Date, primary_key=True, index=True)
     kind = Column(String(32), primary_key=True)
+
+
+class MediaBlob(Base):
+    __tablename__ = 'media_blobs'
+    filename = Column(String(100), ForeignKey('media_assets.filename', ondelete='CASCADE'), primary_key=True)
+    content = Column(LargeBinary, nullable=False)

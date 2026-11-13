@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
@@ -86,7 +86,9 @@ def me(actor: User = Depends(staff)):
 def analytics(db: Session = Depends(get_db), actor: User = Depends(staff)):
     from models import CommunityEntry
     from services.engagement import summary
-    return {**summary(db), 'community_entries': db.query(CommunityEntry).filter(CommunityEntry.is_deleted == False).count(), 'users': db.query(User).count(), 'active_users': db.query(User).filter(User.is_active == True).count(),
+    from services.media_storage import used_bytes
+    import config
+    return {'stored_media_bytes': used_bytes(db), 'test_media_budget_bytes': config.MEDIA_DATABASE_LIMIT_BYTES, **summary(db), 'community_entries': db.query(CommunityEntry).filter(CommunityEntry.is_deleted == False).count(), 'users': db.query(User).count(), 'active_users': db.query(User).filter(User.is_active == True).count(),
         'posts': db.query(Post).count(), 'hidden_posts': db.query(Post).filter(Post.is_hidden == True).count(),
         'open_reports': db.query(Report).filter(Report.status == 'open').count(),
         'unverified_businesses': db.query(User).filter(User.user_type == 'partner', User.is_verified_partner == False).count()}
@@ -328,14 +330,13 @@ def moderate_entry(entry_id: int, payload: PostVisibility, db: Session = Depends
 
 
 @router.get('/api/posts/{post_id}/media')
-def review_media(post_id: int, db: Session = Depends(get_db), actor: User = Depends(staff)):
+def review_media(post_id: int, request: Request, db: Session = Depends(get_db), actor: User = Depends(staff)):
     from config import UPLOAD_DIR
     record = db.get(Post, post_id)
     url = (record.video_url or record.image_url) if record else None
     if not url or not url.startswith('/uploads/') or '/' in url[len('/uploads/'):]:
         raise HTTPException(404, 'Media not found')
-    path = UPLOAD_DIR / url[len('/uploads/'):]
-    if not path.is_file(): raise HTTPException(404, 'Media not found')
     audit(db, actor, 'post.media_review', 'post', post_id, {'purpose': 'moderation'})
     db.commit()
-    return FileResponse(path, media_type='video/mp4' if record.video_url else 'image/jpeg')
+    from services.media_storage import serve_media
+    return serve_media(db, url[len('/uploads/'):], 'video/mp4' if record.video_url else 'image/jpeg', request, UPLOAD_DIR)

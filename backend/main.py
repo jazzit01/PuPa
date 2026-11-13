@@ -72,7 +72,9 @@ def read_root():
 
 @app.get("/health/live")
 def liveness():
-    return {"status": "ok"}
+    import os
+    from config import APP_ENV
+    return {"status": "ok", "environment": APP_ENV, "service_id": os.getenv("RENDER_SERVICE_ID")}
 
 
 @app.get("/health/ready")
@@ -90,7 +92,9 @@ def readiness():
                 raise ValueError("Schema revision mismatch")
     except Exception:
         raise HTTPException(503, "Database or schema is not ready")
-    return {"status": "ready"}
+    from config import APP_ENV
+    import os
+    return {"status": "ready", "environment": APP_ENV, "revision": os.getenv("RENDER_GIT_COMMIT")}
 
 
 @app.middleware("http")
@@ -101,5 +105,8 @@ async def security_headers(request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     if request.url.path.startswith("/admin"):
         response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self' blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    from config import APP_ENV
+    if APP_ENV == "staging":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
     response.headers["Cache-Control"] = "no-store"
     return response

@@ -16,7 +16,32 @@ function signout() {
   el('workspace').hidden = true; el('login').hidden = false; el('logout').hidden = true;
   ['users', 'reports', 'audit', 'analytics', 'identity', 'catalog', 'plans'].forEach((id) => el(id).replaceChildren());
 }
+let waking = null;
+let readyAt = 0;
+async function wakeServer() {
+  if (Date.now() - readyAt < 60000) return;
+  if (!waking) waking = (async () => {
+    const deadline = Date.now() + 180000;
+    notice('Connecting to the testing server. Free hosting may take a few minutes to wake.');
+    while (Date.now() < deadline) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      let terminal = false;
+      try {
+        const response = await fetch('/health/ready', { credentials: 'omit', signal: controller.signal });
+        if (response.ok) { const status = await response.json(); if (status.status === 'ready') { readyAt = Date.now(); return; } }
+        else if (![408,429,502,503,504].includes(response.status)) terminal = true;
+      } catch { /* Bounded GET retry; never replay a moderation/login mutation. */ }
+      finally { clearTimeout(timer); }
+      if (terminal) break;
+      await new Promise(resolve => setTimeout(resolve, 4000));
+    }
+    throw new Error('Testing server unavailable. Retry shortly or check the free-hosting quota.');
+  })().finally(() => { waking = null; });
+  return waking;
+}
 async function api(path, options = {}) {
+  await wakeServer();
   const response = await fetch(path, { ...options, credentials: 'omit', headers: {
     ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers,
   }});

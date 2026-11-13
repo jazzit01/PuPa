@@ -29,3 +29,24 @@ Public deployment and live payments require explicit user approval. No billing o
 - Daily engagement metrics begin at instrumentation; do not present unknown legacy retention or suppressed small cohorts as zero.
 
 - [ ] Android APK: blocked by managed-network HTTP 403 on official `repo.reactnative.dev` React Native/Hermes AAR redirects. Network-domain addition is saved in the environment draft but not activated/published. No installable artifact or device pass is claimed. Resume the cached native build after access is applied, or verify the GitHub APK workflow succeeds and inspect its artifact before distributing it.
+
+## Cloud-only staging supersedes local debug testing
+
+Use `deployment/STAGING.md` for the current activation/release-to-testers process. The older Metro/USB workflow is not a standalone deliverable.
+
+- [x] Render Free + Neon Free Blueprint and standalone Android pipeline prepared; database-backed media and stable signer preserve tester state across updates.
+- [x] Official Blueprint schema, unit/integration safety checks and native Android prebuild validation run locally.
+- [ ] Connect the owner’s existing Render/Neon Free accounts and supply the separate staging database URL securely; no paid resources are required or authorized.
+- [ ] Configure GitHub staging branch protections/secrets/variables through an authorized owner; current integration's writes are forbidden.
+- [ ] Enroll stable encrypted signing identity, verify real HTTPS staging readiness, explicitly initialize six personas, and set WSON_STAGING_ENABLED only after approval.
+- [ ] Observe successful hosted standalone APK build; verify artifact/signature/bundle and install/update on an actual ARM64 phone without Metro/USB.
+- [ ] Prove persistent accounts/content/media, admin authorization, backup restoration, cold startup/chat reconnect and stable HTTPS access in the actual provider environment.
+
+## Free-tier testing update
+
+The owner rejected paid staging. Current activation uses only `render.staging.yaml` (Free web service) and the owner's Neon Free project. There is no managed Render PostgreSQL or persistent disk. Historical paid-hosting checkpoints in the tracker are superseded, not current requirements.
+
+- [x] Bounded private BYTEA media storage, quota rejection, video ranges, ephemeral-file cleanup and current privacy rules implemented.
+- [x] App/admin/CI use bounded GET wake-up retries; startup failures preserve saved tokens and offer retry, without replaying mutations or adding anti-sleep jobs.
+- [ ] Supply the real Neon/Render bindings and complete browser-only Actions account initialization plus audited Neon SQL Editor admin selection.
+- [ ] Test real free-tier cold starts, quotas and a standalone APK on the actual phone; do not claim always-on uptime or unlimited media capacity.

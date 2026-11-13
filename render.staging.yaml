@@ -1,5 +1,4 @@
-# Apply ONLY after owner approval of paid staging resources. Never a production deployment.
-# Blueprint path: render.staging.yaml; repo branch: feature/wson-foundation.
+# FREE staging only. PostgreSQL and media persist in the owner's separate Neon free project.
 services:
   - type: web
     name: wson-staging-api
@@ -7,38 +6,28 @@ services:
     repo: https://github.com/jazzit01/PuPa
     branch: feature/wson-foundation
     region: singapore
-    plan: starter
+    plan: free
     numInstances: 1
     autoDeployTrigger: 'off'
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
     dockerCommand: python staging_start.py
     healthCheckPath: /health/ready
-    disk:
-      name: wson-staging-media
-      mountPath: /var/data/wson
-      sizeGB: 1
     envVars:
       - key: APP_ENV
         value: staging
       - key: DATABASE_URL
-        fromDatabase:
-          name: wson-staging-db
-          property: connectionString
+        sync: false # Direct (not pooled) Neon URL selecting wson_staging; keep secret.
       - key: SECRET_KEY
         generateValue: true
       - key: UPLOAD_DIR
-        value: /var/data/wson/uploads
+        value: /tmp/wson/uploads # Temporary transcoding only; never durable storage.
+      - key: MEDIA_STORAGE
+        value: database
+      - key: MEDIA_DATABASE_LIMIT_MB
+        value: '100'
       - key: STAGING_SIGNUP_ENABLED
         value: 'false'
       - key: WEB_CONCURRENCY
         value: '1'
-# Paid, non-expiring PostgreSQL. No external database ingress.
-databases:
-  - name: wson-staging-db
-    region: singapore
-    plan: basic-256mb
-    databaseName: wson_staging
-    user: wson_staging
-    postgresMajorVersion: '16'
-    ipAllowList: []
+# No Render database, persistent disk, paid service, or production resource.

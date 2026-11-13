@@ -84,8 +84,11 @@ def pack_entries(entries, db, viewer=None):
     authors = {u.id: u for u in db.query(User).filter(User.id.in_({entry.user_id for entry in entries})).all()}
     catalog_ids = {value for entry in entries for value in (entry.college_id, entry.category_id, entry.place_id) if value}
     catalog = {row.id: row.name for row in db.query(CatalogItem).filter(CatalogItem.id.in_(catalog_ids)).all()}
-    counts = dict(db.query(CommunityReply.entry_id, func.count(CommunityReply.id)).filter(
-        CommunityReply.entry_id.in_([e.id for e in entries])).group_by(CommunityReply.entry_id).all())
+    reply_counts = db.query(CommunityReply.entry_id, func.count(CommunityReply.id)).join(User, User.id == CommunityReply.user_id).filter(
+        CommunityReply.entry_id.in_([e.id for e in entries]), User.is_active == True)
+    if viewer:
+        reply_counts = reply_counts.filter(~blocked_clause(viewer.id, User.id))
+    counts = dict(reply_counts.group_by(CommunityReply.entry_id).all())
     return [{'id': e.id, 'is_saved': e.id in saved, 'kind': e.kind, 'title': e.title, 'body': e.body, 'college_id': e.college_id,
         'college_name': catalog.get(e.college_id), 'category_id': e.category_id, 'category_name': catalog.get(e.category_id),
         'place_id': e.place_id, 'place_name': catalog.get(e.place_id), 'rating': e.rating,

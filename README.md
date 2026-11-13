@@ -19,6 +19,8 @@ Student, business and college registration remains free during the introductory 
 
 The admin panel is served at `/admin` on the API origin. It has no default account or password; use the trusted operator CLI after normal signup. See deployment instructions for role grants, SMTP recovery configuration, and retained-data semantics.
 
+For isolated PostgreSQL personas, later admin-email setup and Android debug-client testing, see [private testing instructions](deployment/TESTING.md).
+
 ## Checks
 
 ```sh

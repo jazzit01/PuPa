@@ -19,8 +19,10 @@ export const UnreadProvider = ({ children }: { children: React.ReactNode }) => {
       const options = { headers: { Authorization: `Bearer ${userToken}` }, timeout: 10000 };
       const day = new Date().toISOString().slice(0, 10);
       if (activityDay.current !== day) {
-        await axios.post(`${API_URL}/users/me/activity`, {}, options);
-        if (currentToken.current === userToken) activityDay.current = day;
+        try {
+          await axios.post(`${API_URL}/users/me/activity`, {}, options);
+          if (currentToken.current === userToken) activityDay.current = day;
+        } catch { /* Metrics must never prevent notification or message badge refresh. */ }
       }
       const [chat, notifications] = await Promise.all([axios.get(`${API_URL}/chat/unread_count`, options), axios.get(`${API_URL}/notifications/unread_count`, options)]);
       if (currentToken.current === userToken) { setUnreadChat(chat.data.count); setUnreadNotif(notifications.data.count); }

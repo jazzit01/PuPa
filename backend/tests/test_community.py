@@ -193,3 +193,18 @@ def test_pending_follow_alert_disappears_after_decision(api):
     assert client.get('/notifications/', headers=alice).json()[0]['type'] == 'follow_request'
     client.delete('/safety/follow-requests/2', headers=alice)
     assert client.get('/notifications/', headers=alice).json() == []
+
+
+def test_reply_counts_do_not_reveal_blocked_or_suspended_participants(api):
+    client, factory, alice, bob = pair(api)
+    eid = client.post('/community/entries', headers=alice, json={'kind': 'discussion', 'title': 'Campus question', 'body': 'Details'}).json()['id']
+    client.post(f'/community/entries/{eid}/replies', headers=bob, json={'body': 'Reply'})
+    assert client.get(f'/community/entries/{eid}', headers=alice).json()['reply_count'] == 1
+    with factory() as db:
+        db.get(User, 2).is_active = False; db.commit()
+    assert client.get(f'/community/entries/{eid}', headers=alice).json()['reply_count'] == 0
+    with factory() as db:
+        db.get(User, 2).is_active = True; db.commit()
+    assert client.put('/safety/blocks/2', headers=alice).status_code == 200
+    assert client.get(f'/community/entries/{eid}', headers=alice).json()['reply_count'] == 0
+    assert client.get(f'/community/entries/{eid}/replies', headers=alice).json() == []

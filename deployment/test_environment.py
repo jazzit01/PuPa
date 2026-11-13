@@ -50,6 +50,8 @@ def setup():
             'WSON_TEST_DB_PASSWORD': os.environ.get('WSON_TEST_DB_PASSWORD') or secrets.token_urlsafe(32),
             'WSON_TEST_PASSWORD': os.environ.get('WSON_TEST_PASSWORD') or secrets.token_urlsafe(24)})
     values = credentials()
+    if len(values['WSON_TEST_DB_PASSWORD']) < 16 or any(char in values['WSON_TEST_DB_PASSWORD'] for char in '\r\n'):
+        raise SystemExit('Test database password must be at least 16 characters with no line breaks')
     containers = docker('ps', '-a', '--filter', f'name=^/{NAME}$', '--format', '{{.Names}}', capture_output=True, text=True).stdout.splitlines()
     if NAME not in containers:
         envfile = STATE / 'postgres.env'

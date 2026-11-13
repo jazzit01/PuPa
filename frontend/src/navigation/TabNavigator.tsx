@@ -15,9 +15,11 @@ const Tab = createBottomTabNavigator();
 export default function TabNavigator() {
   return (
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarShowLabel: false, // Clean look (Icons only)
+        tabBarShowLabel: true,
+        tabBarAccessibilityLabel: route.name,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarActiveTintColor: '#008080', // Teal
         tabBarInactiveTintColor: '#999',  // Grey
         tabBarStyle: {
@@ -31,7 +33,7 @@ export default function TabNavigator() {
           shadowOpacity: 0.1,
           shadowRadius: 10,
         },
-      }}
+      })}
     >
       {/* 1. HOME */}
       <Tab.Screen 

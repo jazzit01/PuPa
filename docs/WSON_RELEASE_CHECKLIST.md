@@ -19,3 +19,11 @@ Public deployment and live payments require explicit user approval. No billing o
 - [ ] Resolve/review the remaining lower-severity mobile build-tool advisories; preserve the tested SDK/Metro adapter until a reviewed upstream upgrade replaces it.
 - [ ] Configure native application identifiers and appropriately restricted map-provider keys; verify on actual Android/iOS devices.
 - [ ] Approve a retention/erasure process for deactivated accounts and removed content; retained records are not permanent-erasure claims.
+
+## Private testing continuation
+
+- Separate PostgreSQL test database and labeled student/business/college personas are available through `deployment/test_environment.py`; no persistent admin identity is invented. Follow [private test instructions](../deployment/TESTING.md).
+- Test credentials use environment injection or an explicitly documented owner-only local fallback; managed secret persistence remains unconfigured.
+- Android test build must be an actual APK, installed with a reachable private test backend/Metro; a Hermes export is insufficient. Record native build and device results separately.
+- Native Google Maps key/restrictions and physical phone journeys remain required before claiming the map/device experience works.
+- Daily engagement metrics begin at instrumentation; do not present unknown legacy retention or suppressed small cohorts as zero.

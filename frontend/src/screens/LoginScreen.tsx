@@ -1,27 +1,27 @@
 import React, { useState } from 'react';
-import { 
-  StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  KeyboardAvoidingView, Platform, Alert, ActivityIndicator 
+import {
+  StyleSheet, Text, View, TextInput, TouchableOpacity,
+  KeyboardAvoidingView, Platform, Alert, ActivityIndicator
 } from 'react-native';
 import axios from 'axios';
-import { useAuth } from '../context/AuthContext'; 
+import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
 // Fix: Remove onNavigate, only accept navigation
 interface Props {
-  navigation: any; 
+  navigation: any;
 }
 
 export default function LoginScreen({ navigation }: Props) {
-  const [identifier, setIdentifier] = useState(''); 
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  
-  const { login } = useAuth(); 
+
+  const { login } = useAuth();
 
   const handleLogin = async () => {
     const cleanIdentifier = identifier.trim();
-    
+
     if (cleanIdentifier.includes(" ")) {
       Alert.alert("Invalid Format", "Usernames and Emails cannot contain spaces.");
       return;
@@ -39,7 +39,7 @@ export default function LoginScreen({ navigation }: Props) {
       const formData = new URLSearchParams();
       formData.append('username', cleanIdentifier);
       formData.append('password', password);
-      
+
       const response = await axios.post(`${API_URL}/auth/token`, formData.toString(), {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
       });
@@ -50,7 +50,7 @@ export default function LoginScreen({ navigation }: Props) {
     } catch (error: any) {
       setLoading(false);
       let msg = "Login Failed";
-      
+
       // Handle different error structures
       if (error.response) {
           const detail = error.response.data?.detail;
@@ -62,34 +62,34 @@ export default function LoginScreen({ navigation }: Props) {
       } else if (error.message) {
           msg = "Network Error. Check your connection.";
       }
-      
+
       // 3. Refresh Logic: Clear password on OK
       Alert.alert("Oof...", msg, [
-        { 
-          text: "OK", 
+        {
+          text: "OK",
           onPress: () => {
             setPassword(''); // Clear password so they can re-type immediately
             setLoading(false);
-          } 
+          }
         }
       ]);
     }
   };
 
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={styles.container}
     >
       <View style={styles.formContainer}>
         <Text style={styles.logo}>WSON</Text>
-        <Text style={styles.subtitle}>The Student Network</Text>
+        <Text style={styles.subtitle}>Your campus. What's on.</Text>
 
         <View style={styles.inputContainer}>
           <Text style={styles.label}>Username or Email</Text>
           <TextInput
             style={styles.input}
-            placeholder="@username or email 🦅"
+            placeholder="Username or email"
             placeholderTextColor="#999"
             value={identifier}
             onChangeText={setIdentifier}
@@ -101,7 +101,7 @@ export default function LoginScreen({ navigation }: Props) {
           <Text style={styles.label}>Password</Text>
           <TextInput
             style={styles.input}
-            placeholder="The secret handshake 🤫"
+            placeholder="Password"
             placeholderTextColor="#999"
             value={password}
             onChangeText={setPassword}
@@ -109,12 +109,12 @@ export default function LoginScreen({ navigation }: Props) {
           />
         </View>
 
-        <TouchableOpacity 
+        <TouchableOpacity
           onPress={() => navigation.navigate('ForgotPassword')} // Assuming you have this screen, or remove if not
           style={{ alignSelf: 'flex-end', marginBottom: 20 }}
         >
           <Text style={{ color: '#008080', fontWeight: '600' }}>
-            Forgot the handshake? 🤞 
+            Forgot password?
           </Text>
         </TouchableOpacity>
 
@@ -122,7 +122,7 @@ export default function LoginScreen({ navigation }: Props) {
           {loading ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.buttonText}>Let's Go 🚀</Text>
+            <Text style={styles.buttonText}>Sign in</Text>
           )}
         </TouchableOpacity>
 

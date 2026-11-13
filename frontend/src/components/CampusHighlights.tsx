@@ -33,7 +33,7 @@ export default function CampusHighlights() {
     <Text style={styles.help}>Recent conversations and useful things to explore.</Text>
     <View style={styles.links}>{links.map(([label, onPress]) => <TouchableOpacity key={label} accessibilityRole="button" onPress={onPress}><Text style={styles.link}>{label}</Text></TouchableOpacity>)}</View>
     {loading ? <ActivityIndicator color="#007367" /> : error ? <TouchableOpacity onPress={() => setRetry(value => value + 1)}><Text style={styles.link}>Could not load highlights · Retry</Text></TouchableOpacity> : <>
-      {!!data?.discussions.length && <Text style={styles.label}>Conversations posted today</Text>}
+      {!!data?.discussions.length && <Text style={styles.label}>Recent campus conversations</Text>}
       {[...(data?.discussions || []), ...(data?.useful || [])].map(entry => <TouchableOpacity key={entry.id} style={styles.entry} onPress={() => navigation.navigate('CommunityDetail', { entryId: entry.id })}>
         <Text style={styles.label}>{entry.kind.toUpperCase()}{entry.author.is_verified_partner ? ' · Verified organization' : ''}</Text>
         <Text style={styles.title}>{entry.title}</Text>

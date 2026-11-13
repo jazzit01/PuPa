@@ -98,6 +98,9 @@ def main():
                     expect(page.locator('#audit')).to_contain_text('plan.create')
                     expect(page.locator('#audit')).to_contain_text('post.media_review')
                     page.screenshot(path='/tmp/wson-admin-smoke.png', full_page=True)
+                    page.set_viewport_size({'width': 412, 'height': 915})
+                    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), 'Admin layout overflows a mobile viewport'
+                    page.screenshot(path='/tmp/wson-admin-mobile.png', full_page=True)
                     page.get_by_role('button', name='Sign out', exact=True).click()
                     expect(page.locator('#workspace')).to_be_hidden()
                     assert page.evaluate('Object.keys(localStorage).length') == 0

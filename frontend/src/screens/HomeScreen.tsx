@@ -222,7 +222,7 @@ export default function HomeScreen() {
             </View>
             <View style={styles.composeCopy}>
               <Text style={styles.composeTitle}>Start a post</Text>
-              <Text style={styles.composeSubtitle}>Drop a tight thought, a strong image, or both.</Text>
+              <Text style={styles.composeSubtitle}>Ask a question or share something useful.</Text>
             </View>
             <View style={styles.composeCta}>
               <Text style={styles.composeCtaText}>Create</Text>

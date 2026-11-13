@@ -9,7 +9,7 @@ import { CatalogChoice, DateField } from '../components/CommunityFields';
 export default function CommunityScreen({ navigation, route }: any) {
   const { userToken } = useAuth();
   const editing = route.params?.editEntry as CommunityEntry | undefined;
-  const [savedOnly, setSavedOnly] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(!!route.params?.savedOnly);
   const [kind, setKind] = useState<EntryKind | ''>(route.params?.kind || '');
   const [college, setCollege] = useState<number | null>(route.params?.collegeId || null);
   const [search, setSearch] = useState(route.params?.q || '');

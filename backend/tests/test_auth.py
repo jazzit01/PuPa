@@ -97,7 +97,7 @@ def test_invalid_dob_is_validation_error(api):
     assert signup(client, dob='not-a-date').status_code == 422
 
 
-def test_free_plan_does_not_grant_verified_feed_boost(api):
+def test_plan_and_verification_do_not_purchase_feed_prominence(api):
     from datetime import datetime
     from models import Post
     from routers.posts import decorate_posts
@@ -116,4 +116,4 @@ def test_free_plan_does_not_grant_verified_feed_boost(api):
         business.is_verified_partner = True
         verified_score = decorate_posts([post], db, viewer)[0].feed_score
         assert abs(free_score - ordinary_score) < 0.01
-        assert 49.99 < verified_score - ordinary_score <= 50
+        assert abs(verified_score - ordinary_score) < 0.01

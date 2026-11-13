@@ -54,6 +54,7 @@ class UserUpdate(BaseModel):
     partner_details: Optional[str] = Field(default=None, max_length=500) # We will use this for "Course/Year"
     username: Optional[str] = Field(default=None, min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_.]+$")
 
+    contact_details: Optional[str] = Field(default=None, max_length=300)
     address: Optional[str] = Field(default=None, max_length=500)
 
 class UserChangePassword(BaseModel):

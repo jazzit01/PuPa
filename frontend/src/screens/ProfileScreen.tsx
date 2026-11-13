@@ -290,6 +290,7 @@ export default function ProfileScreen({ route }: any) {
 
         <Text style={styles.bioText}>{profile?.bio || ''}</Text>
         {!!profile?.partner_details && <Text style={styles.bioText}>{profile.partner_details}</Text>}
+        {!!profile?.contact_details && <Text style={styles.bioText}>{profile.contact_details}</Text>}
         {!!profile?.address && <Text style={styles.bioText}>📍 {profile.address}</Text>}
         {profile?.user_type === 'partner' && <TouchableOpacity onPress={() => { navigation.navigate('Community', { kind: 'offer', authorId: Number(targetUserId) }); }}><Text style={{ color: '#007367', paddingVertical: 10, fontWeight: '700' }}>Explore business offers →</Text></TouchableOpacity>}
 

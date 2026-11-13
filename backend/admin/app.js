@@ -42,7 +42,7 @@ async function analytics() {
   const data = await api('/admin/api/analytics'); el('analytics').replaceChildren();
   Object.entries(data).forEach(([key, count]) => {
     const card = node('div', ''); card.className = 'metric';
-    card.append(node('strong', String(count)), node('span', key.replaceAll('_', ' '))); el('analytics').append(card);
+    card.append(node('strong', count === null ? 'Not enough data' : String(count)), node('span', key.replaceAll('_', ' '))); el('analytics').append(card);
   });
 }
 async function users() {

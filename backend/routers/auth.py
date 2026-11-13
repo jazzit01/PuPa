@@ -79,6 +79,7 @@ async def signup(user: UserSignup, request: Request, db: Session = Depends(get_d
     hashed_password = get_password_hash(user.password)
     
     new_user = User(
+        registered_on=datetime.now(timezone.utc).date(),
         username=user.username,
         email=user.email,
         password_hash=hashed_password,

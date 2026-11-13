@@ -1,3 +1,4 @@
+from services.engagement import record as record_activity
 from services.policy import accepted_follow_clause
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
@@ -284,6 +285,7 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
         "bio": current_user.bio, "profile_image_url": current_user.profile_image_url,
         "user_type": current_user.user_type,
         "partner_details": current_user.partner_details,
+        "contact_details": current_user.contact_details if current_user.user_type == "partner" else None,
         "address": current_user.address if current_user.user_type == "partner" else None,
         "is_verified_partner": current_user.is_verified_partner,
         "selected_plan": current_user.selected_plan,
@@ -333,6 +335,12 @@ class OnboardingInput(BaseModel):
     topics: list[str] = Field(default_factory=list, max_length=12)
 
 
+@router.post('/me/activity', status_code=204)
+def foreground_activity(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record_activity(db, user.id, 'active')
+    db.commit()
+
+
 @router.get('/me/onboarding')
 def onboarding(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return {'complete': user.onboarding_complete, 'college_name': user.college_name,
@@ -372,6 +380,9 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
     can_show_college = is_self or settings.show_college_public or is_following
     can_message = is_self or settings.allow_message_requests or follows_you
 
+    if user.user_type == 'partner' and can_view_full_profile and not is_self:
+        record_activity(db, current_user.id, 'business')
+        db.commit()
     posts = visible_posts(db, current_user).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all() if can_view_full_profile else []
     posts_data = [pack_post(post) for post in decorate_posts(posts, db, current_user)]
 
@@ -381,6 +392,7 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
         "bio": user.bio, "profile_image_url": user.profile_image_url,
         "user_type": user.user_type,
         "partner_details": user.partner_details if can_view_full_profile else None,
+        "contact_details": user.contact_details if user.user_type == "partner" and can_view_full_profile else None,
         "address": user.address if user.user_type == "partner" and can_view_full_profile else None,
         "is_verified_partner": user.is_verified_partner,
         "selected_plan": user.selected_plan,
@@ -426,6 +438,12 @@ async def toggle_follow(user_id: int, db: Session = Depends(get_db), current_use
             db.delete(pending); db.commit()
             return {'status': 'request_cancelled'}
         db.add(FollowRequest(requester_id=current_user.id, target_id=user_id))
+        # Reuse the request alert when a cancelled request is sent again.
+        alert = db.query(Notification).filter(Notification.type == 'follow_request', Notification.receiver_id == user_id, Notification.sender_id == current_user.id).first()
+        if alert:
+            alert.is_read = False
+        else:
+            db.add(Notification(type='follow_request', receiver_id=user_id, sender_id=current_user.id))
         db.commit()
         return {'status': 'requested'}
     db.query(FollowRequest).filter(FollowRequest.requester_id == current_user.id, FollowRequest.target_id == user_id).delete()
@@ -448,9 +466,9 @@ async def update_user_me(
         if existing: raise HTTPException(status_code=400, detail="Username already taken")
         current_user.username = user_update.username.lower()
 
-    if 'address' in user_update.model_fields_set and current_user.user_type != 'partner':
+    if {'address', 'contact_details'} & user_update.model_fields_set and current_user.user_type != 'partner':
         raise HTTPException(403, 'Business address requires a partner account')
-    for name in ('bio', 'profile_image_url', 'college_name', 'partner_details', 'address'):
+    for name in ('bio', 'profile_image_url', 'college_name', 'partner_details', 'address', 'contact_details'):
         if name in user_update.model_fields_set:
             setattr(current_user, name, getattr(user_update, name) or None)
     if user_update.full_name is not None:

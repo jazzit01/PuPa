@@ -1,3 +1,4 @@
+import CampusHighlights from '../components/CampusHighlights';
 import { usePostReaction } from '../hooks/usePostReaction';
 import React, { useState, useCallback, useRef } from 'react';
 import { 
@@ -28,10 +29,12 @@ export default function HomeScreen() {
   const pendingMore = useRef(false);
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [feedError, setFeedError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchPosts = useCallback(async () => {
     const request = ++generation.current;
+    setFeedError(false);
     try {
       const response = await axios.get(`${API_URL}/posts/feed?mode=${mode}&limit=30`, {
         headers: { Authorization: `Bearer ${userToken}` }
@@ -40,16 +43,15 @@ export default function HomeScreen() {
       setPosts(response.data);
       setHasMore(response.data.length === 30);
     } catch (error) {
-      console.log("Error fetching feed");
+      if (request === generation.current) setFeedError(true);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (request === generation.current) { setLoading(false); setRefreshing(false); }
     }
   }, [userToken, mode]);
 
   const handleReaction = usePostReaction(updated => setPosts(current => current.map(post => post.id === updated.id ? updated : post)));
 
-  useFocusEffect(useCallback(() => { fetchPosts(); }, [fetchPosts]));
+  useFocusEffect(useCallback(() => { fetchPosts(); return () => { generation.current += 1; }; }, [fetchPosts]));
 
   const onRefresh = () => { setRefreshing(true); fetchPosts(); };
 
@@ -227,6 +229,8 @@ export default function HomeScreen() {
             </View>
           </TouchableOpacity>
 
+          <CampusHighlights />
+          {feedError && <TouchableOpacity onPress={fetchPosts}><Text style={styles.emptyText}>Could not load your feed. Tap to retry.</Text></TouchableOpacity>}
           <View style={styles.feedIntro}>
             <View style={{ flexDirection: 'row', gap: 24 }}>
               {(['for_you', 'following'] as const).map(feed => <TouchableOpacity key={feed} accessibilityRole="tab" accessibilityState={{ selected: mode === feed }} onPress={() => { if (mode !== feed) { generation.current += 1; setLoading(true); setMode(feed); } }}>
@@ -236,11 +240,11 @@ export default function HomeScreen() {
             <Text style={styles.feedSubtitle}>Ranked by follows, freshness, post momentum, and topics you follow.</Text>
           </View>
 
-          {posts.length === 0 && (
+          {posts.length === 0 && !feedError && (
             <View style={styles.emptyState}>
               <Sparkles size={28} color="#A7B4B3" />
-              <Text style={styles.emptyTitle}>Your feed is ready for its first signal.</Text>
-              <Text style={styles.emptyText}>Create a post or follow a few creators to turn this into a real social graph.</Text>
+              <Text style={styles.emptyTitle}>Your first conversations start here.</Text>
+              <Text style={styles.emptyText}>Find students in Explore, browse campus opportunities above, or introduce yourself with a short post.</Text>
               <TouchableOpacity style={styles.emptyButton} onPress={openComposer}>
                 <Text style={styles.emptyButtonText}>Create First Post</Text>
               </TouchableOpacity>

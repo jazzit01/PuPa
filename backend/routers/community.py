@@ -1,3 +1,4 @@
+from services.engagement import record as record_activity
 """Campus and local discovery records, with the same account privacy and block policy."""
 from datetime import datetime, timezone
 from typing import Literal
@@ -7,7 +8,7 @@ from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from database import get_db
-from models import User, CatalogItem, CommunityEntry, CommunityReply, CommunitySave, PlatformConfig
+from models import User, CatalogItem, CommunityEntry, CommunityReply, CommunitySave, PlatformConfig, Notification
 from routers.auth import get_current_user
 from services.policy import basic_post_clause, blocked_clause
 from services.security import throttle
@@ -126,7 +127,11 @@ def entries(author_id: int | None = Query(None, gt=0), kind: Kind | None = None,
     if place_id: query = query.filter(CommunityEntry.place_id == place_id)
     if before_id: query = query.filter(CommunityEntry.id < before_id)
     if q: query = query.filter(or_(CommunityEntry.title.ilike(f'%{q}%'), CommunityEntry.body.ilike(f'%{q}%')))
-    return pack_entries(query.order_by(CommunityEntry.id.desc()).limit(limit).all(), db, user)
+    rows = query.order_by(CommunityEntry.id.desc()).limit(limit).all()
+    if rows:
+        record_activity(db, user.id, 'opportunity' if kind == 'opportunity' else 'business' if kind == 'offer' else 'community')
+        db.commit()
+    return pack_entries(rows, db, user)
 
 
 @router.get('/entries/{entry_id}')
@@ -212,7 +217,11 @@ def reply(entry_id: int, payload: ReplyInput, db: Session = Depends(get_db), use
         raise HTTPException(403, 'Community publishing is temporarily paused')
     throttle(db, 'community-reply', str(user.id), 120, 3600)
     row = CommunityReply(entry_id=entry_id, user_id=user.id, body=payload.body)
-    db.add(row); db.commit()
+    db.add(row)
+    if record.user_id != user.id:
+        db.add(Notification(type='community_reply', receiver_id=record.user_id, sender_id=user.id, entry_id=record.id))
+    record_activity(db, user.id, 'reply')
+    db.commit()
     return {'id': row.id}
 
 
@@ -233,6 +242,7 @@ def save_entry(entry_id: int, db: Session = Depends(get_db), user: User = Depend
     require_entry(db, user, entry_id)
     if not db.get(CommunitySave, (user.id, entry_id)):
         db.add(CommunitySave(user_id=user.id, entry_id=entry_id))
+        record_activity(db, user.id, 'save')
         try:
             db.commit()
         except IntegrityError:
@@ -249,3 +259,21 @@ def unsave_entry(entry_id: int, db: Session = Depends(get_db), user: User = Depe
     db.query(CommunitySave).filter(CommunitySave.user_id == user.id, CommunitySave.entry_id == entry_id).delete()
     db.commit()
     return {'is_saved': False}
+
+
+@router.get('/highlights')
+def highlights(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Real recent campus records; no fabricated rankings or expired promotions."""
+    from datetime import timedelta
+    college = db.query(CatalogItem).filter(CatalogItem.kind == 'college', CatalogItem.is_active == True,
+        func.lower(CatalogItem.name) == (user.college_name or '').lower()).first()
+    query = entries_query(db, user).filter(CommunityEntry.status == 'open',
+        or_(CommunityEntry.expires_at == None, CommunityEntry.expires_at > datetime.now(timezone.utc)))
+    if college:
+        query = query.filter(CommunityEntry.college_id == college.id)
+    discussions = query.filter(CommunityEntry.kind == 'discussion',
+        CommunityEntry.created_at >= datetime.now(timezone.utc) - timedelta(days=1)).order_by(CommunityEntry.id.desc()).limit(3).all()
+    useful = query.filter(CommunityEntry.kind.in_(['event', 'project', 'collaboration', 'opportunity']),
+        or_(CommunityEntry.kind != 'event', CommunityEntry.starts_at >= datetime.now(timezone.utc))).order_by(CommunityEntry.id.desc()).limit(3).all()
+    return {'college_name': college.name if college else None,
+        'discussions': pack_entries(discussions, db, user), 'useful': pack_entries(useful, db, user)}

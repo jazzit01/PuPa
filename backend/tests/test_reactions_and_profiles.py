@@ -46,7 +46,7 @@ def test_business_profile_roundtrip_clear_and_private_address(api):
     client, factory, alice, bob = pair(api)
     with factory() as db:
         db.get(User, 1).user_type = 'partner'; db.commit()
-    payload = {'partner_details': 'Cafe · Open weekdays', 'address': 'FC Road, Pune', 'bio': 'Student offers'}
+    payload = {'partner_details': 'Cafe · Open weekdays', 'address': 'FC Road, Pune', 'bio': 'Student offers', 'contact_details': 'Public contact: cafe@example.invalid'}
     assert client.put('/users/me', headers=alice, json=payload).status_code == 200
     for key, value in payload.items():
         assert client.get('/users/me', headers=alice).json()[key] == value
@@ -56,8 +56,10 @@ def test_business_profile_roundtrip_clear_and_private_address(api):
     assert client.get('/community/entries?kind=offer&author_id=2', headers=bob).json() == []
     client.put('/users/me/settings', headers=alice, json={'is_private': True})
     assert client.get('/users/1', headers=bob).json()['address'] is None
+    assert client.get('/users/1', headers=bob).json()['contact_details'] is None
+    assert client.put('/users/me', headers=bob, json={'contact_details': 'Private contact'}).status_code == 403
     assert client.put('/users/me', headers=bob, json={'address': 'Not a business'}).status_code == 403
-    client.put('/users/me', headers=alice, json={'bio': '', 'address': '', 'partner_details': ''})
+    client.put('/users/me', headers=alice, json={'bio': '', 'address': '', 'partner_details': '', 'contact_details': ''})
     assert client.get('/users/me', headers=alice).json()['bio'] is None
 
 

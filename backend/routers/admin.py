@@ -85,7 +85,8 @@ def me(actor: User = Depends(staff)):
 @router.get('/api/analytics')
 def analytics(db: Session = Depends(get_db), actor: User = Depends(staff)):
     from models import CommunityEntry
-    return {'community_entries': db.query(CommunityEntry).filter(CommunityEntry.is_deleted == False).count(), 'users': db.query(User).count(), 'active_users': db.query(User).filter(User.is_active == True).count(),
+    from services.engagement import summary
+    return {**summary(db), 'community_entries': db.query(CommunityEntry).filter(CommunityEntry.is_deleted == False).count(), 'users': db.query(User).count(), 'active_users': db.query(User).filter(User.is_active == True).count(),
         'posts': db.query(Post).count(), 'hidden_posts': db.query(Post).filter(Post.is_hidden == True).count(),
         'open_reports': db.query(Report).filter(Report.status == 'open').count(),
         'unverified_businesses': db.query(User).filter(User.user_type == 'partner', User.is_verified_partner == False).count()}

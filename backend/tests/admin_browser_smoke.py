@@ -60,6 +60,8 @@ def main():
                     page.get_by_label('Password', exact=True).fill('BrowserTest123')
                     page.get_by_role('button', name='Sign in', exact=True).click()
                     expect(page.locator('#identity')).to_contain_text('operator (admin)')
+                    expect(page.locator('#analytics')).to_contain_text('daily active users')
+                    expect(page.locator('#analytics')).to_contain_text('Not enough data')
                     expect(page.locator('#users')).to_contain_text('@business')
                     page.on('dialog', lambda dialog: dialog.accept('Browser smoke verification'))
                     page.get_by_role('button', name='Verify business / college', exact=True).click()

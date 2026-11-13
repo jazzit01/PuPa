@@ -154,3 +154,42 @@ def test_saved_entries_hide_removed_records_and_paginate(api):
     assert [row['id'] for row in older] == list(reversed(ids[:-1]))
     client.delete(f'/community/entries/{ids[-1]}', headers=alice)
     assert len(client.get('/community/entries?saved_only=true', headers=bob).json()) == 2
+
+
+def test_highlights_are_real_current_and_privacy_filtered(api):
+    client, factory, alice, bob, ids = setup_catalog(api)
+    base = {'kind': 'opportunity', 'title': 'Actual campus role', 'body': 'Details', 'college_id': ids['college']}
+    eid = client.post('/community/entries', headers=alice, json=base).json()['id']
+    assert client.get('/community/highlights', headers=bob).json()['useful'][0]['id'] == eid
+    with factory() as db:
+        row = db.get(CommunityEntry, eid)
+        row.expires_at = datetime.now(timezone.utc) - timedelta(hours=1)
+        db.commit()
+    assert client.get('/community/highlights', headers=bob).json()['useful'] == []
+    discussion = client.post('/community/entries', headers=alice, json={**base, 'kind': 'discussion'}).json()['id']
+    assert client.get('/community/highlights', headers=bob).json()['discussions'][0]['id'] == discussion
+    client.put('/users/me/settings', headers=alice, json={'is_private': True})
+    assert client.get('/community/highlights', headers=bob).json()['discussions'] == []
+
+
+def test_community_reply_alerts_are_targeted_and_hidden_after_removal(api):
+    client, factory, alice, bob = pair(api)
+    eid = client.post('/community/entries', headers=alice, json={'kind': 'discussion', 'title': 'Campus thread', 'body': 'Details'}).json()['id']
+    client.post(f'/community/entries/{eid}/replies', headers=alice, json={'body': 'My own reply'})
+    assert client.get('/notifications/', headers=alice).json() == []
+    client.post(f'/community/entries/{eid}/replies', headers=bob, json={'body': 'A useful reply'})
+    alert = client.get('/notifications/', headers=alice).json()[0]
+    assert alert['type'] == 'community_reply' and alert['entry_id'] == eid
+    assert client.get('/notifications/unread_count', headers=alice).json()['count'] == 1
+    client.delete(f'/community/entries/{eid}', headers=alice)
+    assert client.get('/notifications/', headers=alice).json() == []
+    assert client.post(f'/notifications/{alert["id"]}/read', headers=alice).status_code == 404
+
+
+def test_pending_follow_alert_disappears_after_decision(api):
+    client, factory, alice, bob = pair(api)
+    client.put('/users/me/settings', headers=alice, json={'is_private': True})
+    assert client.post('/users/1/follow', headers=bob).json()['status'] == 'requested'
+    assert client.get('/notifications/', headers=alice).json()[0]['type'] == 'follow_request'
+    client.delete('/safety/follow-requests/2', headers=alice)
+    assert client.get('/notifications/', headers=alice).json() == []

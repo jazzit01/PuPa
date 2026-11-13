@@ -9,6 +9,7 @@ class User(Base):
     role = Column(String(20), nullable=False, default="user", server_default="user")
     session_version = Column(Integer, nullable=False, default=0, server_default="0")
     onboarding_complete = Column(Boolean, nullable=False, default=False, server_default=false())
+    registered_on = Column(Date, nullable=True)
     email = Column(String, unique=True, index=True, nullable=False)
     username = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
@@ -19,6 +20,7 @@ class User(Base):
     college_name = Column(String, nullable=True)
     partner_details = Column(String, nullable=True)
     selected_plan = Column(String, nullable=True)
+    contact_details = Column(String(300), nullable=True)
     address = Column(String, nullable=True)
     latitude = Column(Float, nullable=True)
     longitude = Column(Float, nullable=True)
@@ -171,6 +173,7 @@ class Notification(Base):
     sender_id = Column(Integer, ForeignKey("users.id"))
     sender = relationship("User", foreign_keys=[sender_id])
     
+    entry_id = Column(Integer, ForeignKey("community_entries.id"), nullable=True)
     post_id = Column(Integer, ForeignKey("posts.id"), nullable=True)
     post = relationship("Post")
 
@@ -321,3 +324,10 @@ class CommunitySave(Base):
     user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
     entry_id = Column(Integer, ForeignKey('community_entries.id'), primary_key=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class ActivityDay(Base):
+    __tablename__ = 'activity_days'
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    day = Column(Date, primary_key=True, index=True)
+    kind = Column(String(32), primary_key=True)

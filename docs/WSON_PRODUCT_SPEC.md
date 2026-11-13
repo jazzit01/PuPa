@@ -29,3 +29,7 @@ Preserve working features. Use a dedicated feature branch from `develop`; implem
 Unverified password reset, inconsistent privacy enforcement, anonymous media upload, credentials previously present in Git history, chat synchronization, missing tests/deployment configuration, and payment selection granting verification.
 
 Prior compromised credentials must be rotated by their owner. Removing them from current files does not revoke copies or remove Git history. Do not rewrite shared history without a separate approved plan.
+
+## First-day usefulness and measurement (13 November continuation)
+
+Real campus highlights, saved opportunities, useful discovery shortcuts and targeted reply/follow-request alerts must work without invented campus activity. Business contact details are optional and explicitly published under account privacy. Verification identifies reviewed organizations; account type, plan or verification must not buy feed prominence. Metrics use coarse, bounded daily observations and honest mature cohorts; no pre-instrumentation retention is invented. Fresh testing uses clearly synthetic personas in a separate database. The owner will choose their administrator email later; never invent a default admin identity.

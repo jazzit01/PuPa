@@ -26,6 +26,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
   const [college, setCollege] = useState(existingProfile?.college_name || 'Select Campus'); // Fixed: college_name
   const [course, setCourse] = useState(existingProfile?.partner_details || ''); 
   const isBusiness = existingProfile?.user_type === 'partner';
+  const [contactDetails, setContactDetails] = useState(existingProfile?.contact_details || '');
   const [address, setAddress] = useState(existingProfile?.address || '');
   
   const [image, setImage] = useState<string | null>(
@@ -98,7 +99,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
         bio: bio,
         college_name: college === 'Select Campus' ? null : college,
         partner_details: course,
-        ...(isBusiness ? { address } : {}),
+        ...(isBusiness ? { address, contact_details: contactDetails } : {}),
         profile_image_url: serverImageUrl
       }, { headers: { Authorization: `Bearer ${userToken}` } });
 
@@ -203,6 +204,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
                 </TouchableOpacity>
             </View>
 
+            {isBusiness && <View style={styles.inputGroup}><Text style={styles.label}>Public business contact (optional)</Text><TextInput accessibilityLabel="Public business contact" style={styles.input} value={contactDetails} onChangeText={setContactDetails} maxLength={300} placeholder="Phone, email or website students may use" multiline /><Text>Shown to people who can view your business profile.</Text></View>}
             {isBusiness && <View style={styles.inputGroup}><Text style={styles.label}>Business address</Text><TextInput accessibilityLabel="Business address" style={styles.input} value={address} onChangeText={setAddress} maxLength={500} placeholder="Address students can visit" multiline /></View>}
 
             {/* STATUS */}

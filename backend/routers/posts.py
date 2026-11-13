@@ -1,3 +1,4 @@
+from services.engagement import record as record_activity
 from services.policy import accepted_follow_clause
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Query, Request
 from sqlalchemy.orm import Session, joinedload
@@ -82,10 +83,7 @@ def decorate_posts(posts: list[Post], db: Session, current_user: User):
             relationship_score += 120
         if current_user.college_name and owner.public_college_name and current_user.college_name == owner.public_college_name:
             relationship_score += 24
-        if owner.user_type == "partner":
-            relationship_score += 35
-        if owner.is_verified_partner:
-            relationship_score += 50
+        # Account type, verification and plan never purchase feed prominence.
         if p.image_url:
             relationship_score += 10
         if p.location_name:
@@ -258,6 +256,9 @@ async def get_feed(
     if before_id:
         query = query.filter(Post.id < before_id)
     posts = query.order_by(Post.id.desc()).limit(limit).all()
+    if posts:
+        record_activity(db, current_user.id, 'feed')
+        db.commit()
     decorated = decorate_posts(posts, db, current_user)
     return sorted(decorated, key=lambda post: post.id, reverse=True) if mode == 'following' else decorated
 
@@ -549,6 +550,7 @@ async def set_reaction(post_id: int, payload: PostReactionInput, db: Session = D
                 db.add(Notification(type='like', receiver_id=post.user_id, sender_id=current_user.id, post_id=post_id))
         if existing: existing.reaction = payload.reaction
         else: db.add(PostReaction(user_id=current_user.id, post_id=post_id, reaction=payload.reaction))
+    record_activity(db, current_user.id, 'post_interaction')
     db.commit()
     return decorate_posts([post], db, current_user)[0]
 

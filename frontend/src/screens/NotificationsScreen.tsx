@@ -22,8 +22,8 @@ import { timeAgo } from '../utils/timeAgo';
 type ActivityFilter = 'all' | 'unread' | 'likes' | 'comments' | 'follows';
 
 type ActivityItem =
-  | { type: 'section'; id: string; label: string }
-  | ({ type: 'notification' } & any);
+  | { rowType: 'section'; id: string; label: string }
+  | ({ rowType: 'notification' } & any);
 
 function getSectionLabel(rawDate: string) {
   const date = new Date(rawDate);
@@ -90,6 +90,8 @@ export default function NotificationsScreen({ navigation }: any) {
       refreshUnread();
     }
 
+    if (item.type === 'follow_request') { navigation.navigate('Safety'); return; }
+    if (item.entry_id) { navigation.navigate('CommunityDetail', { entryId: item.entry_id }); return; }
     if (item.post_id) {
       navigation.navigate('PostDetails', { postId: item.post_id });
       return;
@@ -117,8 +119,8 @@ export default function NotificationsScreen({ navigation }: any) {
     return notifications.filter((item) => {
       if (filter === 'unread') return !item.is_read;
       if (filter === 'likes') return item.type === 'like';
-      if (filter === 'comments') return item.type === 'comment';
-      if (filter === 'follows') return item.type === 'follow';
+      if (filter === 'comments') return ['comment', 'community_reply'].includes(item.type);
+      if (filter === 'follows') return ['follow', 'follow_request'].includes(item.type);
       return true;
     });
   }, [filter, notifications]);
@@ -129,10 +131,10 @@ export default function NotificationsScreen({ navigation }: any) {
     filteredNotifications.forEach((item) => {
       const section = getSectionLabel(item.created_at);
       if (section !== lastSection) {
-        items.push({ type: 'section', id: `section-${section}`, label: section });
+        items.push({ rowType: 'section', id: `section-${section}`, label: section });
         lastSection = section;
       }
-      items.push({ ...item, type: 'notification' });
+      items.push({ ...item, rowType: 'notification' });
     });
     return items;
   }, [filteredNotifications]);
@@ -144,12 +146,14 @@ export default function NotificationsScreen({ navigation }: any) {
 
   const getAccent = (type: string) => {
     if (type === 'like') return { bg: '#FFF1F5', icon: 'heart', color: '#E91E63' };
-    if (type === 'comment') return { bg: '#EAF7F6', icon: 'chatbubble', color: '#008080' };
-    if (type === 'follow') return { bg: '#EEF4FF', icon: 'person-add', color: '#2477FF' };
+    if (type === 'comment' || type === 'community_reply') return { bg: '#EAF7F6', icon: 'chatbubble', color: '#008080' };
+    if (type === 'follow' || type === 'follow_request') return { bg: '#EEF4FF', icon: 'person-add', color: '#2477FF' };
     return { bg: '#F5F7F7', icon: 'notifications', color: '#66787A' };
   };
 
   const getMessage = (item: any) => {
+    if (item.type === 'community_reply') return 'replied to your campus post';
+    if (item.type === 'follow_request') return 'requested to follow you';
     if (item.type === 'like') return 'liked your post';
     if (item.type === 'comment') return 'commented on your post';
     if (item.type === 'follow') return 'started following you';
@@ -157,7 +161,7 @@ export default function NotificationsScreen({ navigation }: any) {
   };
 
   const renderItem = ({ item }: { item: ActivityItem }) => {
-    if (item.type === 'section') {
+    if (item.rowType === 'section') {
       return (
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionHeaderText}>{item.label}</Text>

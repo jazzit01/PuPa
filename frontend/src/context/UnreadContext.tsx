@@ -9,6 +9,7 @@ export const UnreadProvider = ({ children }: { children: React.ReactNode }) => {
   const { userToken } = useAuth();
   const [unreadChat, setUnreadChat] = useState(0);
   const [unreadNotif, setUnreadNotif] = useState(0);
+  const activityDay = useRef('');
   const pending = useRef(false);
   const currentToken = useRef(userToken); currentToken.current = userToken;
   const fetchCounts = useCallback(async () => {
@@ -16,12 +17,18 @@ export const UnreadProvider = ({ children }: { children: React.ReactNode }) => {
     pending.current = true;
     try {
       const options = { headers: { Authorization: `Bearer ${userToken}` }, timeout: 10000 };
+      const day = new Date().toISOString().slice(0, 10);
+      if (activityDay.current !== day) {
+        await axios.post(`${API_URL}/users/me/activity`, {}, options);
+        if (currentToken.current === userToken) activityDay.current = day;
+      }
       const [chat, notifications] = await Promise.all([axios.get(`${API_URL}/chat/unread_count`, options), axios.get(`${API_URL}/notifications/unread_count`, options)]);
       if (currentToken.current === userToken) { setUnreadChat(chat.data.count); setUnreadNotif(notifications.data.count); }
     } catch { /* A badge refresh must not interrupt the active screen. */ }
     finally { pending.current = false; }
   }, [userToken]);
   useEffect(() => {
+    activityDay.current = '';
     setUnreadChat(0); setUnreadNotif(0);
     if (!userToken) return;
     fetchCounts(); const interval = setInterval(fetchCounts, 15000);

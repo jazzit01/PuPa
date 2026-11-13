@@ -44,7 +44,7 @@ def main():
                 docker('run', '-d', '--name', api, '--network', network, '--env-file', str(api_env), '-p', '127.0.0.1::10000',
                     '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--memory', '512m', '--cpus', '2',
                     '--tmpfs', '/tmp:rw,noexec,nosuid,size=256m,mode=1777',
-                    args.image, 'python', 'staging_start.py')
+                    args.image)  # Exercise the Docker default used by Render Free.
                 port = docker('port', api, '10000/tcp').stdout.strip().split(':')[-1]
                 base = 'http://127.0.0.1:' + port
                 for _ in range(150):

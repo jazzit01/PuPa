@@ -8,7 +8,7 @@ COPY backend/requirements.txt .
 RUN --mount=type=secret,id=proxy_ca \
     if [ -f /run/secrets/proxy_ca ]; then export PIP_CERT=/run/secrets/proxy_ca; fi; \
     pip install --no-cache-dir -r requirements.txt
-RUN useradd --uid 10001 --create-home wson && mkdir -p /var/data/wson/uploads && chown -R 10001:10001 /var/data/wson
+RUN useradd --uid 10001 --create-home wson
 COPY --chown=10001:10001 backend/ /app/
 USER 10001
 EXPOSE 8000

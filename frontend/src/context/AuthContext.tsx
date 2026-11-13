@@ -3,13 +3,17 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
-import { API_URL } from '../config';
+import { API_URL, IS_STAGING } from '../config';
+import { ensureApiReady, subscribeAvailability } from '../utils/apiAvailability';
 
 interface UserData { user_id: string; username: string; }
 interface AuthContextType {
   onboardingComplete: boolean;
   refreshOnboarding: () => Promise<void>;
   isLoading: boolean;
+  connectionMessage: string | null;
+  connectionError: string | null;
+  retryConnection: () => void;
   userToken: string | null;
   userData: UserData | null;
   login: (token: string, data: UserData) => Promise<void>;
@@ -20,6 +24,10 @@ const tokenKey = 'wson.accessToken';
 const nativeStorage = Platform.OS !== 'web';
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
+  const retryConnection = () => { setConnectionError(null); setIsLoading(true); setConnectionAttempt(value => value + 1); };
   const [onboardingComplete, setOnboardingComplete] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [userToken, setUserToken] = useState<string | null>(null);
@@ -36,6 +44,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     let active = true;
     const restore = async () => {
       try {
+        await ensureApiReady();
         // Legacy plaintext tokens are discarded rather than silently retained.
         await AsyncStorage.multiRemove(['userToken', 'userData']);
         const token = nativeStorage ? await SecureStore.getItemAsync(tokenKey) : null;
@@ -50,8 +59,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } catch (error: any) {
         // Remove revoked/expired tokens; transient network failures permit a later retry on restart.
         if (error.response?.status === 401 && nativeStorage) await SecureStore.deleteItemAsync(tokenKey);
+        else if (IS_STAGING && active) setConnectionError('The free testing server could not be reached. Your saved login has been kept. Tap Retry to reconnect.');
       } finally { if (active) setIsLoading(false); }
     };
+    const unsubscribe = subscribeAvailability(setConnectionMessage);
+    const requestInterceptor = axios.interceptors.request.use(async request => {
+      if (request.url?.startsWith(`${API_URL}/`) && request.url !== `${API_URL}/auth/logout`) await ensureApiReady();
+      return request;
+    });
     const interceptor = axios.interceptors.response.use((response) => response, async (error) => {
       const requestUrl = error.config?.url || '';
       const auth = error.config?.headers?.Authorization;
@@ -61,8 +76,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return Promise.reject(error);
     });
     restore();
-    return () => { active = false; axios.interceptors.response.eject(interceptor); };
-  }, []);
+    return () => { active = false; unsubscribe(); axios.interceptors.request.eject(requestInterceptor); axios.interceptors.response.eject(interceptor); };
+  }, [connectionAttempt]);
 
   const login = async (token: string, data: UserData) => {
     const profile = await axios.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
@@ -80,6 +95,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch { /* Local signout remains available offline. */ }
     finally { await clearSession(); }
   };
-  return <AuthContext.Provider value={{ login, logout, isLoading, userToken, userData, onboardingComplete, refreshOnboarding }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ login, logout, isLoading, connectionMessage, connectionError, retryConnection, userToken, userData, onboardingComplete, refreshOnboarding }}>{children}</AuthContext.Provider>;
 };
 export const useAuth = () => useContext(AuthContext);

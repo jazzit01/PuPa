@@ -1,8 +1,9 @@
-"""Staging-only startup: serialized additive migrations, durable media, one API worker."""
+"""Free staging startup: serialized migrations, bounded database media, one API worker."""
 import os
-from pathlib import Path
 import subprocess
 import sys
+import time
+from sqlalchemy.exc import OperationalError
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
@@ -14,18 +15,25 @@ def prepare():
     url = make_url(config.DATABASE_URL)
     if url.database != 'wson_staging':
         raise RuntimeError('Staging requires its separate wson_staging database')
-    # Private Render Postgres uses self-signed TLS; require encryption without plaintext fallback.
-    engine = create_engine(url, pool_pre_ping=True)
+    # External staging database uses configured verified TLS (Neon: verify-full).
+    engine = create_engine(url, pool_pre_ping=True, connect_args={'connect_timeout': 15})
     media = config.UPLOAD_DIR
-    if not media.is_absolute() or not str(media).startswith('/var/data/wson/'):
-        raise RuntimeError('Staging media must use the persistent /var/data/wson disk')
+    if config.MEDIA_STORAGE != 'database':
+        raise RuntimeError('Staging media must persist in PostgreSQL, not ephemeral disk')
     media.mkdir(parents=True, exist_ok=True)
     probe = media / '.write-check'
     with probe.open('w') as file:
         file.write('ok')
     probe.unlink()
     try:
-        with engine.connect() as connection:
+        for attempt in range(3):
+            try:
+                connection = engine.connect()
+                break
+            except OperationalError:
+                if attempt == 2: raise
+                time.sleep(2 * (attempt + 1))
+        with connection:
             connection.execute(text('SELECT pg_advisory_lock(87301944)'))
             try:
                 subprocess.run([sys.executable, '-m', 'alembic', '-c', str(config.BASE_DIR / 'alembic.ini'), 'upgrade', 'head'], check=True)

@@ -1,118 +1,116 @@
-# WSON cloud testing: no PC, Metro or USB
+# WSON free cloud testing: Render Free + Neon Free
 
-This is the current testing path. `deployment/TESTING.md` describes the older local/Metro workflow only. The new **WSON Staging** app uses a release-mode APK with JavaScript/Hermes bundled, its own `com.wson.staging` identity, the approved WSON icon, and a persistent staging signing certificate. It connects to an always-on HTTPS staging API. It is not a production launch or store submission.
+This is the current setup. It supersedes the earlier paid Render proposal, which the owner rejected. **No paid Render database, persistent disk, always-on plan or production deployment is required or authorized.** The standalone Android pipeline, approved artwork and stable encrypted signing stay intact.
 
-## Current activation state
+After one-time browser setup: **download APK → install → log in → test anywhere**. No PC development environment, Metro, Expo Go, USB, local server or Render paid shell is needed.
 
-Repository configuration and local tests are prepared. **No Render resources have been created, no hosting charges approved, no staging URL assigned, no signing secret enrolled and no standalone APK produced.** Workflows deliberately refuse to build/deploy before the real staging endpoint and activation settings exist. The Codex GitHub integration returned HTTP 403 for environment/secret administration; repository read permission is not sufficient to configure those settings.
+## What the free tiers can and cannot do
 
-Before activation, the owner must:
+- **Render Free:** runs FastAPI and `/admin` with managed HTTPS. It sleeps after about 15 minutes without inbound activity. Waking can take roughly a minute or longer. It is not always-on hosting. Workspace free-instance hours, bandwidth/build quotas and provider availability still apply; check the dashboard's current limits. No cron, external keep-alive service or sleep-prevention trick is configured.
+- **Neon Free:** separate PostgreSQL staging database persists accounts, posts, chat, audit logs and bounded test media across Render sleep/redeploys and APK updates. Neon can also scale its compute to zero; the first request may wait for it to resume. Its free compute/storage/transfer quotas still apply. Do not upgrade the plan automatically.
+- **Photo/video storage:** validated JPEGs and transcoded ≤8-second videos are stored privately in PostgreSQL `media_blobs` (BYTEA), not on Render's ephemeral disk. Shared media capacity is **100 MiB maximum across all testers**, optionally lowered with `MEDIA_DATABASE_LIMIT_MB` (1–100). Encoded assets are limited to 20 MiB each; existing input/duration/resolution/rate limits remain. Staging transcodes one video at a time to reduce memory pressure on the Free instance. This is deliberately small prototype storage, not a production media service.
+- Uploads stop with **HTTP 507** when the app's media budget is full; login/text features continue. The admin metrics show stored-media bytes and budget. Nothing is deleted automatically. Database row/index/TOAST/history overhead and non-media data also consume Neon's quota: the 100 MiB cap does not guarantee that all provider quotas remain below their free limits. Downloads consume database/network transfer. Review the Neon dashboard and ask for an explicit safe cleanup when needed.
+- Render `/tmp` is used only for bounded validation/transcoding and a regenerated default avatar. Uploaded bytes are committed to PostgreSQL before success and the temporary file is removed. Authenticated reads reapply privacy/block/moderation rules and support video byte ranges. There is no public bucket or anonymous upload access.
 
-1. Have a **Render account connected to `jazzit01/PuPa`** and approve the displayed cost of the paid web service, paid PostgreSQL and 1GB media disk. The proposed region is Singapore. Review Render's actual quote before creating resources. Free sleeping/expiring services do not meet the always-available testing goal.
-2. Create/configure the GitHub **staging** environment and signing secret described below. Keep all secrets in GitHub/Render settings, never chat, code, APKs or public artifacts.
-3. Approve an internet-reachable **staging** HTTPS API/admin origin for testers. Login and all privileged actions remain authenticated; PostgreSQL has no public ingress. This is separate from production. Payments remain disabled and introductory registration stays free.
+GitHub hosted-runner minutes and artifact-storage quotas also apply. APK artifacts are retained for three days to reduce storage usage; download promptly or rerun a build later. No paid runner is configured.
 
-No Render API token is necessary if the owner applies the Blueprint through Render's dashboard. If Codex should provision via API later, provide a scoped Render API credential securely in environment secrets and identify the intended Render workspace, with explicit paid-staging approval. Do not paste tokens here.
+Free projects can be paused or become unavailable at quota limits. Choose **Free** plans in both dashboards and review provider billing controls; the app never upgrades plans or enables charges. This is not an uptime/SLA or unlimited-storage promise.
 
-## A. Create the persistent staging backend (once, after approval)
+Official references: [Render Free](https://render.com/docs/free), [Neon plans](https://neon.com/docs/introduction/plans), [Neon TLS](https://neon.com/docs/connect/connect-securely).
 
-1. Open the Render dashboard, connect GitHub if needed, and choose **New → Blueprint**.
-2. Select `jazzit01/PuPa`, branch **feature/wson-foundation**, Blueprint file **render.staging.yaml**. Review the resources before applying:
-   - `wson-staging-api`: paid Starter Docker web service, one instance, no free-tier sleeping.
-   - `wson-staging-db`: separate paid `wson_staging` PostgreSQL 16 database, private ingress only.
-   - `wson-staging-media`: persistent 1GB disk mounted at `/var/data/wson`.
-3. Apply only when the owner approves those charges. Render manages HTTPS for its assigned service hostname. Keep the automatically generated `SECRET_KEY` stable and the database private. The Blueprint sets `APP_ENV=staging`; the API derives its same-origin CORS setting from Render's automatic `RENDER_EXTERNAL_URL`.
-4. Wait for the API to report healthy. Open `https://YOUR_ASSIGNED_HOST/health/ready`; it must report `status: ready`, `environment: staging` and the deployed commit revision. The build refuses production, local, placeholder or unhealthy API targets.
-5. In the Render service's browser **Shell**, run:
+## 1. Prepare your Neon database in the browser
 
-```sh
-python manage_staging_accounts.py
-```
+1. In your existing Neon account, create a **separate Free staging project/branch**, keeping production separate.
+2. Create/select the database **`wson_staging`** with Neon's database controls. The startup/operator tools refuse other database names. Do not point this at an existing production database.
+3. Open **Connect**, select `wson_staging`, and turn **connection pooling OFF**. Copy the direct PostgreSQL connection URL privately. Session advisory locks for serialized migrations/media quota need a direct connection, not a transaction-pooler endpoint.
+4. Keep the supplied TLS/channel-binding options. For `*.neon.tech`, the application requires `sslmode=verify-full` with system CA trust. It does not disable certificate or hostname validation.
 
-Choose and confirm an initial test password (hidden; at least 16 bytes, maximum 72 UTF-8 bytes). Store it privately and share it only with your testers. This creates `test_student`, `test_cafe`, `test_shop`, `test_college`, `test_coaching`, `test_business`, all unverified non-admin accounts. Their reserved `example.invalid` emails do not receive recovery mail. It creates no invented posts/events/popularity.
+Never paste the URL/password into chat, committed YAML, GitHub variables or the APK. You will put it in Render's and GitHub's secret fields below. Prefer a role scoped to this staging database and keep its password stable across app updates.
 
-Seeding is an explicit operator action, **never startup/deploy behavior**. Re-running preserves existing accounts/passwords/content/roles rather than resetting them. To reset an individual password securely in the Render shell, run `python reset_password.py` and follow its hidden-input prompts; sessions are revoked and the operation audited.
+## 2. Create the Render Free API
 
-The app and shell run as UID 10001. Startup verifies the media disk is writable, obtains a PostgreSQL advisory lock, runs only additive Alembic upgrades, then starts a single API worker on Render's `PORT`. It never stamps unknown tables, seeds data or downgrades. Failed migration/storage checks prevent readiness. One instance supports the current process-local chat fanout; it avoids pretending multiworker messaging is complete.
+1. In Render, connect `jazzit01/PuPa`. Choose **New → Blueprint**, branch **feature/wson-foundation**, path **render.staging.yaml**.
+2. Review that it creates **one Free web service only**. There is no `databases` resource, paid plan or disk. Do not apply the rejected paid proposal from an older commit.
+3. Enter your direct Neon `wson_staging` connection URL into the prompted secret **DATABASE_URL**. Keep the generated **SECRET_KEY** stable; it signs sessions. Both remain server-side secrets.
+4. Apply the Free configuration. Render provides the API's HTTPS hostname. Startup performs additive migrations under a PostgreSQL advisory lock, with bounded connection retries, then starts one non-root API worker on Render's assigned port. It never seeds, resets, downgrades or stamps existing data.
+5. Open `https://YOUR_ASSIGNED_HOST/health/ready`. Allow time for Render and Neon to wake. It should report `status: ready`, `environment: staging` and the commit revision.
 
-The paid Postgres instance and disk survive application deploys and APK updates. Do not delete/recreate them or rotate `SECRET_KEY` casually. Configure provider backup retention and test a restore before storing valuable data. The old Codex-local test database is not automatically imported into staging and has not been reset.
+Default settings are `MEDIA_STORAGE=database`, `MEDIA_DATABASE_LIMIT_MB=100`, `UPLOAD_DIR=/tmp/wson/uploads`, `STAGING_SIGNUP_ENABLED=false`. Do not change storage to local: ephemeral Render files would disappear. No disk needs to be attached.
 
-Render's internal PostgreSQL TLS uses self-signed certificates. The app requires `sslmode=require`, as documented by Render, to prevent plaintext fallback; explicitly configured stronger verification modes are preserved. [Render PostgreSQL connection documentation](https://render.com/docs/postgresql-creating-connecting).
+If you already created a service from the paid proposal, do not delete its data blindly. Review/export any existing database/media first, then explicitly switch the service to Free and supply Neon credentials. These changes do not automatically copy data from an old provider or Codex-local database. No existing deployment has been modified by this repository commit.
 
-## B. Enroll stable Android signing entirely in the browser
+## 3. Configure GitHub secrets/variables
 
-Follow [deployment/android/README.md](android/README.md). In brief:
+GitHub **Settings → Environments → staging**. Restrict deployment branches to **feature/wson-foundation**. If Actions already created the environment, edit it rather than replacing it. The current Codex integration cannot administer environments/secrets (HTTP 403); enter values directly through GitHub's browser UI.
 
-1. GitHub **Settings → Environments → staging**. Restrict deployment branches to **feature/wson-foundation**.
-2. Add secret **WSON_ANDROID_SIGNING_PASSWORD**: a random password-manager value of at least 32 characters. Keep a private backup.
-3. In **Actions**, rerun the existing **WSON initialize staging signing (once)** push run after setting that secret. Alternatively use **Run workflow** if shown.
-4. Download and extract **encrypted-wson-staging-signing**. In GitHub's file browser upload only `wson-staging-signing.json` into **deployment/android/** on the feature branch and commit it.
-
-This JSON contains an authenticated-encrypted keystore. The unencrypted keystore is never uploaded or committed. Keep this file and password stable across releases, or Android cannot install updates over the previous staging app. No local development environment is required for download/extract/upload. Do not upload the entire ZIP or a raw `.p12`/`.jks` file.
-
-## C. Connect builds to the real staging API
-
-GitHub **Settings → Environments → staging**:
-
-| Kind | Name | Value / source |
+| Kind | Name | Value |
 | --- | --- | --- |
-| Variable | `WSON_STAGING_API_URL` | Actual HTTPS API origin assigned by Render; no path, credentials or query |
-| Variable | `WSON_STAGING_RENDER_SERVICE_ID` | The approved **staging** service ID, `srv-…`, from Render |
-| Variable | `WSON_STAGING_ENABLED` | `true`, only after hosting approval and readiness checks |
-| Secret | `WSON_ANDROID_SIGNING_PASSWORD` | Stable signing password from step B |
-| Secret | `RENDER_STAGING_DEPLOY_HOOK` | The deploy-hook URL copied from that staging service's Render settings; treat the whole URL as a secret |
-| Optional secret | `WSON_STAGING_MAPS_ANDROID_KEY` | Android Maps key restricted to `com.wson.staging` and its signing certificate |
+| Variable | `WSON_STAGING_API_URL` | Actual Render HTTPS origin, no path/query |
+| Variable | `WSON_STAGING_RENDER_SERVICE_ID` | The approved staging `srv-…` ID from Render |
+| Variable | `WSON_STAGING_ENABLED` | `true` after the Free API is configured and ready |
+| Secret | `WSON_STAGING_DATABASE_URL` | Same direct Neon `wson_staging` URL, used only by the explicit account-initialization workflow |
+| Secret | `WSON_STAGING_TEST_PASSWORD` | Password-manager-generated initial tester password, 16–72 UTF-8 bytes; keep a private copy |
+| Secret | `WSON_ANDROID_SIGNING_PASSWORD` | Existing stable signing password, or a new random ≥32-character value only if signing was never initialized |
+| Secret | `RENDER_STAGING_DEPLOY_HOOK` | Deploy-hook URL of this Free staging service, copied privately from Render settings |
+| Optional secret | `WSON_STAGING_MAPS_ANDROID_KEY` | Android Maps key restricted to staging package/certificate; maps otherwise use a clear fallback |
 
-Do not add database credentials, JWT signing keys or account passwords to `EXPO_PUBLIC_*` variables or APK configuration. The API URL and Android signing certificate are public metadata; private signing material, Render hooks and backend secrets are not.
+Do not copy Render's JWT `SECRET_KEY` into GitHub or the APK; account initialization uses a temporary import context and issues no tokens. Do not expose database credentials in `EXPO_PUBLIC_*` values.
 
-The Codex integration currently cannot set these GitHub settings for you (HTTP 403). You can enter them directly through the browser; no personal access token or secret value needs to be shared in chat.
+## 4. Initialize accounts without Render shell access
 
-## D. Download → install → log in
+Render Free does not offer the paid browser shell. Instead:
 
-1. Open GitHub **Actions → WSON standalone staging APK** on `feature/wson-foundation`. Rerun the existing push run once configuration is ready, or use **Run workflow** if available.
-2. Wait for the **standalone** job to succeed. Its checks require HTTPS staging readiness, free registration/billing disabled, correct application/version/signature, a non-debuggable manifest, a real bundled JS/Hermes asset and ARM64 native libraries.
-3. Download the **wson-staging-arm64-N** artifact from that run. It contains:
-   - `wson-staging-arm64.apk`
-   - its SHA-256 checksum
-   - `wson-staging-build.json`: API origin, commit, version and certificate fingerprint.
-4. On your ARM64 Android phone, extract the ZIP, verify its checksum if your file manager supports it, and tap the APK. Permit installation from that specific browser/file manager when Android asks.
-5. Open **WSON Staging** and sign in using a test username and the password chosen in the Render shell. **No PC, local server, Expo Go, Metro, USB, adb or VPN is required.** An internet connection is required to reach staging.
-6. For future updates, download and install the new staging APK **over** the old one. Do not uninstall first. The package, signing identity and backend remain stable; PostgreSQL/media retain your content regardless of an app reinstall, but reinstalling may clear the local login token and require signing in again.
+1. Open GitHub **Actions → WSON initialize free staging test accounts** for the feature branch.
+2. Rerun its initial push run after setting the database URL, tester password and staging URL above, or use **Run workflow** if shown.
+3. It connects directly to Neon over verified TLS, refuses any database except `wson_staging`, and creates these assigned non-admin, unverified accounts:
 
-The old Metro debug client is `com.wson.testing` and is a different app. Do not download **WSON legacy Metro debug APK** expecting standalone behavior. Its workflow is now manual-only. The new staging package can coexist with it.
+`test_student`, `test_cafe`, `test_shop`, `test_college`, `test_coaching`, `test_business`.
 
-If GitHub hides **Run workflow** because the file is not on the default branch, rerun an existing feature-branch push run. If no such run exists, edit a comment in `.github/workflows/wson-android-staging.yml` using GitHub's file editor and commit to the feature branch; its push path triggers a run without merging into main.
+Log in with one of those usernames and the private password you chose. No default password is committed or shown in logs. Reseeding preserves existing accounts/passwords/content/roles. Account initialization is never run during an API restart, deployment or APK update.
 
-## E. Admin access anywhere
+Reserved `example.invalid` tester emails cannot receive recovery mail. Use a password manager; changing the initialization secret does not silently reset existing accounts. An intentional password-reset operation needs a separate explicit operator action, not data deletion/reseeding.
 
-Open **https://YOUR_ASSIGNED_HOST/admin** in your phone or PC browser. No terminal or local backend is needed after deployment.
+## 5. Preserve/enroll Android signing
 
-There is no default admin identity. When you choose your preferred email:
+If `deployment/android/wson-staging-signing.json` is already committed and its matching GitHub secret exists, **keep both unchanged**. Do not regenerate them when switching hosting providers.
 
-1. Temporarily set Render's `STAGING_SIGNUP_ENABLED=true`, save and redeploy, then register that email normally in the staging app. Alternatively keep using the six assigned tester accounts until you choose it.
-2. In the trusted Render browser shell, grant the existing account explicitly:
+For first enrollment only, follow [android/README.md](android/README.md): set the signing secret, rerun **WSON initialize staging signing (once)**, download/extract its encrypted JSON artifact, then upload that JSON through GitHub's file browser to `deployment/android/` on the feature branch. Only encrypted material is exported; raw keystore files are deleted. No local terminal is needed.
 
-```sh
-python manage_admin.py --email YOUR_REGISTERED_EMAIL --role admin --reason "Owner-authorized staging administrator"
-```
+The app remains **com.wson.staging**, with its stable certificate and increasing version code. Changing hosting does not require uninstalling the app or losing database data. The approved WSON icon and splash configuration remain unchanged.
 
-3. Restore `STAGING_SIGNUP_ENABLED=false` and redeploy to close open registration. Existing accounts and data remain intact.
-4. Sign in again at `/admin` with that account. Role grants revoke old sessions and write an audit record. Normal test accounts remain unable to access admin APIs.
+## 6. Download, install, test
 
-Same-origin HTTPS serves the panel and API. No credentials are hardcoded and admin tokens are kept in browser memory. Verification is an explicit admin action; a free business/college account is not automatically verified.
+1. Open **Actions → WSON standalone staging APK** on the feature branch. Rerun its initial push run after configuration/signing enrollment, or use **Run workflow** if available.
+2. The workflow wakes free hosting with bounded GET probes, checks staging identity/free registration, builds release-mode bundled JavaScript/Hermes, and verifies the signature/package/version/non-debuggable manifest/JS bundle before exporting.
+3. Download **wson-staging-arm64-N**, extract the ZIP, and open `wson-staging-arm64.apk` on an ARM64 Android phone. Permit installation from your chosen browser/file manager when Android asks. The artifact also contains a checksum and build/API metadata.
+4. Open **WSON Staging**, wait for the free server to wake, and log in. **No PC, Metro, Expo Go, USB, adb or locally running server is required.**
+5. Install later staging APKs over the existing app. Keep the package/signing identity and Neon database stable. If reinstallation clears the local token, sign in again; server-side account/content data remains in Neon.
 
-## F. Automatic future updates and operational limits
+On startup, the app shows a waking message, waits up to about three minutes, and offers **Retry connection** if the free host is unavailable. It keeps saved credentials on transient failures. Subsequent API requests share a bounded readiness probe; it never automatically replays a login/post/upload mutation. There are no background keep-alive timers added to defeat provider sleeping. Existing foreground chat/notification traffic consumes free usage while testing.
 
-- Frontend/signing changes on the feature branch trigger the standalone APK workflow. The monotonically increasing workflow run number is the Android version code. Re-running the same run preserves its version code; later runs increase it.
-- Backend changes trigger tests followed by the **staging-only** Render deploy hook once activation is true. The hook must match the explicitly approved staging service ID. It first matches the live API's staging identity/service ID, requests the exact GitHub commit and waits for that revision's readiness; an accepted hook response alone is not success. Render's uncontrolled auto-deploy is disabled in the Blueprint.
-- Deployment and APK workflows use the GitHub **staging** environment and never deploy production or enable billing. For additional human approval of every deploy, configure a required reviewer on the environment; that will also hold APK jobs for review.
-- If the API cannot start at all, use the Render dashboard to inspect logs and manually deploy a repair; the automated hook refuses to act without a live staging-identity proof.
-- The current configuration is a persistent, single-instance staging setup, not a high-availability SLA. Redeployments can briefly disconnect chat; the app reconciles on reconnect. Monitor provider logs/storage and restore backups when needed.
-- Native Maps stays on its clear fallback until a properly restricted key is provided. The build artifact includes its certificate fingerprint for Google restrictions.
-- Password-reset email delivery needs separately configured SMTP credentials/provider verification. Background push, durable multiworker chat, performance/accessibility/device acceptance and production release remain separate work. Do not use real student personal data as disposable staging data.
+GitHub may hide **Run workflow** for files not on the default branch. Rerun an existing push run instead. If none exists, edit a comment in the relevant workflow through GitHub's file editor and commit to the feature branch to trigger its configured push event. Do not merge application changes into main just to get a button.
 
-## Validation boundaries
+The older **WSON legacy Metro debug APK** is a separate manual-only development client; it is not this standalone app.
 
-The Render Blueprint is validated locally against Render's official JSON Schema. Disposable container tests exercise TLS PostgreSQL, non-root startup/migrations, signup gating, persistent accounts/tokens/posts/media across API replacement and idempotent personas. Android native prebuild validates package/version/signing/cleartext settings. Unit tests reject local/HTTP/production targets, payment activation, incorrect signing passwords, tampering and missing bundled JS.
+## 7. Admin panel, browser only
 
-Those checks are not a completed live deployment, real APK build against staging, installation on a physical device, verified hosted Actions run or uptime guarantee. These become testable only after the hosting and GitHub prerequisites above are supplied.
+Open **https://YOUR_ASSIGNED_HOST/admin**. The first browser load can show Render's own wake-up page; wait for it. The admin app also performs bounded readiness checks before API calls.
+
+There is no default admin. To promote an explicitly chosen existing staging account without a paid shell:
+
+1. Open Neon's **SQL Editor**, selecting the staging project/branch/database `wson_staging`.
+2. Open [neon_grant_staging_admin.sql](neon_grant_staging_admin.sql) in GitHub, copy it into the editor, and replace **YOUR_REGISTERED_USERNAME** with your selected existing account username. You may choose an assigned tester account or register your preferred real-email account first.
+3. Review and run that transaction. It refuses another database/missing/inactive account, grants the role, revokes old sessions and writes an audit record. It never displays or changes a password.
+4. Sign in again at `/admin` with that account. This is a trusted database-owner action, not a public role-grant API.
+
+For your later preferred email, temporarily enable `STAGING_SIGNUP_ENABLED=true` in Render, redeploy, register normally in the app, then restore it to false. Promotion remains an explicit separate action. No administrator email has been invented.
+
+## Automatic updates and limits
+
+Frontend changes/signing enrollment trigger standalone APK builds. Backend changes run PostgreSQL tests, wake the existing staging service, verify service identity, request a specific commit through its secret hook and wait for that revision's readiness. If the API cannot start at all, inspect Render's browser logs and use its manual deploy controls for a repair.
+
+Accounts, messages, posts, test media and audits are in Neon; migrations are additive. No database reset, paid upgrade, charge, production deployment or signing rotation is tied to APK updates.
+
+The app media cap is not a provider billing control. Watch both dashboards' storage/compute/transfer quotas, keep plans Free, and close testing sessions when finished. Free-tier sleep, maintenance, quota pauses, brief redeploy interruptions and lack of an uptime guarantee are expected. This is for limited testing, not production or a campus-wide launch.
+
+No live Render/Neon staging, actual standalone APK against it, phone installation or provider uptime is verified until you supply the real secret bindings and complete setup. Repository tests/prebuild/container checks do not substitute for those acceptance tests.

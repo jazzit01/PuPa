@@ -10,3 +10,5 @@ if (!__DEV__ && (!configuredUrl || !configuredUrl.startsWith('https://'))) {
 }
 export const API_URL = (configuredUrl || `http://${process.env.EXPO_PUBLIC_API_HOST || developmentHost()}:8000`).replace(/\/$/, '');
 export const WS_URL = API_URL.replace(/^http/, 'ws');
+
+export const IS_STAGING = process.env.EXPO_PUBLIC_APP_ENV === 'staging' || Constants.expoConfig?.extra?.appEnvironment === 'staging';

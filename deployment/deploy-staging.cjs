@@ -8,6 +8,7 @@ async function main(env = process.env, fetcher = fetch, pause = ms => new Promis
   const revision = env.GITHUB_SHA;
   const serviceId = env.WSON_STAGING_RENDER_SERVICE_ID;
   if (!revision || !/^[0-9a-f]{40}$/.test(revision) || !serviceId || hook.pathname !== '/deploy/' + serviceId) throw new Error('Deploy hook must match the explicitly approved staging service and commit.');
+  await ready(origin, fetcher); // Wake sleeping free Render/Neon using bounded GET probes only.
   const proofResponse = await fetcher(origin + '/health/live', { redirect: 'error', signal: AbortSignal.timeout(15000) });
   const proof = proofResponse.ok ? await proofResponse.json() : {};
   if (proof.environment !== 'staging' || proof.service_id !== serviceId) throw new Error('The HTTPS API does not belong to the approved staging service. No deploy hook called.');

@@ -60,4 +60,4 @@ jobs:
             artifacts/wson-staging-arm64.apk.sha256
             artifacts/wson-staging-build.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3

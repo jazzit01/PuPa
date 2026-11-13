@@ -51,6 +51,9 @@ def test_hosted_config_enforces_separate_database_https_tls_and_secret():
     stronger = config_process(DATABASE_URL='postgresql://user:synthetic@db/wson_staging?sslmode=verify-full')
     assert stronger.returncode == 0 and 'verify-full' in stronger.stdout
     assert config_process(DATABASE_URL='postgresql://user:synthetic@db/wson_staging?sslmode=disable').returncode != 0
+    neon = config_process(DATABASE_URL='postgresql://user:synthetic@ep-stage.us-east-2.aws.neon.tech/wson_staging?sslmode=require')
+    assert neon.returncode == 0 and 'verify-full' in neon.stdout
+    assert config_process(DATABASE_URL='postgresql://user:synthetic@ep-stage-pooler.us-east-2.aws.neon.tech/wson_staging').returncode != 0
     for changes in [{'SECRET_KEY': 'weak'}, {'CORS_ORIGINS': 'http://localhost:8000'}, {'CORS_ORIGINS': ''},
                     {'DATABASE_URL': 'postgresql://user:synthetic@db/production'}, {'DATABASE_URL': 'sqlite://'}]:
         assert config_process(**changes).returncode != 0

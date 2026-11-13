@@ -37,3 +37,5 @@ Real campus highlights, saved opportunities, useful discovery shortcuts and targ
 ## Cloud-only test distribution
 
 The primary test experience must be download APK → install → log in → test anywhere, without a PC, Expo Go, Metro, USB or manually running an API. Staging is a separate persistent HTTPS environment, with a distinct app identity, stable signing certificate, database and media storage. Accounts/content survive APK/server updates. GitHub Actions automates standalone builds after owner-approved hosting/secret setup. Operator/admin setup is browser-based through the hosting provider and GitHub. No staging approval implies a production launch, store release or payment activation.
+
+The owner requires **Render Free + Neon Free** testing and explicitly rejects paid staging. Free-host sleeping/startup delays must be communicated and handled with bounded readiness checks and user retry. Photo/video testing must fit a declared small free budget; do not promise always-on availability, unlimited storage, automatic upgrades or production readiness. App identity, approved artwork and signer remain stable.

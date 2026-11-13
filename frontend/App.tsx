@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, SafeAreaView, Text, StyleSheet } from 'react-native';
+import { ActivityIndicator, SafeAreaView, Text, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 
@@ -14,19 +14,22 @@ const Stack = createStackNavigator();
 
 // --- 2. The Main Stack Logic ---
 function AppNavigator() {
-  const { userToken, isLoading, onboardingComplete } = useAuth();
+  const { userToken, isLoading, onboardingComplete, connectionMessage, connectionError, retryConnection } = useAuth();
 
-  if (isLoading) {
+  if (isLoading || connectionError) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#008080" />
+        {isLoading && <ActivityIndicator size="large" color="#008080" />}
         <Text style={styles.loadingBrand}>WSON</Text>
-        <Text style={styles.loadingText}>Restoring your session...</Text>
+        <Text style={styles.loadingText}>{connectionError || connectionMessage || "Restoring your session…"}</Text>
+        {connectionError && <TouchableOpacity accessibilityRole="button" onPress={retryConnection}><Text style={{ color: '#007367', padding: 20, fontWeight: '700' }}>Retry connection</Text></TouchableOpacity>}
       </SafeAreaView>
     );
   }
 
   return (
+    <>
+    {connectionMessage && <View pointerEvents="none" style={{ position: 'absolute', bottom: 80, left: 16, right: 16, padding: 14, borderRadius: 12, backgroundColor: '#edf7f2', zIndex: 1000 }}><Text accessibilityLiveRegion="polite">{connectionMessage}</Text></View>}
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {userToken == null ? (
@@ -64,6 +67,7 @@ function AppNavigator() {
         )}
       </Stack.Navigator>
     </NavigationContainer>
+    </>
   );
 }
 

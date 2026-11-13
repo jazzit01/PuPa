@@ -10,7 +10,7 @@ function run(command, args, env, cwd = root, capture = false) {
   return result.stdout;
 }
 async function main() {
-  if (process.env.WSON_STAGING_ENABLED !== 'true') throw new Error('Staging is not activated. Complete the hosting/HTTPS approval checklist first.');
+  if (process.env.WSON_STAGING_ENABLED !== 'true') throw new Error('Staging is not activated. Complete the free hosting/HTTPS configuration first.');
   const origin = apiOrigin(process.env.WSON_STAGING_API_URL);
   await ready(origin);
   const secret = signing.password(process.env.WSON_ANDROID_SIGNING_PASSWORD);
@@ -27,7 +27,7 @@ async function main() {
     const certificate = signing.keytool(['-exportcert', '-keystore', keystore, '-alias', 'wson-staging', '-storepass:env', 'WSON_ANDROID_SIGNING_PASSWORD'], secret);
     const fingerprint = crypto.createHash('sha256').update(certificate).digest('hex');
     const env = { ...process.env, WSON_ANDROID_TEST: '0', WSON_ANDROID_STAGING: '1', WSON_ANDROID_KEYSTORE_PATH: keystore,
-      EXPO_PUBLIC_API_URL: origin, EXPO_NO_TELEMETRY: '1' };
+      EXPO_PUBLIC_API_URL: origin, EXPO_PUBLIC_APP_ENV: 'staging', EXPO_NO_TELEMETRY: '1' };
     const packageFile = path.join(root, 'package.json');
     const scripts = JSON.parse(fs.readFileSync(packageFile)).scripts;
     try { run(process.execPath, ['node_modules/expo/bin/cli', 'prebuild', '--platform', 'android', '--no-install'], env); }

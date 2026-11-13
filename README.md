@@ -13,7 +13,7 @@ Development branch: `feature/wson-foundation`, based on verified `develop` commi
 
 ## Cloud testing
 
-The current phone-testing path is [persistent cloud staging with a standalone APK](deployment/STAGING.md): no local development setup, Metro or USB. Hosting activation and secure GitHub settings are required; staging has not been deployed yet. The older local debug workflow remains available separately.
+The current phone-testing path is [free Render + Neon staging with a standalone APK](deployment/STAGING.md): no local development setup, Metro or USB. Render Free, a separate Neon Free database and secure GitHub settings are required; no paid hosting is needed. The free API sleeps and the app handles waking it. Staging has not been deployed yet. The older local debug workflow remains available separately.
 
 ## Development
 

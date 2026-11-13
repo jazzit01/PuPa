@@ -50,7 +50,8 @@ def encode_video(raw, destination):
 # Bounded workers protect API responsiveness and memory; callers can retry later.
 import asyncio
 from contextlib import asynccontextmanager
-_processing_slots = asyncio.Semaphore(2)
+import config
+_processing_slots = asyncio.Semaphore(1 if config.APP_ENV == 'staging' else 2)
 
 
 @asynccontextmanager

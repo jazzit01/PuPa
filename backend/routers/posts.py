@@ -1,3 +1,4 @@
+from services.media_storage import persist_asset
 from services.engagement import record as record_activity
 from services.policy import accepted_follow_clause
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Query, Request
@@ -180,8 +181,7 @@ async def upload_image(request: Request, db: Session = Depends(get_db), current_
     path = UPLOAD_DIR / filename
     path.write_bytes(encoded)
     try:
-        db.add(MediaAsset(filename=filename, owner_id=current_user.id, content_type="image/jpeg", byte_size=len(encoded)))
-        db.commit()
+        persist_asset(db, MediaAsset(filename=filename, owner_id=current_user.id, content_type="image/jpeg", byte_size=len(encoded)), path)
     except Exception:
         path.unlink(missing_ok=True)
         raise
@@ -202,8 +202,7 @@ async def upload_video(request: Request, db: Session = Depends(get_db), current_
         path = UPLOAD_DIR / filename
         duration = await run_in_threadpool(encode_video, raw, path)
         try:
-            db.add(MediaAsset(filename=filename, owner_id=current_user.id, content_type='video/mp4', byte_size=path.stat().st_size, duration_seconds=duration))
-            db.commit()
+            persist_asset(db, MediaAsset(filename=filename, owner_id=current_user.id, content_type='video/mp4', byte_size=path.stat().st_size, duration_seconds=duration), path)
         except Exception:
             path.unlink(missing_ok=True)
             raise

@@ -6,14 +6,28 @@ function apiOrigin(value) {
   if (!url.hostname.includes('.') || net.isIP(url.hostname) || /(^|\.)(localhost|local|internal|invalid|test|example\.com|example\.org|example\.net)$/.test(url.hostname)) throw new Error('Staging builds require a real hosted HTTPS domain, not a placeholder or local address.');
   return url.origin;
 }
-async function ready(origin, fetcher = fetch) {
-  const response = await fetcher(origin + '/health/ready', { signal: AbortSignal.timeout(20000), redirect: 'error' });
-  if (!response.ok) throw new Error('Staging readiness failed; no APK will be built against an unavailable API.');
-  const status = await response.json();
-  if (status.status !== 'ready' || status.environment !== 'staging') throw new Error('The API must identify itself as a ready staging environment.');
-  const config = await fetcher(origin + '/community/config', { signal: AbortSignal.timeout(20000), redirect: 'error' });
-  const flags = config.ok ? await config.json() : {};
-  if (flags.billing_enabled !== false || flags.introductory_registration_free !== true) throw new Error('Staging must keep introductory registration free and billing disabled.');
+async function ready(origin, fetcher = fetch, options = {}) {
+  const pause = options.pause || (ms => new Promise(resolve => setTimeout(resolve, ms)));
+  const deadline = Date.now() + (options.budgetMs ?? 180000);
+  for (let attempt = 0; attempt < (options.attempts ?? 24) && Date.now() < deadline; attempt++) {
+    let retry = false;
+    for (const [path, valid] of [
+      ['/health/ready', data => data.status === 'ready' && data.environment === 'staging'],
+      ['/community/config', data => data.billing_enabled === false && data.introductory_registration_free === true],
+    ]) {
+      let response;
+      try { response = await fetcher(origin + path, { signal: AbortSignal.timeout(Math.max(1, Math.min(20000, deadline - Date.now()))), redirect: 'error' }); }
+      catch { retry = true; break; }
+      if (!response.ok && [408, 429, 502, 503, 504].includes(response.status)) { retry = true; break; }
+      if (!response.ok) throw new Error('Staging identity/readiness/free-registration verification failed.');
+      let data;
+      try { data = await response.json(); } catch { retry = true; break; } // Render's temporary HTML wake page.
+      if (!valid(data)) throw new Error('Staging identity/readiness/free-registration verification failed.');
+    }
+    if (!retry) return;
+    if (Date.now() < deadline) await pause(Math.min(3000 + attempt * 1000, 8000, deadline - Date.now()));
+  }
+  throw new Error('Free staging did not wake within the bounded startup window; retry later or check provider quotas.');
 }
 module.exports = { apiOrigin, ready };
 if (require.main === module) {

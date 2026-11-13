@@ -1,4 +1,6 @@
 """Trusted Render shell only. Idempotent staging personas; never runs on deployment."""
+import argparse
+import os
 from datetime import date, datetime, timezone
 from getpass import getpass
 from sqlalchemy import text
@@ -29,13 +31,17 @@ def create_accounts(db, password):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--from-environment', action='store_true', help='Trusted GitHub Actions secret input; never print values')
+    args = parser.parse_args()
     if config.APP_ENV != 'staging':
         raise SystemExit('Staging-only operator command')
     with SessionLocal() as db:
         if db.bind.dialect.name != 'postgresql' or db.execute(text('select current_database()')).scalar() != 'wson_staging':
             raise SystemExit('Refusing to seed a different database')
-        password = getpass('Initial test password (hidden; at least 16 bytes): ')
-        if len(password.encode()) < 16 or password != getpass('Confirm password (hidden): '):
+        password = os.getenv('WSON_STAGING_TEST_PASSWORD', '') if args.from_environment else getpass('Initial test password (hidden; at least 16 bytes): ')
+        confirmation = password if args.from_environment else getpass('Confirm password (hidden): ')
+        if len(password.encode()) < 16 or password != confirmation:
             raise SystemExit('Password must match and be at least 16 bytes')
         # Validate bcrypt upper limit before creating any rows.
         get_password_hash(password)

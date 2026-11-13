@@ -38,10 +38,17 @@ APP_ENV = os.getenv('APP_ENV', 'development')
 if APP_ENV == 'staging':
     from sqlalchemy.engine import make_url
     staging_url = make_url(DATABASE_URL)
+    if '-pooler.' in (staging_url.host or ''):
+        raise RuntimeError('Use the direct Neon endpoint (pooling off) for session-locked migrations')
     staging_sslmode = staging_url.query.get('sslmode', 'require')
     if staging_sslmode not in {'require', 'verify-ca', 'verify-full'}:
         raise RuntimeError('Staging database TLS is required')
-    DATABASE_URL = staging_url.update_query_dict({'sslmode': staging_sslmode}).render_as_string(hide_password=False)
+    tls_options = {'sslmode': staging_sslmode}
+    if (staging_url.host or '').endswith('.neon.tech'):
+        import ssl
+        tls_options['sslmode'] = 'verify-full'
+        tls_options['sslrootcert'] = staging_url.query.get('sslrootcert') or ssl.get_default_verify_paths().cafile or '/etc/ssl/certs/ca-certificates.crt'
+    DATABASE_URL = staging_url.update_query_dict(tls_options).render_as_string(hide_password=False)
 
 SECRET_KEY = get_required_env("SECRET_KEY")
 ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
@@ -76,3 +83,13 @@ if APP_ENV == 'staging':
         raise RuntimeError('Staging requires its hosted HTTPS origin')
     if make_url(DATABASE_URL).database != 'wson_staging':
         raise RuntimeError('Staging must use the separate wson_staging database')
+
+# Free staging persists bounded media in PostgreSQL, never Render's ephemeral filesystem.
+MEDIA_STORAGE = os.getenv('MEDIA_STORAGE', 'database' if APP_ENV == 'staging' else 'local')
+if MEDIA_STORAGE not in {'local', 'database'}:
+    raise RuntimeError('Unsupported media storage')
+MEDIA_DATABASE_LIMIT_BYTES = int(os.getenv('MEDIA_DATABASE_LIMIT_MB', '100')) * 1024 * 1024
+if not 1024 * 1024 <= MEDIA_DATABASE_LIMIT_BYTES <= 100 * 1024 * 1024:
+    raise RuntimeError('Database test media budget must be between 1 and 100 MiB')
+if APP_ENV == 'staging' and MEDIA_STORAGE != 'database':
+    raise RuntimeError('Free staging must use persistent database media storage')

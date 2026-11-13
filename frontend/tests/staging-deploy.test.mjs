@@ -17,9 +17,14 @@ test('deployment refuses disabled staging or a hook for a different service befo
 test('production or mismatched service proof cannot trigger a deploy hook', async () => {
   for (const proof of [{ environment: 'production', service_id: 'srv-staging' }, { environment: 'staging', service_id: 'srv-other' }]) {
     const calls = [];
-    await assert.rejects(main(env, async url => { calls.push(String(url)); return response(proof); }));
-    assert.equal(calls.length, 1);
-    assert.ok(!calls[0].includes('api.render.com'));
+    await assert.rejects(main(env, async url => {
+      url=String(url); calls.push(url);
+      if(url.endsWith('/health/ready')) return response({status:'ready',environment:'staging'});
+      if(url.endsWith('/community/config')) return response({billing_enabled:false,introductory_registration_free:true});
+      return response(proof);
+    }));
+    assert.equal(calls.length, 3);
+    assert.ok(calls.every(url => !url.includes('api.render.com')));
   }
 });
 

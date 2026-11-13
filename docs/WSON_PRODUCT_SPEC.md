@@ -33,3 +33,7 @@ Prior compromised credentials must be rotated by their owner. Removing them from
 ## First-day usefulness and measurement (13 November continuation)
 
 Real campus highlights, saved opportunities, useful discovery shortcuts and targeted reply/follow-request alerts must work without invented campus activity. Business contact details are optional and explicitly published under account privacy. Verification identifies reviewed organizations; account type, plan or verification must not buy feed prominence. Metrics use coarse, bounded daily observations and honest mature cohorts; no pre-instrumentation retention is invented. Fresh testing uses clearly synthetic personas in a separate database. The owner will choose their administrator email later; never invent a default admin identity.
+
+## Cloud-only test distribution
+
+The primary test experience must be download APK → install → log in → test anywhere, without a PC, Expo Go, Metro, USB or manually running an API. Staging is a separate persistent HTTPS environment, with a distinct app identity, stable signing certificate, database and media storage. Accounts/content survive APK/server updates. GitHub Actions automates standalone builds after owner-approved hosting/secret setup. Operator/admin setup is browser-based through the hosting provider and GitHub. No staging approval implies a production launch, store release or payment activation.

@@ -1,0 +1,36 @@
+name: WSON initialize staging signing (once)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/wson-foundation']
+    paths: ['.github/workflows/wson-staging-signing.yml', 'frontend/tools/staging-signing.cjs']
+permissions:
+  contents: read
+jobs:
+  initialize:
+    if: github.ref == 'refs/heads/feature/wson-foundation'
+    environment: staging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Initialize encrypted identity without a PC
+        env:
+          WSON_ANDROID_SIGNING_PASSWORD: ${{ secrets.WSON_ANDROID_SIGNING_PASSWORD }}
+        run: |
+          test ! -e deployment/android/wson-staging-signing.json || { echo 'Identity already committed. Refusing to rotate it.'; exit 1; }
+          node frontend/tools/staging-signing.cjs artifacts/wson-staging-signing.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-wson-staging-signing
+          path: artifacts/wson-staging-signing.json
+          if-no-files-found: error
+          retention-days: 7

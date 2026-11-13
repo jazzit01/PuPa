@@ -70,6 +70,8 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
 
 @router.post("/signup")
 async def signup(user: UserSignup, request: Request, db: Session = Depends(get_db)):
+    if config.APP_ENV == 'staging' and not config.STAGING_SIGNUP_ENABLED:
+        raise HTTPException(403, 'Staging registration is invite-only. Use an assigned test account.')
     throttle(db, "signup", client_ip(request), 20, 3600)
     if db.query(User).filter(func.lower(User.username) == user.username.lower()).first():
         raise HTTPException(status_code=400, detail="Username already taken")

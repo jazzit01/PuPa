@@ -1,9 +1,6 @@
-name: WSON Android test APK
+name: WSON legacy Metro debug APK (manual only)
 on:
   workflow_dispatch:
-  push:
-    branches: ['feature/wson-*']
-    paths: ['frontend/**', '.github/workflows/wson-android-test.yml']
 permissions:
   contents: read
 jobs:

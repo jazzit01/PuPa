@@ -29,3 +29,15 @@ Public deployment and live payments require explicit user approval. No billing o
 - Daily engagement metrics begin at instrumentation; do not present unknown legacy retention or suppressed small cohorts as zero.
 
 - [ ] Android APK: blocked by managed-network HTTP 403 on official `repo.reactnative.dev` React Native/Hermes AAR redirects. Network-domain addition is saved in the environment draft but not activated/published. No installable artifact or device pass is claimed. Resume the cached native build after access is applied, or verify the GitHub APK workflow succeeds and inspect its artifact before distributing it.
+
+## Cloud-only staging supersedes local debug testing
+
+Use `deployment/STAGING.md` for the current activation/release-to-testers process. The older Metro/USB workflow is not a standalone deliverable.
+
+- [x] Separate Render staging Blueprint and standalone release-mode Android pipeline prepared; persistent DB/media and signer preserve tester state across updates.
+- [x] Official Blueprint schema, unit/integration safety checks and native Android prebuild validation run locally.
+- [ ] Approve paid always-on API/PostgreSQL/disk and connect the Render account/repository; no resources have been activated.
+- [ ] Configure GitHub staging branch protections/secrets/variables through an authorized owner; current integration's writes are forbidden.
+- [ ] Enroll stable encrypted signing identity, verify real HTTPS staging readiness, explicitly initialize six personas, and set WSON_STAGING_ENABLED only after approval.
+- [ ] Observe successful hosted standalone APK build; verify artifact/signature/bundle and install/update on an actual ARM64 phone without Metro/USB.
+- [ ] Prove persistent accounts/content/media, admin authorization, backup restoration, cold startup/chat reconnect and stable HTTPS access in the actual provider environment.

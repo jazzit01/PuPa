@@ -32,6 +32,17 @@ def get_required_env(name: str) -> str:
 
 
 DATABASE_URL = get_required_env("DATABASE_URL")
+if DATABASE_URL.startswith('postgres://'):
+    DATABASE_URL = 'postgresql://' + DATABASE_URL[len('postgres://'):]
+APP_ENV = os.getenv('APP_ENV', 'development')
+if APP_ENV == 'staging':
+    from sqlalchemy.engine import make_url
+    staging_url = make_url(DATABASE_URL)
+    staging_sslmode = staging_url.query.get('sslmode', 'require')
+    if staging_sslmode not in {'require', 'verify-ca', 'verify-full'}:
+        raise RuntimeError('Staging database TLS is required')
+    DATABASE_URL = staging_url.update_query_dict({'sslmode': staging_sslmode}).render_as_string(hide_password=False)
+
 SECRET_KEY = get_required_env("SECRET_KEY")
 ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 if ALGORITHM not in {"HS256", "HS384", "HS512"}:
@@ -39,22 +50,29 @@ if ALGORITHM not in {"HS256", "HS384", "HS512"}:
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 CORS_ORIGINS = [
     origin.strip()
-    for origin in os.getenv("CORS_ORIGINS", "http://localhost:8081").split(",")
+    for origin in os.getenv("CORS_ORIGINS", os.getenv("RENDER_EXTERNAL_URL", "") if APP_ENV == "staging" else "http://localhost:8081").split(",")
     if origin.strip()
 ]
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads"))).resolve()
 
-APP_ENV = os.getenv("APP_ENV", "development")
 SMTP_HOST = os.getenv("SMTP_HOST", "")
 SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USERNAME = os.getenv("SMTP_USERNAME", "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 MAIL_FROM = os.getenv("MAIL_FROM", "")
 RESET_TOKEN_TTL_MINUTES = 15
-if APP_ENV == "production":
+if APP_ENV in {"production", "staging"}:
     if len(SECRET_KEY) < 32 or SECRET_KEY.startswith("replace-"):
-        raise RuntimeError("Production requires a random SECRET_KEY of at least 32 characters")
+        raise RuntimeError("Hosted environments require a random SECRET_KEY of at least 32 characters")
     if not CORS_ORIGINS or any(not origin.startswith("https://") for origin in CORS_ORIGINS):
-        raise RuntimeError("Production requires explicit HTTPS CORS origins")
+        raise RuntimeError("Hosted environments require explicit HTTPS CORS origins")
     if not DATABASE_URL.startswith(("postgresql://", "postgresql+psycopg2://")):
-        raise RuntimeError("Production requires PostgreSQL")
+        raise RuntimeError("Hosted environments require PostgreSQL")
+
+STAGING_SIGNUP_ENABLED = os.getenv('STAGING_SIGNUP_ENABLED', 'false').lower() == 'true'
+if APP_ENV == 'staging':
+    from urllib.parse import urlsplit
+    if any(not urlsplit(origin).hostname or urlsplit(origin).hostname in {'localhost', '127.0.0.1'} or urlsplit(origin).username or urlsplit(origin).password or urlsplit(origin).query or urlsplit(origin).fragment or urlsplit(origin).path not in {'', '/'} for origin in CORS_ORIGINS):
+        raise RuntimeError('Staging requires its hosted HTTPS origin')
+    if make_url(DATABASE_URL).database != 'wson_staging':
+        raise RuntimeError('Staging must use the separate wson_staging database')

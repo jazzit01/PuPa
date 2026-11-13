@@ -80,7 +80,7 @@ adb shell monkey -p com.wson.testing 1
 
 On PowerShell, set `$env:EXPO_PUBLIC_API_URL='http://127.0.0.1:8000'` before `npx expo start ...`. The APK uses its debug Metro connection; start the development menu and choose `localhost:8081` if necessary. USB reverse makes phone loopback reach your PC, not the cloud directly. A standalone distributed test release would instead need an approved private HTTPS backend and reviewed signing/build configuration. Release bundles continue to reject HTTP.
 
-Native maps need an approved Google Maps Android API key restricted to the test package and signing certificate. No key has been supplied; do not claim map tiles work on a device without testing them. Browser discovery shows the real hotspot list with a clear native-map fallback; browser post creation cannot select map coordinates.
+Native maps need an approved Google Maps Android API key restricted to the test package and signing certificate. Supply `GOOGLE_MAPS_ANDROID_API_KEY` to prebuild before `npm run android:apk`; it is embedded in the app and must be restricted at Google. Without a key, the app shows a clear map fallback and disables location pin selection instead of creating a native map that may crash. No key has been supplied; do not claim map tiles work on a device without testing them. Browser discovery shows the real hotspot list with a clear native-map fallback; browser post creation cannot select map coordinates.
 
 ## Acceptance journeys
 
@@ -92,3 +92,5 @@ Native maps need an approved Google Maps Android API key restricted to the test 
 - Connectivity/device: offline/retry, foreground/resume chat reconciliation, expired sessions, Android permissions, video playback, maps, keyboard/forms, accessibility and scrolling. Browser checks do not certify native behavior.
 
 Current known limits: no configured SMTP/push service, durable multiworker chat fanout, production object storage, completed native device acceptance, performance/load certification, or reviewed production retention/erasure operations. Analytics start at instrumentation, use UTC user-days rather than click counts, and suppress retention cohorts under five; notification read metrics do not prove delivery or click-through attribution.
+
+A GitHub workflow, **WSON Android test APK**, also builds the separate debug APK and uploads a seven-day `wson-test-arm64-debug` artifact on feature-branch frontend changes or manual dispatch. Download it only after that job actually succeeds. Hosted workflow results are not verified by the local build/tests.

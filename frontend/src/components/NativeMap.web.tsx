@@ -8,3 +8,4 @@ export default React.forwardRef<any, any>(function BrowserMap({ style }, _ref) {
 });
 export function Marker(_props: any) { return null; }
 export const PROVIDER_GOOGLE = undefined;
+export const MAP_SELECTION_AVAILABLE = false;

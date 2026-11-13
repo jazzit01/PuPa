@@ -12,7 +12,7 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from '../components/NativeMap';
+import MapView, { Marker, PROVIDER_GOOGLE, NativeMapHandle } from '../components/NativeMap';
 import axios from 'axios';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -75,7 +75,7 @@ export default function HotspotScreen() {
   const [loadError, setLoadError] = useState('');
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-  const mapRef = useRef<MapView>(null);
+  const mapRef = useRef<NativeMapHandle>(null);
   const flatListRef = useRef<FlatList>(null);
 
   const focusHotspot = useCallback((hotspot: Hotspot) => {

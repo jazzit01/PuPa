@@ -160,3 +160,11 @@ Validation at checkpoint: 36 targeted auth/community/engagement API tests passed
 - Privacy hardening: community reply counts exclude blocked/suspended participants, matching reply lists; analytics failures cannot prevent notification/message badge refresh.
 
 Final PostgreSQL suite, refreshed container runtime and local native APK compilation are still running at this checkpoint. Native device acceptance, real map tiles/API key, SMTP delivery, durable push/fanout, production secrets and release approval remain open. No production admin, production data, public deployment or payment activation has been created.
+
+### Verified integration results and map-key fallback
+
+- Final integrated backend suite: **76 tests passed**, no skips, with the dedicated PostgreSQL connection enabled; includes SQLite/PostgreSQL frozen migration upgrade/check/downgrade/re-upgrade, isolated API tests and operator-tool safeguards. Deprecation warnings remain.
+- Updated API Docker image built; disposable PostgreSQL plus non-root/read-only/resource-bounded runtime smoke passed migrations, free signup, privacy consent, authenticated image/video processing and audited admin authorization. Test containers/network were cleaned up; the separate persistent test database was retained.
+- Nine Node/build-tool tests and TypeScript pass. Chromium admin checks pass at desktop and phone width; six real mobile-sized browser persona journeys pass. This does not certify a physical Android/iOS device.
+- Android maps now read an optional restricted `GOOGLE_MAPS_ANDROID_API_KEY` at prebuild. Without a key, native Android shows an honest fallback and disables map-pin selection, avoiding an unconfigured Google Map view. iOS uses its default provider; Expo Go can use its configured native map integration. Organizations explicitly display verified/unverified status.
+- Local native APK compilation is ongoing with verified Android SDK/NDK, official checksum-verified Temurin JDK 17, proxy CA trust intact, and ARM64-only debug configuration. No APK/device success is claimed at this checkpoint.

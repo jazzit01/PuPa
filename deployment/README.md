@@ -11,7 +11,7 @@ Nothing here deploys publicly or activates billing. Use the existing checkout; e
 5. `GET /health/ready` checks the database schema; `/health/live` checks the process. Admin shell is `/admin`, with no default account. Register normally, then use trusted server access: `python manage_admin.py --username NAME --role admin --reason 'Initial operator bootstrap'`. Role changes revoke existing sessions and write an audit record. Sign in again.
 6. Password recovery requires `SMTP_HOST`, `SMTP_PORT` (STARTTLS), `MAIL_FROM`, and optional `SMTP_USERNAME`/`SMTP_PASSWORD`. Supply these securely, never in Git or chat. Until configured, every recovery request returns the same 503. Only code generated after a request and emailed to that account can reset its password. Configure SPF/DKIM/DMARC and verify delivery before release.
 
-Alternatively set `WSON_DEV_SECRET_KEY` and use `docker compose -f deployment/compose.dev.yml up --build`. It starts a new local PostgreSQL database, migrates it, and binds the API to loopback. The development database password in this file is intentionally local-only. Never use it for production.
+Alternatively set random `WSON_DEV_SECRET_KEY` and URL-safe `WSON_DEV_DB_PASSWORD` through your environment and use `docker compose -f deployment/compose.dev.yml up --build`. It starts a new local PostgreSQL database, migrates it, and binds the API to loopback. The development database password in this file is intentionally local-only. Never use it for production.
 
 ## Upgrading an existing PuPa database
 

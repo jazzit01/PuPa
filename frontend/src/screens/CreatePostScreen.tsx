@@ -19,7 +19,7 @@ import { Camera, Image as ImageIcon, MapPin, SmilePlus, Sparkles } from 'lucide-
 import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import MapView from '../components/NativeMap';
+import MapView, { MAP_SELECTION_AVAILABLE } from '../components/NativeMap';
 import { EmojiKeyboard } from 'rn-emoji-keyboard';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
@@ -56,7 +56,7 @@ export default function CreatePostScreen({ navigation }: any) {
   };
 
   const openLocationPicker = async () => {
-    if (Platform.OS === 'web') { Alert.alert('Location', 'Use the Android or iOS app to select a map location.'); return; }
+    if (!MAP_SELECTION_AVAILABLE) { Alert.alert('Location', 'Map selection requires the native app with maps configured. You can publish without a location.'); return; }
     if (location) {
       Alert.alert('Remove location?', '', [
         { text: 'Cancel', style: 'cancel' },

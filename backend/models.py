@@ -314,3 +314,10 @@ class PostReaction(Base):
     user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
     post_id = Column(Integer, ForeignKey('posts.id'), primary_key=True)
     reaction = Column(String(20), nullable=False)
+
+
+class CommunitySave(Base):
+    __tablename__ = 'community_saves'
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    entry_id = Column(Integer, ForeignKey('community_entries.id'), primary_key=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

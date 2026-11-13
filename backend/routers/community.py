@@ -7,7 +7,7 @@ from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from database import get_db
-from models import User, CatalogItem, CommunityEntry, CommunityReply, PlatformConfig
+from models import User, CatalogItem, CommunityEntry, CommunityReply, CommunitySave, PlatformConfig
 from routers.auth import get_current_user
 from services.policy import basic_post_clause, blocked_clause
 from services.security import throttle
@@ -78,13 +78,14 @@ def utc(value):
     return (value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)).isoformat()
 
 
-def pack_entries(entries, db):
+def pack_entries(entries, db, viewer=None):
+    saved = set(row[0] for row in db.query(CommunitySave.entry_id).filter(CommunitySave.user_id == viewer.id, CommunitySave.entry_id.in_([e.id for e in entries])).all()) if viewer else set()
     authors = {u.id: u for u in db.query(User).filter(User.id.in_({entry.user_id for entry in entries})).all()}
     catalog_ids = {value for entry in entries for value in (entry.college_id, entry.category_id, entry.place_id) if value}
     catalog = {row.id: row.name for row in db.query(CatalogItem).filter(CatalogItem.id.in_(catalog_ids)).all()}
     counts = dict(db.query(CommunityReply.entry_id, func.count(CommunityReply.id)).filter(
         CommunityReply.entry_id.in_([e.id for e in entries])).group_by(CommunityReply.entry_id).all())
-    return [{'id': e.id, 'kind': e.kind, 'title': e.title, 'body': e.body, 'college_id': e.college_id,
+    return [{'id': e.id, 'is_saved': e.id in saved, 'kind': e.kind, 'title': e.title, 'body': e.body, 'college_id': e.college_id,
         'college_name': catalog.get(e.college_id), 'category_id': e.category_id, 'category_name': catalog.get(e.category_id),
         'place_id': e.place_id, 'place_name': catalog.get(e.place_id), 'rating': e.rating,
         'starts_at': utc(e.starts_at), 'expires_at': utc(e.expires_at), 'external_url': e.external_url,
@@ -115,8 +116,9 @@ def catalog(kind: Literal['college', 'category', 'place'] | None = None, q: str 
 @router.get('/entries')
 def entries(author_id: int | None = Query(None, gt=0), kind: Kind | None = None, college_id: int | None = Query(None, gt=0), category_id: int | None = Query(None, gt=0),
     place_id: int | None = Query(None, gt=0), q: str = Query('', max_length=100), before_id: int | None = Query(None, gt=0),
-    limit: int = Query(30, ge=1, le=50), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    saved_only: bool = False, limit: int = Query(30, ge=1, le=50), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     query = entries_query(db, user)
+    if saved_only: query = query.filter(CommunityEntry.id.in_(db.query(CommunitySave.entry_id).filter(CommunitySave.user_id == user.id)))
     if author_id: query = query.filter(CommunityEntry.user_id == author_id)
     if kind: query = query.filter(CommunityEntry.kind == kind)
     if college_id: query = query.filter(CommunityEntry.college_id == college_id)
@@ -124,12 +126,12 @@ def entries(author_id: int | None = Query(None, gt=0), kind: Kind | None = None,
     if place_id: query = query.filter(CommunityEntry.place_id == place_id)
     if before_id: query = query.filter(CommunityEntry.id < before_id)
     if q: query = query.filter(or_(CommunityEntry.title.ilike(f'%{q}%'), CommunityEntry.body.ilike(f'%{q}%')))
-    return pack_entries(query.order_by(CommunityEntry.id.desc()).limit(limit).all(), db)
+    return pack_entries(query.order_by(CommunityEntry.id.desc()).limit(limit).all(), db, user)
 
 
 @router.get('/entries/{entry_id}')
 def entry(entry_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return pack_entries([require_entry(db, user, entry_id)], db)[0]
+    return pack_entries([require_entry(db, user, entry_id)], db, user)[0]
 
 
 def validate_entry(db, user, payload):
@@ -162,7 +164,7 @@ def create(payload: EntryInput, db: Session = Depends(get_db), user: User = Depe
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, 'This review already exists')
-    return pack_entries([record], db)[0]
+    return pack_entries([record], db, user)[0]
 
 
 @router.put('/entries/{entry_id}')
@@ -176,7 +178,7 @@ def update_entry(entry_id: int, payload: EntryInput, db: Session = Depends(get_d
     for name, value in validate_entry(db, user, payload).items():
         setattr(record, name, value)
     db.commit()
-    return pack_entries([record], db)[0]
+    return pack_entries([record], db, user)[0]
 
 
 @router.delete('/entries/{entry_id}')
@@ -224,3 +226,26 @@ def remove_reply(reply_id: int, db: Session = Depends(get_db), user: User = Depe
         raise HTTPException(403, 'Only the author or discussion owner can remove this reply')
     db.delete(row); db.commit()
     return {'status': 'removed'}
+
+
+@router.put('/entries/{entry_id}/save')
+def save_entry(entry_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_entry(db, user, entry_id)
+    if not db.get(CommunitySave, (user.id, entry_id)):
+        db.add(CommunitySave(user_id=user.id, entry_id=entry_id))
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            # Concurrent saves are idempotent; do not suppress other failures.
+            if not db.get(CommunitySave, (user.id, entry_id)):
+                raise
+    return {'is_saved': True}
+
+
+@router.delete('/entries/{entry_id}/save')
+def unsave_entry(entry_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    # Allow removal after privacy changes without disclosing entry existence.
+    db.query(CommunitySave).filter(CommunitySave.user_id == user.id, CommunitySave.entry_id == entry_id).delete()
+    db.commit()
+    return {'is_saved': False}

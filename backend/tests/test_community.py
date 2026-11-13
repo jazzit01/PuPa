@@ -121,3 +121,36 @@ def test_discovery_overview_and_hidden_college_search_privacy(api):
     assert result['campus_colleges'][0]['id'] == ids['college']
     assert result['places'][0]['id'] == ids['place']
     assert client.get('/users/discovery/search/a', headers=bob).json()['places'] == []
+
+
+def test_private_saves_are_idempotent_and_recheck_visibility(api):
+    client, factory, alice, bob = pair(api)
+    eid = client.post('/community/entries', headers=alice, json={
+        'kind': 'opportunity', 'title': 'Real internship', 'body': 'Application details'}).json()['id']
+    path = f'/community/entries/{eid}/save'
+    assert client.put(path, headers=bob).json() == {'is_saved': True}
+    assert client.put(path, headers=bob).status_code == 200
+    assert client.get('/community/entries?saved_only=true', headers=alice).json() == []
+    saved = client.get('/community/entries?saved_only=true', headers=bob).json()
+    assert [row['id'] for row in saved] == [eid]
+    assert saved[0]['is_saved'] is True
+    client.put('/users/me/settings', headers=alice, json={'is_private': True})
+    assert client.get('/community/entries?saved_only=true', headers=bob).json() == []
+    assert client.put(path, headers=bob).status_code == 404
+    assert client.delete(path, headers=bob).json() == {'is_saved': False}
+    assert client.delete(path, headers=bob).status_code == 200
+    assert client.put(path).status_code == 401
+
+
+def test_saved_entries_hide_removed_records_and_paginate(api):
+    client, factory, alice, bob = pair(api)
+    ids = [client.post('/community/entries', headers=alice, json={
+        'kind': 'project', 'title': f'Campus project {i}', 'body': 'Collaboration details'}).json()['id'] for i in range(3)]
+    for eid in ids:
+        assert client.put(f'/community/entries/{eid}/save', headers=bob).status_code == 200
+    first = client.get('/community/entries?saved_only=true&limit=1', headers=bob).json()
+    assert first[0]['id'] == ids[-1]
+    older = client.get(f'/community/entries?saved_only=true&before_id={ids[-1]}', headers=bob).json()
+    assert [row['id'] for row in older] == list(reversed(ids[:-1]))
+    client.delete(f'/community/entries/{ids[-1]}', headers=alice)
+    assert len(client.get('/community/entries?saved_only=true', headers=bob).json()) == 2

@@ -129,3 +129,10 @@ No public deployment or billing activation has occurred. The full product must n
 6. Measure startup/scroll/query/load budgets and tune abuse limits for actual campus/shared-network traffic. Add production media/object-storage operations and observability as needed; current media is local durable-volume storage.
 7. Durable cross-worker socket fanout, background push delivery, richer time-series analytics and independently reviewed operational hardening remain beyond the verified foreground/core implementation. Current DM persistence/idempotency and foreground REST reconciliation are tested.
 8. Obtain explicit release approval before any public deployment or live payment/subscription activation. Draft plans never activate charges, and introductory registration remains free.
+
+### Saved campus content milestone (2026-11-13)
+
+- Added additive migration `0008`, private per-account community bookmarks, idempotent save/remove endpoints and cursor-paginated saved filtering. Saved results always reapply current privacy, blocking, moderation and deletion rules; removal remains available after access changes.
+- Mobile community details now save/remove posts; campus discovery filters saved opportunities, events and other useful content. Closed/expired records retain their honest status rather than manufacturing urgency.
+- Validation: 14 community API tests passed, including new bookmark isolation/privacy/removal/pagination cases; frontend TypeScript passed. Native interaction is not yet verified.
+- This session has no original `DATABASE_URL`, SMTP binding or existing account identity supplied. No original database has been accessed, no original account recovery is claimed, and no admin role has been assigned to a guessed account.

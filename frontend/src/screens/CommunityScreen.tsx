@@ -9,6 +9,7 @@ import { CatalogChoice, DateField } from '../components/CommunityFields';
 export default function CommunityScreen({ navigation, route }: any) {
   const { userToken } = useAuth();
   const editing = route.params?.editEntry as CommunityEntry | undefined;
+  const [savedOnly, setSavedOnly] = useState(false);
   const [kind, setKind] = useState<EntryKind | ''>(route.params?.kind || '');
   const [college, setCollege] = useState<number | null>(route.params?.collegeId || null);
   const [search, setSearch] = useState(route.params?.q || '');
@@ -37,14 +38,14 @@ export default function CommunityScreen({ navigation, route }: any) {
     const version = append ? generation.current : ++generation.current;
     setLoading(true);
     try {
-      const params = new URLSearchParams({ limit: '30', ...(route.params?.authorId ? { author_id: String(route.params.authorId) } : {}), ...(kind ? { kind } : {}), ...(college ? { college_id: String(college) } : {}), ...(query ? { q: query } : {}), ...(route.params?.placeId ? { place_id: String(route.params.placeId) } : {}), ...(before ? { before_id: String(before) } : {}) });
+      const params = new URLSearchParams({ limit: '30', saved_only: String(savedOnly), ...(route.params?.authorId ? { author_id: String(route.params.authorId) } : {}), ...(kind ? { kind } : {}), ...(college ? { college_id: String(college) } : {}), ...(query ? { q: query } : {}), ...(route.params?.placeId ? { place_id: String(route.params.placeId) } : {}), ...(before ? { before_id: String(before) } : {}) });
       const result = await axios.get(`${API_URL}/community/entries?${params}`, { headers: { Authorization: `Bearer ${userToken}` } });
       if (version !== generation.current) return;
       setEntries((current) => append ? [...current, ...result.data.filter((entry: CommunityEntry) => !current.some((item) => item.id === entry.id))] : result.data);
       setHasMore(result.data.length === 30);
     } catch { Alert.alert('Campus & local', 'Could not load community posts.'); }
     finally { if (version === generation.current) setLoading(false); }
-  }, [kind, college, query, userToken, route.params?.placeId, route.params?.authorId]);
+  }, [savedOnly, kind, college, query, userToken, route.params?.placeId, route.params?.authorId]);
   useFocusEffect(useCallback(() => { load(); return () => { generation.current += 1; }; }, [load]));
   useEffect(() => {
     Promise.all([axios.get(`${API_URL}/community/catalog`, options), axios.get(`${API_URL}/community/config`)]).then(([a, b]) => { setCatalog(a.data); setBanner(b.data.banner_message); setPublishing(b.data.community_posting_enabled); }).catch(() => {});
@@ -65,6 +66,7 @@ export default function CommunityScreen({ navigation, route }: any) {
   const header = <View style={styles.header}>
     <TouchableOpacity onPress={() => navigation.goBack()}><Text style={styles.link}>← Back</Text></TouchableOpacity>
     <Text style={styles.title}>Your campus. Your possibilities.</Text><Text style={styles.help}>Discussions, reviews, projects, events and local opportunities. Free to join.</Text>
+    <TouchableOpacity accessibilityRole="button" onPress={() => setSavedOnly((value) => !value)}><Text style={styles.link}>{savedOnly ? "Showing saved · Show all" : "Saved opportunities & posts"}</Text></TouchableOpacity>
     {!!banner && <Text style={styles.banner}>{banner}</Text>}
     <ScrollView horizontal contentContainerStyle={styles.chips} showsHorizontalScrollIndicator={false}>{(['', ...ENTRY_KINDS] as const).map((item) => <TouchableOpacity key={item || 'all'} onPress={() => setKind(item)} style={[styles.chip, kind === item && styles.selected]}><Text style={{ color: kind === item ? '#fff' : '#007367' }}>{item || 'All'}</Text></TouchableOpacity>)}</ScrollView>
     <CatalogChoice label="Browse a college" items={catalog.filter((item) => item.kind === 'college')} value={college} onChange={setCollege} />

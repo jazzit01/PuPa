@@ -1,0 +1,2 @@
+# The backend owns the authoritative runtime dependency pins.
+-r backend/requirements.txt

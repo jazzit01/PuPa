@@ -1,0 +1,44 @@
+# Local development only. API binds to loopback; no public deployment or billing.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: wson
+      POSTGRES_DB: wson
+      POSTGRES_PASSWORD: ${WSON_DEV_DB_PASSWORD:?Set a random URL-safe WSON_DEV_DB_PASSWORD}
+    volumes: [wson-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U wson -d wson]
+      interval: 2s
+      retries: 30
+  migrate:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    environment: &backend-env
+      DATABASE_URL: postgresql://wson:${WSON_DEV_DB_PASSWORD:?Set WSON_DEV_DB_PASSWORD}@db:5432/wson
+      SECRET_KEY: ${WSON_DEV_SECRET_KEY:?Set a random WSON_DEV_SECRET_KEY for local development}
+      APP_ENV: development
+      CORS_ORIGINS: http://localhost:8081
+    command: [alembic, -c, alembic.ini, upgrade, head]
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    environment: *backend-env
+    ports: [127.0.0.1:8000:8000]
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=256m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 2.0
+    volumes: [wson-media:/app/uploads]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+volumes:
+  wson-db:
+  wson-media:

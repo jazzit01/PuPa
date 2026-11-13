@@ -1,0 +1,77 @@
+"""One privacy policy for lists, direct object access, aggregates and media."""
+from fastapi import HTTPException
+from sqlalchemy import and_, or_, exists, select
+from sqlalchemy.orm import aliased
+from models import User, Post, UserSettings, Follow, Block
+
+
+def blocked_clause(viewer_id, target_id):
+    return exists(select(Block.blocker_id).where(or_(
+        and_(Block.blocker_id == viewer_id, Block.blocked_id == target_id),
+        and_(Block.blocked_id == viewer_id, Block.blocker_id == target_id),
+    )))
+
+
+def visible_user_clause(viewer_id):
+    return and_(User.is_active == True, ~blocked_clause(viewer_id, User.id))
+
+
+def basic_post_clause(post, viewer_id, public_only=False):
+    owner = aliased(User)
+    private = exists(select(UserSettings.user_id).where(
+        UserSettings.user_id == post.user_id, UserSettings.is_private == True))
+    allowed = ~private
+    if not public_only:
+        follows = exists(select(Follow.follower_id).where(
+            Follow.follower_id == viewer_id, Follow.followed_id == post.user_id, Follow.private_access_granted == True))
+        allowed = or_(allowed, post.user_id == viewer_id, follows)
+    return and_(post.is_hidden == False, post.is_deleted == False,
+        exists(select(owner.id).where(owner.id == post.user_id, owner.is_active == True)),
+        ~blocked_clause(viewer_id, post.user_id), allowed)
+
+
+def post_visibility_clause(viewer_id, public_only=False):
+    original = aliased(Post)
+    # Shoutouts are normalized to a single original, so private originals cannot leak through a wrapper.
+    return and_(basic_post_clause(Post, viewer_id, public_only), or_(
+        Post.repost_of_id == None,
+        exists(select(original.id).where(original.id == Post.repost_of_id,
+            original.repost_of_id == None, basic_post_clause(original, viewer_id, public_only))),
+    ))
+
+
+def visible_posts(db, user, public_only=False):
+    return db.query(Post).filter(post_visibility_clause(user.id, public_only))
+
+
+def require_post(db, user, post_id):
+    post = visible_posts(db, user).filter(Post.id == post_id).first()
+    if not post:
+        raise HTTPException(404, 'Post not found')
+    return post
+
+
+def require_user(db, viewer, user_id):
+    user = db.query(User).filter(User.id == user_id, visible_user_clause(viewer.id)).first()
+    if not user:
+        raise HTTPException(404, 'User not found')
+    return user
+
+
+def require_profile_access(db, viewer, user_id):
+    user = require_user(db, viewer, user_id)
+    settings = db.get(UserSettings, user_id)
+    relationship = db.get(Follow, (viewer.id, user_id))
+    if user_id != viewer.id and settings and settings.is_private and not (relationship and relationship.private_access_granted):
+        raise HTTPException(404, 'Profile not found')
+    return user
+
+
+def public_college(user):
+    return user.public_college_name
+
+
+def accepted_follow_clause():
+    """Public relationships are accepted; private access needs an explicit owner grant."""
+    return or_(Follow.private_access_granted == True, ~exists(select(UserSettings.user_id).where(
+        UserSettings.user_id == Follow.followed_id, UserSettings.is_private == True)))

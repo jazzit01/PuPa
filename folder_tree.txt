@@ -1,0 +1,109 @@
+Folder PATH listing
+Volume serial number is 0433-C430
+C:.
+|   .gitignore
+|   folder_tree.txt
+|   PROJECT_CONTEXT.md
+|   README.md
+|   requirements.txt
+|   
++---.expo
+|       README.md
+|       settings.json
+|       
++---backend
+|   |   check_routes.py
+|   |   check_users.py
+|   |   clearInterval(interval)
+|   |   Clipboard.setString(item.content)
+|   |   database.py
+|   |   deleteMessage(item.id)
+|   |   handleMessageOption(item)}
+|   |   item.id.toString()}
+|   |   m.id
+|   |   main.py
+|   |   models.py
+|   |   requirements.txt
+|   |   reset_db.py
+|   |   reset_password.py
+|   |   seed_data.py
+|   |   test_speed.py
+|   |   [...prev
+|   |   {
+|   |   
+|   +---routers
+|   |       auth.py
+|   |       chat.py
+|   |       notifications.py
+|   |       posts.py
+|   |       users.py
+|   |       __init__.py
+|   |       
+|   +---schemas
+|   |       auth_schema.py
+|   |       chat_schema.py
+|   |       post_schema.py
+|   |       
+|   \---uploads
+|           302bf2ea-0162-45cd-bd17-b911539e4cb3.jpg
+|           369e5a9a-954a-4e52-b242-d7cbb36a1fe8.jpg
+|           41a32972-bcfd-4f5c-b486-89a13c90cd2f.jpg
+|           532a206c-c13b-4ed6-99bb-1ffd2d8cd9b5.jpg
+|           927a0f49-f527-4a27-b3ca-a65feb28e52e.jpg
+|           ba18a075-2216-4841-9e72-642f081177bb.jpg
+|           ba3c643e-e321-4d76-b5ad-bf2f88212859.jpg
+|           cfae5869-5583-4c18-aac6-c1d0da654d74.jpg
+|           e363ff2a-88d0-46f6-bc23-dedca53b9d98.jpg
+|           f937aa9c-2951-4178-828b-57ef85245f6b.jpg
+|           fef924ea-a84b-43d2-94fb-2fc6f6f45efe.jpg
+|           
+\---frontend
+    |   .gitignore
+    |   app.json
+    |   App.tsx
+    |   index.ts
+    |   package-lock.json
+    |   package.json
+    |   tsconfig.json
+    |   
+    +---assets
+    |       adaptive-icon.png
+    |       favicon.png
+    |       icon.png
+    |       splash-icon.png
+    |       
+    \---src
+        |   config.ts
+        |   
+        +---components
+        |       PostCard.tsx
+        |       TrendingPill.tsx
+        |       
+        +---context
+        |       AuthContext.tsx
+        |       UnreadContext.tsx
+        |       
+        +---navigation
+        |       TabNavigator.tsx
+        |       
+        +---screens
+        |       ChatScreen.tsx
+        |       CreatePostScreen.tsx
+        |       EditProfileScreen.tsx
+        |       ExploreScreen.tsx
+        |       ForgotPasswordScreen.tsx
+        |       HomeScreen.tsx
+        |       HotspotScreen.tsx
+        |       InboxScreen.tsx
+        |       LoginScreen.tsx
+        |       NotificationsScreen.tsx
+        |       PostDetailsScreen.tsx
+        |       ProfileScreen.tsx
+        |       SelectPlanScreen.tsx
+        |       SettingsScreen.tsx
+        |       SignupScreen.tsx
+        |       UserProfileScreen.tsx
+        |       
+        \---utils
+                timeAgo.ts
+                

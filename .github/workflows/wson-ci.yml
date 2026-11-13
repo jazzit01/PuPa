@@ -1,0 +1,65 @@
+name: WSON checks
+on:
+  push:
+    branches: [develop, 'feature/wson-*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: wson
+          POSTGRES_PASSWORD: ci-test-only
+          POSTGRES_DB: wson_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U wson -d wson_test" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r backend/requirements-dev.txt
+      - run: pip-audit -r backend/requirements.txt --progress-spinner off --vulnerability-service pypi
+      - run: python -m pytest backend/tests -q
+      - name: PostgreSQL API integration tests (isolated per-test schemas)
+        env:
+          WSON_TEST_DATABASE_URL: postgresql://wson:ci-test-only@127.0.0.1:5432/wson_test
+        run: python -m pytest backend/tests -q
+      - name: PostgreSQL schema migrations
+        env:
+          DATABASE_URL: postgresql://wson:ci-test-only@127.0.0.1:5432/wson_test
+          SECRET_KEY: ci-signing-key-not-for-production
+        run: |
+          alembic -c backend/alembic.ini upgrade head
+          alembic -c backend/alembic.ini check
+      - run: playwright install --with-deps chromium
+      - run: python backend/tests/admin_browser_smoke.py
+      - run: docker build -f backend/Dockerfile -t wson-api:ci .
+      - run: python backend/tests/container_smoke.py --image wson-api:ci
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Android JavaScript and assets export
+        env:
+          EXPO_PUBLIC_API_URL: https://api.example.invalid
+          EXPO_NO_TELEMETRY: '1'
+        run: npx expo export --platform android --output-dir /tmp/wson-android --max-workers 2

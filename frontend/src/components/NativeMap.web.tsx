@@ -1,0 +1,11 @@
+import React from 'react';
+import { Text, View } from 'react-native';
+// Browser discovery keeps its real hotspot list; native maps require the Android/iOS app.
+export default React.forwardRef<any, any>(function BrowserMap({ style }, _ref) {
+  return <View style={[style, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#edf3f1', padding: 28 }]}>
+    <Text style={{ color: '#193e30', textAlign: 'center' }}>Interactive maps are available in the Android and iOS app. Browser testing supports the real activity list.</Text>
+  </View>;
+});
+export function Marker(_props: any) { return null; }
+export const PROVIDER_GOOGLE = undefined;
+export const MAP_SELECTION_AVAILABLE = false;

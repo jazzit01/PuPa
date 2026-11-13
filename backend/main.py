@@ -1,0 +1,105 @@
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
+from PIL import Image, ImageDraw 
+
+from config import CORS_ORIGINS, UPLOAD_DIR
+from database import engine
+from models import Base
+
+from routers.auth import router as auth_router
+from routers.posts import router as posts_router
+from routers.users import router as users_router
+from routers.chat import router as chat_router
+from routers.notifications import router as notifications_router
+
+# Schema changes are applied with Alembic before startup.
+
+print("\n\n STARTING PUPA SERVER \n\n")
+
+app = FastAPI(title="WSON API", version="0.1.0")
+from services.body_limit import BodyLimitMiddleware
+app.add_middleware(BodyLimitMiddleware)
+
+# CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+if not UPLOAD_DIR.exists():
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    print(f"Created Uploads Folder at: {UPLOAD_DIR}")
+else:
+    print(f"Found Uploads Folder at: {UPLOAD_DIR}")
+
+# --- [PuPa FIX] 2. AUTO-GENERATE DEFAULT IMAGE ---
+default_img_path = UPLOAD_DIR / "default.jpg"
+if not default_img_path.exists():
+    print("Creating missing default.jpg...")
+    try:
+        img = Image.new('RGB', (200, 200), color='#008080') # PuPa Teal
+        d = ImageDraw.Draw(img)
+        d.text((80, 80), "P", fill=(255, 255, 255))
+        img.save(str(default_img_path))
+    except Exception as e:
+        print(f"Could not create default image: {e}")
+
+from routers.media import router as media_router
+from routers.safety import router as safety_router
+app.include_router(media_router)
+app.include_router(safety_router)
+from routers.community import router as community_router
+app.include_router(community_router)
+from routers.admin import router as admin_router
+app.include_router(admin_router)
+
+
+# --- CONNECT ROUTERS ---
+app.include_router(auth_router)
+app.include_router(users_router)
+app.include_router(posts_router)
+app.include_router(chat_router)
+app.include_router(notifications_router)
+
+@app.get("/")
+def read_root():
+    return {"message": "WSON Server is Running!"}
+
+
+@app.get("/health/live")
+def liveness():
+    return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def readiness():
+    from sqlalchemy import text
+    from fastapi import HTTPException
+    try:
+        with engine.connect() as connection:
+            version = connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
+            from alembic.config import Config
+            from alembic.script import ScriptDirectory
+            from config import BASE_DIR
+            expected = ScriptDirectory.from_config(Config(str(BASE_DIR / "alembic.ini"))).get_current_head()
+            if version != expected:
+                raise ValueError("Schema revision mismatch")
+    except Exception:
+        raise HTTPException(503, "Database or schema is not ready")
+    return {"status": "ready"}
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path.startswith("/admin"):
+        response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src 'self' blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    response.headers["Cache-Control"] = "no-store"
+    return response

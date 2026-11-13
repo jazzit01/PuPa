@@ -27,3 +27,5 @@ Public deployment and live payments require explicit user approval. No billing o
 - Android test build must be an actual APK, installed with a reachable private test backend/Metro; a Hermes export is insufficient. Record native build and device results separately.
 - Native Google Maps key/restrictions and physical phone journeys remain required before claiming the map/device experience works.
 - Daily engagement metrics begin at instrumentation; do not present unknown legacy retention or suppressed small cohorts as zero.
+
+- [ ] Android APK: blocked by managed-network HTTP 403 on official `repo.reactnative.dev` React Native/Hermes AAR redirects. Network-domain addition is saved in the environment draft but not activated/published. No installable artifact or device pass is claimed. Resume the cached native build after access is applied, or verify the GitHub APK workflow succeeds and inspect its artifact before distributing it.

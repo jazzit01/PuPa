@@ -168,3 +168,16 @@ Final PostgreSQL suite, refreshed container runtime and local native APK compila
 - Nine Node/build-tool tests and TypeScript pass. Chromium admin checks pass at desktop and phone width; six real mobile-sized browser persona journeys pass. This does not certify a physical Android/iOS device.
 - Android maps now read an optional restricted `GOOGLE_MAPS_ANDROID_API_KEY` at prebuild. Without a key, native Android shows an honest fallback and disables map-pin selection, avoiding an unconfigured Google Map view. iOS uses its default provider; Expo Go can use its configured native map integration. Organizations explicitly display verified/unverified status.
 - Local native APK compilation is ongoing with verified Android SDK/NDK, official checksum-verified Temurin JDK 17, proxy CA trust intact, and ARM64-only debug configuration. No APK/device success is claimed at this checkpoint.
+
+### Android native build: verified external blocker
+
+The actual Gradle ARM64 debug build ran **138 tasks (114 executed, 24 up to date)** and failed while resolving the required React Native/Hermes debug AARs. Maven Central redirects these official artifacts to `repo.reactnative.dev`; the managed proxy returned **HTTP 403 Forbidden** for:
+
+- `https://repo.reactnative.dev/maven2/com/facebook/react/react-android/0.81.5/react-android-0.81.5-debug.aar`
+- `https://repo.reactnative.dev/maven2/com/facebook/react/hermes-android/0.81.5/hermes-android-0.81.5-debug.aar`
+
+**No APK was produced or installed.** This supersedes the preceding “compilation ongoing” notes. Do not bypass the denied host, change package checksums, disable TLS, or call the JavaScript export/device experience complete. The fixed font/autolinking mismatch no longer causes this failure. JDK 17, Android SDK/NDK, verified trust, native generated sources and downloaded Gradle artifacts remain available in the current machine for continuation.
+
+Saved a configuration draft adding only `repo.reactnative.dev` to the known custom allowlist, raw runtime-variable requirements for `WSON_TEST_DB_PASSWORD`, `WSON_TEST_SECRET_KEY`, `WSON_TEST_PASSWORD` (no values), and tested service startup/readiness instructions. The save returned `status=saved`, `requires_publish=true`. No environment publication/runtime application is claimed or performed. The user previously instructed against publication; retry the native build only after the required network access is actually applied. Existing package-manager preset access is retained by the draft contract; no repository membership/ref was changed. The GitHub APK workflow is an alternative build path, but its hosted run/artifact outcome remains unverified.
+
+All independent integration work is complete at this checkpoint: 76 backend/API/operator/migration tests, nine Node tests, TypeScript, desktop/mobile admin browser checks, six test-persona mobile browser journeys and the refreshed container runtime smoke passed. Native phone acceptance, APK installation and an approved private remote test endpoint remain unfinished. The separate local PostgreSQL database and loopback API are running; neither is a public deployment.

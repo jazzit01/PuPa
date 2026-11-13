@@ -186,7 +186,7 @@ export default function HomeScreen() {
 
         <View style={styles.headerIcons}>
           {/* ACTIVITY ICON (DOT BADGE) */}
-          <TouchableOpacity style={styles.iconBtn} onPress={handleNotificationPress}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Activity notifications" style={styles.iconBtn} onPress={handleNotificationPress}>
             <View>
               <Heart size={26} color="#333" strokeWidth={2} />
               {unreadNotif > 0 && <View style={styles.dotBadge} />}

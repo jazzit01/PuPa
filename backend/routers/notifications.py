@@ -86,6 +86,8 @@ async def mark_single_read(
     return {"status": "read"}
 
 # --- 3. GET NOTIFICATIONS ---
+# Support existing APKs without a proxy-generated HTTP slash redirect.
+@router.get("", response_model=List[NotificationResponse], include_in_schema=False)
 @router.get("/", response_model=List[NotificationResponse])
 async def get_notifications(
     db: Session = Depends(get_db), 

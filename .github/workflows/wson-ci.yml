@@ -40,6 +40,15 @@ jobs:
           alembic -c backend/alembic.ini check
       - run: playwright install --with-deps chromium
       - run: python backend/tests/admin_browser_smoke.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - name: Activity screen notification regression (isolated API and Expo web)
+        run: python backend/tests/notifications_browser_smoke.py
       - run: docker build -f backend/Dockerfile -t wson-api:ci .
       - run: python backend/tests/container_smoke.py --image wson-api:ci
       - run: python backend/tests/staging_container_smoke.py --image wson-api:ci

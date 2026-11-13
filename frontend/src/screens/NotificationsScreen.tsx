@@ -1,5 +1,5 @@
 import Image from '../components/MediaImage';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -48,48 +48,66 @@ export default function NotificationsScreen({ navigation }: any) {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const requestVersion = useRef(0);
+  const currentToken = useRef(userToken);
+  currentToken.current = userToken;
   const [filter, setFilter] = useState<ActivityFilter>('all');
 
   const fetchNotifications = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
+    const version = ++requestVersion.current;
+    setError(null);
     if (mode === 'initial') setLoading(true);
     if (mode === 'refresh') setRefreshing(true);
 
     try {
-      const response = await axios.get(`${API_URL}/notifications`, {
+      const response = await axios.get(`${API_URL}/notifications/`, {
         headers: { Authorization: `Bearer ${userToken}` },
+        timeout: 15000,
       });
-      setNotifications(response.data || []);
+      if (version === requestVersion.current && currentToken.current === userToken) {
+        setNotifications(response.data || []);
+        refreshUnread();
+      }
     } catch (error) {
-      console.log('Notifications error');
+      if (version === requestVersion.current && currentToken.current === userToken) {
+        setError('Could not load activity. Please try again.');
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (version === requestVersion.current && currentToken.current === userToken) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [userToken]);
+  }, [userToken, refreshUnread]);
 
   useFocusEffect(
     useCallback(() => {
+      setNotifications([]);
       fetchNotifications('initial');
+      return () => { requestVersion.current += 1; };
     }, [fetchNotifications])
   );
 
   const handleOpenNotification = async (item: any) => {
     if (!item.is_read) {
-      setNotifications((prev) =>
-        prev.map((entry) => (entry.id === item.id ? { ...entry, is_read: true } : entry))
-      );
       try {
         await axios.post(
           `${API_URL}/notifications/${item.id}/read`,
           {},
-          { headers: { Authorization: `Bearer ${userToken}` } }
+          { headers: { Authorization: `Bearer ${userToken}` }, timeout: 15000 }
         );
+        if (currentToken.current === userToken) {
+          setNotifications((prev) => prev.map((entry) =>
+            entry.id === item.id ? { ...entry, is_read: true } : entry));
+          refreshUnread();
+        }
       } catch (error) {
-        console.log('Mark single notification read failed');
+        if (currentToken.current === userToken) setError('Could not mark activity as read. Please try again.');
       }
-      refreshUnread();
     }
 
+    if (currentToken.current !== userToken) return;
     if (item.type === 'follow_request') { navigation.navigate('Safety'); return; }
     if (item.entry_id) { navigation.navigate('CommunityDetail', { entryId: item.entry_id }); return; }
     if (item.post_id) {
@@ -106,12 +124,15 @@ export default function NotificationsScreen({ navigation }: any) {
       await axios.post(
         `${API_URL}/notifications/mark_all_read`,
         {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
+        { headers: { Authorization: `Bearer ${userToken}` }, timeout: 15000 }
       );
-      setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
-      refreshUnread();
+      if (currentToken.current === userToken) {
+        setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
+        setError(null);
+        refreshUnread();
+      }
     } catch (error) {
-      console.log('Mark all read error');
+      if (currentToken.current === userToken) setError('Could not mark activity as read. Please try again.');
     }
   };
 
@@ -224,6 +245,14 @@ export default function NotificationsScreen({ navigation }: any) {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.topSection}>
+            {error && (
+              <View accessibilityRole="alert" style={styles.heroCard}>
+                <Text style={styles.emptyText}>{error}</Text>
+                <TouchableOpacity accessibilityRole="button" onPress={() => fetchNotifications('refresh')} style={styles.markAllButton}>
+                  <Text style={styles.markAllText}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            )}
             <View style={styles.heroCard}>
               <View style={styles.heroBadge}>
                 <Text style={styles.heroBadgeText}>Activity</Text>
@@ -264,11 +293,11 @@ export default function NotificationsScreen({ navigation }: any) {
           </View>
         }
         ListEmptyComponent={
-          loading ? (
+          loading || refreshing ? (
             <View style={styles.center}>
               <ActivityIndicator size="large" color="#008080" />
             </View>
-          ) : (
+          ) : error ? null : (
             <View style={styles.emptyState}>
               <Ionicons name="sparkles-outline" size={40} color="#A7B1B2" />
               <Text style={styles.emptyTitle}>No activity here yet.</Text>

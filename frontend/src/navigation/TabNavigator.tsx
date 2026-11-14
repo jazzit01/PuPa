@@ -13,8 +13,10 @@ export default function TabNavigator() {
   const { fontScale } = useWindowDimensions();
   return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarHideOnKeyboard: true, tabBarShowLabel: showNavigationLabels(fontScale),
     tabBarAccessibilityLabel: route.name === 'Explore' ? 'Search' : route.name, tabBarActiveTintColor: colors.link, tabBarInactiveTintColor: colors.muted,
-    tabBarLabelStyle: { fontSize: typography.caption.fontSize, fontWeight: '600' },
-    tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, elevation: 0, paddingTop: space.sm, minHeight: sizes.navigation },
+    tabBarLabelStyle: { ...typography.caption, fontWeight: '600' },
+    tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, elevation: 0, paddingTop: space.xs, minHeight: sizes.navigation },
+    tabBarLabelPosition: 'below-icon',
+    tabBarItemStyle: { minHeight: sizes.control },
     tabBarIcon: ({ color }) => <Ionicons name={icons[route.name]} color={color} size={sizes.icon} />,
   })}>
     <Tab.Screen name="Home" component={HomeScreen} />

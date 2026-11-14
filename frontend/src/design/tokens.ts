@@ -64,3 +64,6 @@ export function textLineHeight(fontSize: number) {
 export function showNavigationLabels(fontScale: number) { return fontScale <= 1.4; }
 
 export function composerColumns(fontScale: number) { return fontScale > 1.4 ? 2 : 4; }
+
+/** Feed-only geometry; do not reuse for the application header. */
+export const feedLayout = { actionInset: 2, actionGap: 2, actionHeight: 48, selectionLine: 2, stroke: 2, composerMinHeight: 64 } as const;

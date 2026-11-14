@@ -1,5 +1,5 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { radius, typography } from '../design/tokens';
+import { radius, typography, feedLayout } from '../design/tokens';
 import PostAction from '../design/PostAction';
 import { sizes, space, actionColumns } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
@@ -89,7 +89,7 @@ export default function PostCard(props: PostCardProps) {
   };
 
   return (
-    <View style={styles.card} onLayout={event => setCardWidth(event.nativeEvent.layout.width)}>
+    <View testID="feed-post" style={styles.card} onLayout={event => setCardWidth(event.nativeEvent.layout.width)}>
       <View style={styles.header}>
         {/* 👇 WRAP THIS SECTION IN TOUCHABLE */}
         <TouchableOpacity style={styles.headerLeft} onPress={props.onUserPress}>
@@ -106,15 +106,18 @@ export default function PostCard(props: PostCardProps) {
               <Text style={styles.username}>@{props.username}</Text>
               {props.isVerified && (
                 <View accessible accessibilityRole="image" accessibilityLabel="Verified account" style={styles.verifiedWrap}>
-                  <BadgeCheck size={sizes.metadata} color={colors.accent} strokeWidth={2.4} />
+                  <BadgeCheck size={sizes.metadata} color={colors.accent} strokeWidth={feedLayout.stroke} />
                 </View>
               )}
               <AccountCategoryIcon userId={props.ownerId} userType={props.userType} details={props.partnerDetails} />
             </View>
 
-            {!!props.fullName && <Text style={styles.fullName}>{props.fullName}</Text>}
+            <View style={styles.byline}>
+              {!!props.fullName && <Text style={styles.fullName}>{props.fullName}</Text>}
+              <Text style={styles.time}>{props.time}</Text>
+            </View>
 
-            <View style={styles.metaStack}>
+            {(props.collegeName || props.hasLocation) ? <View style={styles.metaStack}>
               {props.collegeName && (
                 <View style={styles.metaPill}>
                   <GraduationCap size={sizes.metadata} color={colors.accent} />
@@ -123,19 +126,18 @@ export default function PostCard(props: PostCardProps) {
               )}
               {props.hasLocation && (
                 <View style={styles.metaPill}>
-                  <Ionicons name="location-sharp" size={sizes.metadata} color={colors.accent} />
+                  <Ionicons name="location-outline" size={sizes.metadata} color={colors.accent} />
                   <Text style={styles.metaPillText}>{props.locationName}</Text>
                 </View>
               )}
-            </View>
+            </View> : null}
           </View>
         </TouchableOpacity>
 
         <View style={styles.headerRight}>
-            <Text style={styles.time}>{props.time}</Text>
-            {props.isSaved && <Ionicons name="bookmark" size={sizes.metadata} color={colors.accent} style={{marginLeft: space.xs}} />}
+            {props.isSaved && <Ionicons name="bookmark" size={sizes.metadata} color={colors.accent} />}
             <TouchableOpacity accessibilityLabel="Post options" onPress={props.isOwner && props.onDelete ? props.onDelete : props.onOptions}>
-                <Ionicons name="ellipsis-horizontal" size={sizes.icon} color={colors.muted} style={{marginLeft: space.md}} />
+                <Ionicons name="ellipsis-horizontal" size={sizes.icon} color={colors.muted} />
             </TouchableOpacity>
         </View>
       </View>
@@ -169,10 +171,10 @@ export default function PostCard(props: PostCardProps) {
 
       {props.originalPost && (
         <View style={styles.repostWrapper}>
-          <View style={styles.repostContainer}>
+          <View testID="nested-repost" style={styles.repostContainer}>
               <View style={styles.repostHeader}>
                   <Ionicons name="repeat" size={sizes.metadata} color={colors.muted} />
-                  <Text style={styles.repostUsername}> @{props.originalPost.owner.username}</Text><AccountCategoryIcon userId={props.originalPost.owner.id} userType={props.originalPost.owner.user_type} />
+                  <Text style={styles.repostUsername}>@{props.originalPost.owner.username}</Text><AccountCategoryIcon userId={props.originalPost.owner.id} userType={props.originalPost.owner.user_type} />
               </View>
               {props.originalPost.content && <Text style={styles.repostContent}>{props.originalPost.content}</Text>}
               {props.originalPost.video_url && <PostVideo uri={`${API_URL}${props.originalPost.video_url}`} />}
@@ -186,7 +188,7 @@ export default function PostCard(props: PostCardProps) {
         </View>
       )}
 
-      {props.reactionCounts && Object.keys(props.reactionCounts).some(key => key !== 'like') && <Text style={{ color: colors.muted, paddingBottom: space.sm }}>{Object.entries(props.reactionCounts).map(([key, count]) => `${REACTIONS[key] || '❤️'} ${count}`).join('  ')}</Text>}
+      {props.reactionCounts && Object.keys(props.reactionCounts).some(key => key !== 'like') && <Text style={styles.reactionSummary}>{Object.entries(props.reactionCounts).map(([key, count]) => `${REACTIONS[key] || '❤️'} ${count}`).join('  ')}</Text>}
       <Modal visible={reactionMenu} transparent animationType="fade" onRequestClose={() => setReactionMenu(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', paddingHorizontal: space.lg, paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg }}>
           <ScrollView accessibilityViewIsModal keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: height - insets.top - insets.bottom - space.lg * 2, padding: space.lg, backgroundColor: colors.surface, borderRadius: radius.control }}>
@@ -198,7 +200,7 @@ export default function PostCard(props: PostCardProps) {
         </View>
       </Modal>
       <View style={styles.footer} testID="post-actions">
-        <PostAction columns={columns} label="Praise post; hold to choose a reaction" count={props.likes} onPress={props.onPraise} onLongPress={() => props.onReact && setReactionMenu(true)} icon={props.myReaction && props.myReaction !== 'like' ? <Text style={{ fontSize: sizes.iconSmall, lineHeight: sizes.icon, includeFontPadding: false }}>{REACTIONS[props.myReaction]}</Text> : <Ionicons name={props.isLiked ? 'heart' : 'heart-outline'} size={sizes.icon} color={props.isLiked ? colors.reaction : colors.text} />} />
+        <PostAction columns={columns} label="Praise post; hold to choose a reaction" count={props.likes} onPress={props.onPraise} onLongPress={() => props.onReact && setReactionMenu(true)} icon={props.myReaction && props.myReaction !== 'like' ? <Text allowFontScaling={false} style={{ fontSize: sizes.iconSmall, lineHeight: sizes.icon, includeFontPadding: false }}>{REACTIONS[props.myReaction]}</Text> : <Ionicons name={props.isLiked ? 'heart' : 'heart-outline'} size={sizes.icon} color={props.isLiked ? colors.reaction : colors.text} />} />
         {props.onReact && <PostAction columns={columns} label="Choose a reaction" onPress={() => setReactionMenu(true)} icon={<Ionicons name="happy-outline" size={sizes.icon} color={colors.muted} />} />}
         <PostAction columns={columns} label="Comment on post" count={props.comments} onPress={props.onComment} icon={<Ionicons name="chatbubble-outline" size={sizes.icon} color={colors.text} />} />
         <PostAction columns={columns} label="Shoutout post" count={props.shoutouts} onPress={props.onShoutout} icon={<Ionicons name="repeat-outline" size={sizes.icon} color={colors.text} />} />
@@ -209,31 +211,33 @@ export default function PostCard(props: PostCardProps) {
 }
 
 const createStyles = (colors: Palette) => StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.line, paddingVertical: space.gutter },
+  card: { backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.line, paddingTop: space.md, paddingBottom: space.xs },
   header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: space.gutter, marginBottom: space.md, gap: space.xs },
   headerLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 },
   headerRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
-  avatarContainer: { marginRight: space.md },
+  avatarContainer: { marginRight: space.md, alignSelf: 'flex-start', marginTop: space.xs },
   avatarImage: { width: sizes.avatar.feed, height: sizes.avatar.feed, borderRadius: radius.round },
   userInfo: { justifyContent: 'center', flex: 1 },
   identityRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   username: { fontWeight: '600', fontSize: typography.body.fontSize, color: colors.text, flexShrink: 1 },
   verifiedWrap: { marginLeft: space.sm },
-  fullName: { marginTop: 2, fontSize: typography.caption.fontSize, color: colors.muted, fontWeight: '500' },
-  metaStack: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.sm },
-  metaPill: { flexDirection: 'row', alignItems: 'center', marginRight: space.sm, marginBottom: space.xs },
-  metaPillText: { fontSize: typography.caption.fontSize, color: colors.muted, marginLeft: space.xs },
+  byline: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.sm, alignItems: 'baseline', marginTop: space.xs },
+  fullName: { fontSize: typography.caption.fontSize, color: colors.muted, fontWeight: '500' },
+  metaStack: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.xs, gap: space.xs },
+  metaPill: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%', flexShrink: 1 },
+  metaPillText: { flexShrink: 1, fontSize: typography.caption.fontSize, color: colors.muted, marginLeft: space.xs },
   time: { fontSize: typography.caption.fontSize, color: colors.muted },
   highlightStrip: { flexDirection: 'row', alignItems: 'center', marginHorizontal: space.gutter, marginBottom: space.sm },
-  highlightText: { marginLeft: space.sm, fontSize: typography.caption.fontSize, color: colors.link, fontWeight: '700' },
+  highlightText: { flexShrink: 1, marginLeft: space.sm, fontSize: typography.caption.fontSize, color: colors.link, fontWeight: '700' },
   content: { fontSize: typography.body.fontSize, color: colors.text, lineHeight: typography.body.lineHeight, paddingHorizontal: space.gutter, marginBottom: space.md },
   postImage: { width: '100%', aspectRatio: 1, backgroundColor: colors.raised, marginBottom: space.sm },
   repostWrapper: { paddingHorizontal: space.gutter },
   repostContainer: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.media, padding: space.md, marginBottom: space.md, backgroundColor: colors.surface },
-  repostHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: space.xs },
-  repostUsername: { fontWeight: 'bold', fontSize: typography.caption.fontSize, color: colors.text },
-  repostContent: { fontSize: typography.caption.fontSize, color: colors.text, marginBottom: space.xs },
-  repostImage: { width: '100%', height: 170, borderRadius: radius.control, backgroundColor: colors.raised },
+  repostHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs, marginBottom: space.sm },
+  repostUsername: { flexShrink: 1, fontWeight: '600', fontSize: typography.caption.fontSize, color: colors.text },
+  repostContent: { ...typography.body, color: colors.text, marginBottom: space.sm },
+  repostImage: { width: '100%', borderRadius: radius.control, backgroundColor: colors.raised },
+  reactionSummary: { ...typography.caption, color: colors.muted, paddingHorizontal: space.gutter, paddingBottom: space.xs },
   footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', paddingHorizontal: space.sm, gap: 0 },
   iconBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm, minWidth: 48, minHeight: sizes.control },
   count: { marginLeft: space.sm, fontWeight: '600', fontSize: typography.label.fontSize, color: colors.text },

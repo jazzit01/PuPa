@@ -1,4 +1,4 @@
-import { sizes, space, radius, typography } from '../design/tokens';
+import { sizes, space, radius, typography, feedLayout } from '../design/tokens';
 import { Skeleton } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -221,7 +221,7 @@ export default function HomeScreen() {
           initialNumToRender={8} maxToRenderPerBatch={8} windowSize={7}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           ListHeaderComponent={<>
-          <TouchableOpacity style={styles.composeCard} onPress={openComposer} activeOpacity={0.9}>
+          <TouchableOpacity accessibilityLabel="Create a post" style={styles.composeCard} onPress={openComposer} activeOpacity={0.9}>
             <View style={styles.composeIconWrap}>
               <PenSquare size={sizes.icon} color={colors.accent} />
             </View>
@@ -234,8 +234,8 @@ export default function HomeScreen() {
 
           {feedError && <TouchableOpacity onPress={fetchPosts}><Text style={styles.emptyText}>Could not load your feed. Tap to retry.</Text></TouchableOpacity>}
           <View style={styles.feedIntro}>
-            <View style={{ flexDirection: 'row', gap: space.lg }}>
-              {(['for_you', 'following'] as const).map(feed => <TouchableOpacity key={feed} accessibilityRole="tab" accessibilityState={{ selected: mode === feed }} onPress={() => { if (mode !== feed) { generation.current += 1; setLoading(true); setMode(feed); } }}>
+            <View style={styles.feedTabRow}>
+              {(['for_you', 'following'] as const).map(feed => <TouchableOpacity key={feed} style={[styles.feedTab, { borderBottomColor: mode === feed ? colors.accent : 'transparent' }]} accessibilityRole="tab" accessibilityState={{ selected: mode === feed }} onPress={() => { if (mode !== feed) { generation.current += 1; setLoading(true); setMode(feed); } }}>
                 <Text style={[styles.feedTitle, { color: mode === feed ? colors.link : colors.muted }]}>{feed === 'for_you' ? 'For You' : 'Following'}</Text>
               </TouchableOpacity>)}
             </View>
@@ -331,12 +331,14 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   headerIcons: { flexDirection: 'row', marginLeft: 'auto' },
   iconBtn: { alignItems: 'center' },
   feed: { flexGrow: 1, backgroundColor: colors.surface, paddingBottom: space.lg },
-  composeCard: { padding: space.gutter, borderBottomWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  composeIconWrap: { width: 40, height: 40, borderRadius: radius.round, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
+  composeCard: { minHeight: feedLayout.composerMinHeight, paddingHorizontal: space.gutter, paddingVertical: space.md, borderBottomWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  composeIconWrap: { width: sizes.avatar.feed, height: sizes.avatar.feed, borderRadius: radius.round, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
   composeCopy: { flex: 1 },
-  composeTitle: { fontSize: typography.body.fontSize, fontWeight: '800', color: colors.text },
-  feedIntro: { paddingHorizontal: space.gutter, paddingTop: space.sm, borderBottomWidth: 1, borderColor: colors.line },
-  feedTitle: { fontSize: typography.section.fontSize, fontWeight: '700', color: colors.text },
+  composeTitle: { ...typography.body, fontWeight: '500', color: colors.text },
+  feedIntro: { paddingHorizontal: space.gutter, borderBottomWidth: 1, borderColor: colors.line },
+  feedTabRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg },
+  feedTab: { minHeight: sizes.control, paddingVertical: space.sm, borderBottomWidth: feedLayout.selectionLine, alignItems: 'center' },
+  feedTitle: { ...typography.body, fontWeight: '600', color: colors.text },
   emptyState: { marginHorizontal: space.gutter, marginTop: space.md, padding: space.lg, alignItems: 'center', borderRadius: radius.control, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   emptyTitle: { marginTop: space.md, fontSize: typography.section.fontSize, fontWeight: '800', color: colors.text, textAlign: 'center' },
   emptyText: { marginTop: space.sm, fontSize: typography.caption.fontSize, lineHeight: typography.label.lineHeight, color: colors.muted, textAlign: 'center' },

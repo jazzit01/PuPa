@@ -400,7 +400,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   charCountWarn: {
     color: colors.danger,
   },
-  input: { minHeight: 180, fontSize: typography.section.fontSize, lineHeight: typography.heading.lineHeight, color: colors.text, paddingVertical: space.gutter, textAlignVertical: 'top' },
+  input: { minHeight: 180, ...typography.body, color: colors.text, paddingVertical: space.gutter, textAlignVertical: 'top' },
   previewCard: {
     marginTop: space.gutter,
     borderRadius: radius.control,

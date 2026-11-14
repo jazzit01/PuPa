@@ -38,12 +38,17 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
         buttons = bar.get_by_role('button').all()
         icons = bar.get_by_test_id('post-action-icon').all()
         assert len(buttons) == len(icons) == 6
-        assert bar.bounding_box()['height'] <= 60, 'normal-size actions wrapped unexpectedly'
+        assert bar.bounding_box()['height'] <= 50, 'normal-size actions wrapped unexpectedly'
         boxes = [item.bounding_box() for item in icons]
         assert max(box['y'] for box in boxes) - min(box['y'] for box in boxes) < 1.5, 'action glyph baselines drifted'
         for button in buttons:
             box = button.bounding_box()
             assert box['width'] >= 48 and box['height'] >= 48
+            counter = button.get_by_test_id('post-action-count')
+            if counter.count():
+                icon_box = button.get_by_test_id('post-action-icon').bounding_box()
+                count_box = counter.bounding_box()
+                assert abs(icon_box['x'] + icon_box['width'] / 2 - count_box['x'] - count_box['width'] / 2) < 1.5, 'counter not centered under its icon'
 
     def fits(label):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), label + ' document overflow'
@@ -188,9 +193,20 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     page.get_by_role('radio', name='light appearance', exact=True).click()
     back()
     tab('Home')
-    for width in [360, 412, 680]:
+    # Test nested real reposts after profile assertions so fixture counts remain stable.
+    original = request('/posts/', recipient, {'content': 'Nested original ' + 'longusernameandtext ' * 8, 'image_url': media_url})
+    request(f'/posts/{original["id"]}/shoutout', sender, {})
+    tab('Search')
+    tab('Home')
+    nested = page.get_by_test_id('nested-repost').first
+    expect(nested).to_be_visible()
+    for width in [320, 360, 412, 680]:
         page.set_viewport_size({'width': width, 'height': 820})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Home {width}px overflow'
+        post_action_alignment()
+        box = nested.bounding_box()
+        assert box['x'] >= 16 and box['x'] + box['width'] <= width - 15, 'nested card gutter'
+        assert nested.evaluate('el => el.scrollWidth <= el.clientWidth + 1'), 'nested content overflow'
     page.set_viewport_size({'width': 320, 'height': 780})
     print('PASS: 320px light/dark feed, reaction/save/comment, published composer post, search/profile, sent/persisted message, inbox, community and map fallback; 360/412/680px home.')
 

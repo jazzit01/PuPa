@@ -277,3 +277,9 @@ Validation: TypeScript, 26 client/build/brand/category/cache/contrast tests, fou
 Audited and corrected shared dimensions, icon baselines, action targets, screen gutters, typography, avatars, profile statistics/grid, composer controls, reply layout, scrollable menus and safe areas across existing screens. Original teal brand, account-category icons, navigation, API contracts and deployment/signing configuration preserved. Added five responsive-layout/token regressions and expanded actual Expo/API browser geometry and interaction checks. See `WSON_UI_PRECISION_AUDIT.md` for inventory, findings and manual acceptance limits.
 
 Validation: TypeScript; 31 client tests; 86 backend tests (two PostgreSQL-only skips); expanded narrow light/dark browser/social/Activity flows; Android Hermes/assets export passed. Physical-device font scaling, TalkBack, keyboard and native media/map acceptance remain pending.
+
+### Scoped feed refinement — 14 November 2026
+
+Corrected composer/feed-tab hierarchy, author/timestamp competition, empty metadata margins, nested repost typography/wrapping, engagement density and counter centering, post spacing and bottom-tab alignment. Protected main header, logo, pill and header controls unchanged. See `WSON_FEED_REFINEMENT.md` for exact scope and acceptance limits. Existing routes/handlers/API/media protections and original teal remain intact.
+
+Validation: TypeScript, 31 client tests, Android Hermes/assets export and expanded isolated Expo/API browser flows passed, including aligned 48-point engagement controls/counters and nested repost overflow checks at 320/360/412/680 points. Before/after feed crops saved under `docs/ui-previews`. Physical Android accessibility/IME/media acceptance remains unverified; no standalone APK was installed in this session.

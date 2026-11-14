@@ -1,18 +1,9 @@
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import Image from '../components/MediaImage';
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Platform,
-  RefreshControl,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import { useFocusEffect } from '@react-navigation/native';
@@ -21,11 +12,15 @@ import { API_URL } from '../config';
 import { timeAgo } from '../utils/timeAgo';
 
 export default function InboxScreen({ navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const { userToken, userData } = useAuth();
 
   const [conversations, setConversations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
@@ -38,8 +33,9 @@ export default function InboxScreen({ navigation }: any) {
         headers: { Authorization: `Bearer ${userToken}` },
       });
       setConversations(response.data || []);
+      setError(false);
     } catch (error) {
-      console.log('Inbox error');
+      setError(true);
       if (mode !== 'silent') {
         Alert.alert('Inbox Error', 'Could not load your conversations.');
       }
@@ -156,14 +152,14 @@ export default function InboxScreen({ navigation }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton}>
-          <Ionicons name="arrow-back" size={22} color="#1F2C2C" />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Messages</Text>
         <TouchableOpacity
           style={styles.iconButton}
           onPress={() => navigation.navigate('HomeTabs', { screen: 'Explore' })}
         >
-          <Ionicons name="create-outline" size={21} color="#1F2C2C" />
+          <Ionicons name="create-outline" size={21} color={colors.text} />
         </TouchableOpacity>
       </View>
 
@@ -175,37 +171,22 @@ export default function InboxScreen({ navigation }: any) {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.topSection}>
-            <View style={styles.heroCard}>
-              <View style={styles.heroBadge}>
-                <Text style={styles.heroBadgeText}>Inbox</Text>
-              </View>
-              <Text style={styles.heroTitle}>Keep the conversation moving.</Text>
-              <Text style={styles.heroSubtitle}>Fast replies, clear unread signals, and no clutter.</Text>
-              <View style={styles.heroStats}>
-                <View style={styles.heroStatCard}>
-                  <Text style={styles.heroStatValue}>{conversations.length}</Text>
-                  <Text style={styles.heroStatLabel}>Threads</Text>
-                </View>
-                <View style={styles.heroStatCard}>
-                  <Text style={styles.heroStatValue}>{unreadCount}</Text>
-                  <Text style={styles.heroStatLabel}>Unread</Text>
-                </View>
-              </View>
-            </View>
+            {error && <View accessibilityRole="alert"><Text>Could not update messages.</Text><TouchableOpacity onPress={() => fetchInbox('refresh')}><Text style={{ color: colors.accent }}>Retry</Text></TouchableOpacity></View>}
+
 
             <View style={styles.searchWrap}>
-              <Ionicons name="search" size={18} color="#879597" style={styles.searchIcon} />
+              <Ionicons name="search" size={18} color={colors.muted} style={styles.searchIcon} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search people or messages"
-                placeholderTextColor="#879597"
+                placeholderTextColor={colors.muted}
                 value={query}
                 onChangeText={setQuery}
               />
             </View>
 
             <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>Recent Threads</Text>
+              <Text style={styles.sectionTitle}>Conversations</Text>
               <Text style={styles.sectionMeta}>Hold to delete</Text>
             </View>
 
@@ -232,11 +213,11 @@ export default function InboxScreen({ navigation }: any) {
         ListEmptyComponent={
           loading ? (
             <View style={styles.center}>
-              <ActivityIndicator size="large" color="#008080" />
+              <ActivityIndicator size="large" color={colors.accent} />
             </View>
-          ) : (
+          ) : error ? null : (
             <View style={styles.emptyState}>
-              <Ionicons name="chatbubbles-outline" size={42} color="#A7B1B2" />
+              <Ionicons name="chatbubbles-outline" size={42} color={colors.muted} />
               <Text style={styles.emptyTitle}>
                 {query.trim() ? 'No matching chats.' : 'No messages yet.'}
               </Text>
@@ -261,72 +242,57 @@ export default function InboxScreen({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    paddingTop: Platform.OS === 'android' ? 34 : 0,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EDF0F0',
-  },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, paddingHorizontal: 8, borderBottomWidth: 1, borderColor: colors.line },
   iconButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F5F8F8',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
   },
   listContent: {
     paddingBottom: 28,
   },
-  topSection: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-  },
+  topSection: { paddingHorizontal: 16, paddingVertical: 8 },
   heroCard: {
     padding: 18,
-    borderRadius: 26,
-    backgroundColor: '#FCFCFC',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
+    borderColor: colors.line,
   },
   heroBadge: {
     alignSelf: 'flex-start',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: '#F0FBFB',
+    backgroundColor: colors.raised,
   },
   heroBadgeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#006A64',
+    color: colors.accent,
   },
   heroTitle: {
     marginTop: 12,
     fontSize: 26,
     lineHeight: 30,
-    fontWeight: '900',
-    color: '#152222',
+    fontWeight: '700',
+    color: colors.text,
   },
   heroSubtitle: {
     marginTop: 8,
     fontSize: 14,
     lineHeight: 21,
-    color: '#677779',
+    color: colors.muted,
   },
   heroStats: {
     flexDirection: 'row',
@@ -336,28 +302,28 @@ const styles = StyleSheet.create({
   heroStatCard: {
     flex: 1,
     padding: 14,
-    borderRadius: 18,
-    backgroundColor: '#fff',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#EEF1F1',
+    borderColor: colors.line,
   },
   heroStatValue: {
     fontSize: 22,
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
   },
   heroStatLabel: {
     marginTop: 4,
     fontSize: 12,
-    color: '#6F8082',
+    color: colors.muted,
   },
   searchWrap: {
     marginTop: 14,
     marginBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5F8F8',
-    borderRadius: 18,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
@@ -367,7 +333,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 15,
-    color: '#172323',
+    color: colors.text,
   },
   sectionRow: {
     flexDirection: 'row',
@@ -377,50 +343,31 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
   },
   sectionMeta: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#7C8C8E',
+    color: colors.muted,
   },
-  filterRow: {
-    flexDirection: 'row',
-    marginBottom: 12,
-  },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#F4F7F7',
-    marginRight: 8,
-  },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  filterChip: { paddingHorizontal: 12, borderRadius: 12, alignItems: 'center' },
   filterChipActive: {
-    backgroundColor: '#DFF6F2',
+    backgroundColor: colors.raised,
   },
   filterChipText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#66787A',
+    color: colors.muted,
   },
   filterChipTextActive: {
-    color: '#006A64',
+    color: colors.accent,
   },
-  threadCard: {
-    marginHorizontal: 16,
-    marginBottom: 10,
-    padding: 14,
-    borderRadius: 22,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#EEF1F1',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
+  threadCard: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderColor: colors.line },
   threadCardUnread: {
-    borderColor: '#CDEDE8',
-    backgroundColor: '#FAFEFE',
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
   },
   avatarWrap: {
     marginRight: 12,
@@ -429,20 +376,20 @@ const styles = StyleSheet.create({
   avatarImage: {
     width: 54,
     height: 54,
-    borderRadius: 27,
+    borderRadius: 12,
   },
   avatarFallback: {
     width: 54,
     height: 54,
-    borderRadius: 27,
-    backgroundColor: '#E4F5F3',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarLetter: {
     fontSize: 20,
-    fontWeight: '900',
-    color: '#008080',
+    fontWeight: '700',
+    color: colors.accent,
   },
   onlineDot: {
     position: 'absolute',
@@ -451,9 +398,9 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: '#00C853',
+    backgroundColor: colors.accent,
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: colors.line,
   },
   threadContent: {
     flex: 1,
@@ -473,26 +420,26 @@ const styles = StyleSheet.create({
     marginRight: 10,
     fontSize: 15,
     fontWeight: '800',
-    color: '#223131',
+    color: colors.text,
   },
   threadNameUnread: {
-    color: '#101818',
+    color: colors.text,
   },
   threadTime: {
     fontSize: 12,
-    color: '#869698',
+    color: colors.muted,
     fontWeight: '700',
   },
   threadTimeUnread: {
-    color: '#006A64',
+    color: colors.accent,
   },
   threadPreview: {
     flex: 1,
     fontSize: 13,
-    color: '#768688',
+    color: colors.muted,
   },
   threadPreviewUnread: {
-    color: '#223131',
+    color: colors.text,
     fontWeight: '700',
   },
   unreadPill: {
@@ -500,12 +447,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: '#EAF7F6',
+    backgroundColor: colors.raised,
   },
   unreadPillText: {
-    color: '#006A64',
-    fontSize: 11,
-    fontWeight: '900',
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: '700',
   },
   center: {
     paddingTop: 80,
@@ -519,26 +466,26 @@ const styles = StyleSheet.create({
   emptyTitle: {
     marginTop: 14,
     fontSize: 22,
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
     textAlign: 'center',
   },
   emptyText: {
     marginTop: 8,
     fontSize: 14,
     lineHeight: 21,
-    color: '#6E7F80',
+    color: colors.muted,
     textAlign: 'center',
   },
   emptyButton: {
     marginTop: 18,
     borderRadius: 999,
-    backgroundColor: '#008080',
+    backgroundColor: colors.accent,
     paddingHorizontal: 18,
     paddingVertical: 11,
   },
   emptyButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontWeight: '800',
     fontSize: 13,
   },

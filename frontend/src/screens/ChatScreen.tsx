@@ -1,21 +1,8 @@
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
-import {
-  ActivityIndicator,
-  AppState,
-  Alert,
-  Clipboard,
-  FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  RefreshControl,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ActivityIndicator, AppState, Alert, Clipboard, FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import { useFocusEffect } from '@react-navigation/native';
@@ -65,6 +52,9 @@ function formatClock(rawDate: string) {
 }
 
 export default function ChatScreen({ route, navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const { otherUserId, otherUsername } = route.params;
   const { userToken, userData } = useAuth();
   const { refreshUnread } = useUnread();
@@ -456,7 +446,7 @@ export default function ChatScreen({ route, navigation }: any) {
               <Ionicons
                 name={item.is_read ? 'checkmark-done' : 'checkmark'}
                 size={14}
-                color={item.is_read ? '#8BE3FF' : 'rgba(255,255,255,0.72)'}
+                color={item.is_read ? colors.accent : 'rgba(255,255,255,0.72)'}
                 style={styles.metaTick}
               />
             ) : null}
@@ -478,7 +468,7 @@ export default function ChatScreen({ route, navigation }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction}>
-          <Ionicons name="chevron-back" size={24} color="#203030" />
+          <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
@@ -489,26 +479,26 @@ export default function ChatScreen({ route, navigation }: any) {
             <Text style={styles.headerTitle}>@{otherUsername}</Text>
             <Text style={styles.headerSubtitle}>
               {socketState === 'live'
-                ? 'Live now'
+                ? 'Connected'
                 : syncing
-                ? 'Syncing thread...'
+                ? 'Updating messages…'
                 : lastSyncedAt
-                  ? `Live thread • ${formatClock(lastSyncedAt.toISOString())}`
+                  ? 'Messages up to date'
                   : socketState === 'connecting'
                     ? 'Connecting...'
-                    : 'Fallback sync'}
+                    : 'Reconnecting…'}
             </Text>
           </View>
         </View>
 
         <TouchableOpacity style={styles.headerAction} onPress={() => fetchMessages('refresh')}>
-          <Ionicons name="refresh" size={20} color="#203030" />
+          <Ionicons name="refresh" size={20} color={colors.text} />
         </TouchableOpacity>
       </View>
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#008080" />
+          <ActivityIndicator size="large" color={colors.accent} />
         </View>
       ) : (
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
@@ -520,11 +510,11 @@ export default function ChatScreen({ route, navigation }: any) {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchMessages('refresh')} />}
             contentContainerStyle={styles.listContent}
             onContentSizeChange={() => { if (scrollOnUpdate.current) flatListRef.current?.scrollToEnd({ animated: true }); }}
-            ListHeaderComponent={hasOlder && messages.length > 0 ? <TouchableOpacity disabled={olderLoading} onPress={loadOlder}><Text style={{ textAlign: 'center', padding: 14, color: '#008080' }}>{olderLoading ? 'Loading history...' : 'Load older messages'}</Text></TouchableOpacity> : null}
+            ListHeaderComponent={hasOlder && messages.length > 0 ? <TouchableOpacity disabled={olderLoading} onPress={loadOlder}><Text style={{ textAlign: 'center', padding: 14, color: colors.accent }}>{olderLoading ? 'Loading history...' : 'Load older messages'}</Text></TouchableOpacity> : null}
             ListEmptyComponent={
               <View style={styles.emptyState}>
                 <Text style={styles.emptyTitle}>Start the thread.</Text>
-                <Text style={styles.emptyText}>Fast messages, replies, reactions, and zero awkward first-step energy.</Text>
+                <Text style={styles.emptyText}>Send a message to start a conversation.</Text>
                 <View style={styles.starterRow}>
                   {QUICK_STARTERS.map((starter) => (
                     <TouchableOpacity key={starter} style={styles.starterChip} onPress={() => setDraft(starter)}>
@@ -547,7 +537,7 @@ export default function ChatScreen({ route, navigation }: any) {
                   </Text>
                 </View>
                 <TouchableOpacity onPress={() => setReplyingTo(null)}>
-                  <Ionicons name="close-circle" size={22} color="#667476" />
+                  <Ionicons name="close-circle" size={22} color={colors.muted} />
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -555,18 +545,19 @@ export default function ChatScreen({ route, navigation }: any) {
             <View style={styles.composer}>
               <TextInput
                 style={styles.input}
-                placeholder="Drop a message..."
-                placeholderTextColor="#8A999B"
+                placeholder="Message…"
+                placeholderTextColor={colors.muted}
                 value={draft}
                 onChangeText={setDraft}
                 multiline
               />
               <TouchableOpacity
+                accessibilityLabel="Send message"
                 onPress={handleSend}
                 style={[styles.sendButton, !draft.trim() && styles.sendButtonDisabled]}
                 disabled={!draft.trim()}
               >
-                <Ionicons name="send" size={18} color="#fff" />
+                <Ionicons name="send" size={18} color={colors.onAccent} />
               </TouchableOpacity>
             </View>
           </View>
@@ -591,31 +582,31 @@ export default function ChatScreen({ route, navigation }: any) {
             <Text style={styles.modalTitle}>Message options</Text>
 
             <TouchableOpacity style={styles.optionRow} onPress={handleReply}>
-              <View style={[styles.optionIconWrap, { backgroundColor: '#EAF7F6' }]}>
-                <Ionicons name="arrow-undo" size={18} color="#008080" />
+              <View style={[styles.optionIconWrap, { backgroundColor: colors.raised }]}>
+                <Ionicons name="arrow-undo" size={18} color={colors.accent} />
               </View>
               <Text style={styles.optionText}>Reply</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.optionRow} onPress={handleCopy}>
-              <View style={[styles.optionIconWrap, { backgroundColor: '#FFF3E8' }]}>
-                <Ionicons name="copy-outline" size={18} color="#FF8A00" />
+              <View style={[styles.optionIconWrap, { backgroundColor: colors.raised }]}>
+                <Ionicons name="copy-outline" size={18} color={colors.danger} />
               </View>
               <Text style={styles.optionText}>Copy text</Text>
             </TouchableOpacity>
 
             {!!selectedMsg && selectedMsg.localStatus === 'failed' ? (
               <TouchableOpacity style={styles.optionRow} onPress={() => handleRetry(selectedMsg)}>
-                <View style={[styles.optionIconWrap, { backgroundColor: '#EEF7FF' }]}>
-                  <Ionicons name="refresh" size={18} color="#2477FF" />
+                <View style={[styles.optionIconWrap, { backgroundColor: colors.raised }]}>
+                  <Ionicons name="refresh" size={18} color={colors.accent} />
                 </View>
                 <Text style={styles.optionText}>Retry send</Text>
               </TouchableOpacity>
             ) : null}
 
             <TouchableOpacity style={styles.optionRow} onPress={handleDelete}>
-              <View style={[styles.optionIconWrap, { backgroundColor: '#FFECEE' }]}>
-                <Ionicons name="trash-outline" size={18} color="#D92D20" />
+              <View style={[styles.optionIconWrap, { backgroundColor: colors.raised }]}>
+                <Ionicons name="trash-outline" size={18} color={colors.danger} />
               </View>
               <Text style={[styles.optionText, styles.optionDanger]}>Delete for me</Text>
             </TouchableOpacity>
@@ -626,11 +617,11 @@ export default function ChatScreen({ route, navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
-    paddingTop: Platform.OS === 'android' ? 36 : 0,
+    backgroundColor: colors.surface,
+    paddingTop: 0,
   },
   flex: {
     flex: 1,
@@ -647,13 +638,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#EDF0F0',
+    borderBottomColor: colors.line,
   },
   headerAction: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F5F8F8',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -666,15 +657,15 @@ const styles = StyleSheet.create({
   headerAvatar: {
     width: 42,
     height: 42,
-    borderRadius: 21,
-    backgroundColor: '#E4F5F3',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
   headerAvatarText: {
-    color: '#008080',
-    fontWeight: '900',
+    color: colors.accent,
+    fontWeight: '700',
     fontSize: 16,
   },
   headerCopy: {
@@ -682,13 +673,13 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 16,
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
   },
   headerSubtitle: {
     marginTop: 3,
     fontSize: 12,
-    color: '#708082',
+    color: colors.muted,
     fontWeight: '700',
   },
   listContent: {
@@ -704,12 +695,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
-    backgroundColor: '#F4F7F7',
+    backgroundColor: colors.raised,
   },
   dayPillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#6D7C7D',
+    color: colors.muted,
   },
   messageRow: {
     marginBottom: 10,
@@ -727,15 +718,15 @@ const styles = StyleSheet.create({
     maxWidth: '80%',
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 24,
+    borderRadius: 12,
     position: 'relative',
   },
   messageBubbleMe: {
-    backgroundColor: '#008080',
+    backgroundColor: colors.accent,
     borderBottomRightRadius: 8,
   },
   messageBubbleThem: {
-    backgroundColor: '#F3F5F5',
+    backgroundColor: colors.raised,
     borderBottomLeftRadius: 8,
   },
   messageBubbleMeTight: {
@@ -752,8 +743,8 @@ const styles = StyleSheet.create({
   },
   messageBubbleFailed: {
     borderWidth: 1,
-    borderColor: '#F5B5AE',
-    backgroundColor: '#FFF5F4',
+    borderColor: colors.line,
+    backgroundColor: colors.raised,
   },
   replyPreview: {
     marginBottom: 8,
@@ -765,24 +756,24 @@ const styles = StyleSheet.create({
     borderLeftColor: 'rgba(255,255,255,0.6)',
   },
   replyName: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#244244',
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.text,
     marginBottom: 3,
   },
   replyText: {
     fontSize: 12,
-    color: '#5C6E6F',
+    color: colors.muted,
   },
   messageText: {
     fontSize: 16,
     lineHeight: 22,
   },
   messageTextMe: {
-    color: '#fff',
+    color: colors.onAccent,
   },
   messageTextThem: {
-    color: '#1A2727',
+    color: colors.text,
   },
   metaRow: {
     flexDirection: 'row',
@@ -791,8 +782,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   metaText: {
-    fontSize: 11,
-    color: '#6D7C7D',
+    fontSize: 12,
+    color: colors.muted,
     fontWeight: '700',
   },
   metaTextMe: {
@@ -803,19 +794,19 @@ const styles = StyleSheet.create({
   },
   failedText: {
     marginRight: 8,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#D92D20',
+    color: colors.danger,
   },
   reactionBadge: {
     position: 'absolute',
     bottom: -10,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderRadius: 999,
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderWidth: 1,
-    borderColor: '#EEF0F0',
+    borderColor: colors.line,
   },
   reactionBadgeMe: {
     left: -2,
@@ -829,9 +820,9 @@ const styles = StyleSheet.create({
   seenText: {
     marginTop: 6,
     marginRight: 6,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#6F8082',
+    color: colors.muted,
   },
   emptyState: {
     alignItems: 'center',
@@ -840,14 +831,14 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 24,
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
   },
   emptyText: {
     marginTop: 8,
     fontSize: 14,
     lineHeight: 21,
-    color: '#6A797A',
+    color: colors.muted,
     textAlign: 'center',
   },
   starterRow: {
@@ -857,7 +848,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   starterChip: {
-    backgroundColor: '#F4F7F7',
+    backgroundColor: colors.raised,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -866,7 +857,7 @@ const styles = StyleSheet.create({
   },
   starterText: {
     fontSize: 12,
-    color: '#385152',
+    color: colors.text,
     fontWeight: '700',
   },
   footer: {
@@ -874,14 +865,14 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: Platform.OS === 'ios' ? 18 : 12,
     borderTopWidth: 1,
-    borderTopColor: '#EEF1F1',
-    backgroundColor: '#fff',
+    borderTopColor: colors.line,
+    backgroundColor: colors.surface,
   },
   replyBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F7FAFA',
-    borderRadius: 18,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 10,
@@ -890,27 +881,27 @@ const styles = StyleSheet.create({
     width: 3,
     height: 30,
     borderRadius: 999,
-    backgroundColor: '#008080',
+    backgroundColor: colors.accent,
     marginRight: 10,
   },
   replyBarCopy: {
     flex: 1,
   },
   replyBarLabel: {
-    fontSize: 11,
-    color: '#008080',
-    fontWeight: '900',
+    fontSize: 12,
+    color: colors.accent,
+    fontWeight: '700',
   },
   replyBarText: {
     marginTop: 4,
     fontSize: 13,
-    color: '#506162',
+    color: colors.muted,
   },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    backgroundColor: '#F4F7F7',
-    borderRadius: 24,
+    backgroundColor: colors.raised,
+    borderRadius: 12,
     paddingLeft: 16,
     paddingRight: 8,
     paddingVertical: 8,
@@ -918,7 +909,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
-    color: '#142121',
+    color: colors.text,
     maxHeight: 108,
     paddingTop: 8,
     paddingBottom: 8,
@@ -926,8 +917,8 @@ const styles = StyleSheet.create({
   sendButton: {
     width: 42,
     height: 42,
-    borderRadius: 21,
-    backgroundColor: '#008080',
+    borderRadius: 12,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 10,
@@ -941,7 +932,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.3)',
   },
   modalContent: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
@@ -952,7 +943,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 4,
     borderRadius: 999,
-    backgroundColor: '#DADDDD',
+    backgroundColor: colors.raised,
     alignSelf: 'center',
     marginBottom: 18,
   },
@@ -964,8 +955,8 @@ const styles = StyleSheet.create({
   emojiButton: {
     width: 46,
     height: 46,
-    borderRadius: 23,
-    backgroundColor: '#F5F8F8',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -974,8 +965,8 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 17,
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
     marginBottom: 14,
   },
   optionRow: {
@@ -986,7 +977,7 @@ const styles = StyleSheet.create({
   optionIconWrap: {
     width: 42,
     height: 42,
-    borderRadius: 21,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
@@ -994,9 +985,9 @@ const styles = StyleSheet.create({
   optionText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#172323',
+    color: colors.text,
   },
   optionDanger: {
-    color: '#D92D20',
+    color: colors.danger,
   },
 });

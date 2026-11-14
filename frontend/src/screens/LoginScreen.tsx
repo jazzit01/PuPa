@@ -1,8 +1,8 @@
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useState } from 'react';
-import {
-  StyleSheet, Text, View, TextInput, TouchableOpacity,
-  KeyboardAvoidingView, Platform, Alert, ActivityIndicator
-} from 'react-native';
+import { ScrollView, StyleSheet, View, KeyboardAvoidingView, Platform, Alert, ActivityIndicator } from 'react-native';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
@@ -13,6 +13,9 @@ interface Props {
 }
 
 export default function LoginScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -77,11 +80,11 @@ export default function LoginScreen({ navigation }: Props) {
   };
 
   return (
-    <KeyboardAvoidingView
+    <SafeAreaView><KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={styles.container}
     >
-      <View style={styles.formContainer}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 24 }}><View style={styles.formContainer}>
         <Text style={styles.logo}>WSON</Text>
         <Text style={styles.subtitle}>Your campus. What's on.</Text>
 
@@ -89,8 +92,8 @@ export default function LoginScreen({ navigation }: Props) {
           <Text style={styles.label}>Username or Email</Text>
           <TextInput
             style={styles.input}
-            placeholder="Username or email"
-            placeholderTextColor="#999"
+            placeholder="Username or email" autoComplete="username"
+            placeholderTextColor={colors.muted}
             value={identifier}
             onChangeText={setIdentifier}
             autoCapitalize="none"
@@ -102,10 +105,10 @@ export default function LoginScreen({ navigation }: Props) {
           <TextInput
             style={styles.input}
             placeholder="Password"
-            placeholderTextColor="#999"
+            placeholderTextColor={colors.muted}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
+            autoComplete="current-password" secureTextEntry
           />
         </View>
 
@@ -113,14 +116,14 @@ export default function LoginScreen({ navigation }: Props) {
           onPress={() => navigation.navigate('ForgotPassword')} // Assuming you have this screen, or remove if not
           style={{ alignSelf: 'flex-end', marginBottom: 20 }}
         >
-          <Text style={{ color: '#008080', fontWeight: '600' }}>
+          <Text style={{ color: colors.accent, fontWeight: '600' }}>
             Forgot password?
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.onAccent} />
           ) : (
             <Text style={styles.buttonText}>Sign in</Text>
           )}
@@ -129,23 +132,24 @@ export default function LoginScreen({ navigation }: Props) {
         {/* Fix: Use navigation.navigate instead of onNavigate */}
         <TouchableOpacity onPress={() => navigation.navigate('Signup')} style={{ marginTop: 20 }}>
           <Text style={styles.footerText}>
-            New here? <Text style={{color: '#008080', fontWeight: 'bold'}}>Join the vibe</Text>
+            New here? <Text style={{color: colors.accent, fontWeight: 'bold'}}>Create an account</Text>
           </Text>
         </TouchableOpacity>
       </View>
-    </KeyboardAvoidingView>
+      </ScrollView>
+    </KeyboardAvoidingView></SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', justifyContent: 'center', padding: 20 },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface, justifyContent: 'center', padding: 20 },
   formContainer: { width: '100%', maxWidth: 400, alignSelf: 'center' },
-  logo: { fontSize: 40, fontWeight: 'bold', color: '#008080', textAlign: 'center', marginBottom: 5 },
-  subtitle: { fontSize: 16, color: '#666', textAlign: 'center', marginBottom: 40 },
+  logo: { fontSize: 28, fontWeight: '700', color: colors.accent, marginBottom: 8 },
+  subtitle: { fontSize: 18, lineHeight: 26, color: colors.muted, marginBottom: 32 },
   inputContainer: { marginBottom: 20 },
-  label: { fontSize: 14, color: '#333', marginBottom: 8, fontWeight: '600' },
-  input: { backgroundColor: '#F5F5F5', borderRadius: 12, padding: 15, fontSize: 16, borderWidth: 1, borderColor: '#E0E0E0' },
-  button: { backgroundColor: '#008080', padding: 18, borderRadius: 30, alignItems: 'center', marginTop: 10, shadowColor: '#008080', shadowOpacity: 0.3, shadowOffset: { width: 0, height: 4 }, shadowRadius: 10, elevation: 5 },
-  buttonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
-  footerText: { textAlign: 'center', color: '#888', fontSize: 16 },
+  label: { fontSize: 14, color: colors.text, marginBottom: 8, fontWeight: '600' },
+  input: { backgroundColor: colors.surface, borderRadius: 12, padding: 15, fontSize: 16, borderWidth: 1, borderColor: colors.line },
+  button: { backgroundColor: colors.accent, padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 8 },
+  buttonText: { color: colors.onAccent, fontSize: 16, fontWeight: '600' },
+  footerText: { textAlign: 'center', color: colors.muted, fontSize: 16 },
 });

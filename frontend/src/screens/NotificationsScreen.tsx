@@ -1,16 +1,9 @@
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
 import Image from '../components/MediaImage';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Platform,
-  RefreshControl,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
 import { useFocusEffect } from '@react-navigation/native';
@@ -42,6 +35,9 @@ function getSectionLabel(rawDate: string) {
 }
 
 export default function NotificationsScreen({ navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const { userToken } = useAuth();
   const { refreshUnread } = useUnread();
 
@@ -166,10 +162,10 @@ export default function NotificationsScreen({ navigation }: any) {
   );
 
   const getAccent = (type: string) => {
-    if (type === 'like') return { bg: '#FFF1F5', icon: 'heart', color: '#E91E63' };
-    if (type === 'comment' || type === 'community_reply') return { bg: '#EAF7F6', icon: 'chatbubble', color: '#008080' };
-    if (type === 'follow' || type === 'follow_request') return { bg: '#EEF4FF', icon: 'person-add', color: '#2477FF' };
-    return { bg: '#F5F7F7', icon: 'notifications', color: '#66787A' };
+    if (type === 'like') return { bg: colors.muted, icon: 'heart', color: colors.danger };
+    if (type === 'comment' || type === 'community_reply') return { bg: colors.muted, icon: 'chatbubble', color: colors.accent };
+    if (type === 'follow' || type === 'follow_request') return { bg: colors.muted, icon: 'person-add', color: colors.accent };
+    return { bg: colors.onAccent, icon: 'notifications', color: colors.muted };
   };
 
   const getMessage = (item: any) => {
@@ -229,7 +225,7 @@ export default function NotificationsScreen({ navigation }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction}>
-          <Ionicons name="arrow-back" size={22} color="#223131" />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Activity</Text>
         <TouchableOpacity onPress={handleMarkAllRead} style={styles.markAllButton}>
@@ -245,31 +241,11 @@ export default function NotificationsScreen({ navigation }: any) {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.topSection}>
-            {error && (
-              <View accessibilityRole="alert" style={styles.heroCard}>
-                <Text style={styles.emptyText}>{error}</Text>
-                <TouchableOpacity accessibilityRole="button" onPress={() => fetchNotifications('refresh')} style={styles.markAllButton}>
-                  <Text style={styles.markAllText}>Retry</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-            <View style={styles.heroCard}>
-              <View style={styles.heroBadge}>
-                <Text style={styles.heroBadgeText}>Activity</Text>
-              </View>
-              <Text style={styles.heroTitle}>Everything that moved around you.</Text>
-              <Text style={styles.heroSubtitle}>Likes, follows, comments, and the signals worth checking first.</Text>
-              <View style={styles.heroStats}>
-                <View style={styles.heroStatCard}>
-                  <Text style={styles.heroStatValue}>{notifications.length}</Text>
-                  <Text style={styles.heroStatLabel}>Total</Text>
-                </View>
-                <View style={styles.heroStatCard}>
-                  <Text style={styles.heroStatValue}>{unreadCount}</Text>
-                  <Text style={styles.heroStatLabel}>Unread</Text>
-                </View>
-              </View>
-            </View>
+            {error && <View accessibilityRole="alert" style={{ paddingVertical: 12 }}>
+              <Text style={styles.emptyText}>{error}</Text>
+              <TouchableOpacity accessibilityLabel="Retry" onPress={() => fetchNotifications('refresh')}><Text style={styles.markAllText}>Retry</Text></TouchableOpacity>
+            </View>}
+
 
             <View style={styles.filterRow}>
               {[
@@ -295,11 +271,11 @@ export default function NotificationsScreen({ navigation }: any) {
         ListEmptyComponent={
           loading || refreshing ? (
             <View style={styles.center}>
-              <ActivityIndicator size="large" color="#008080" />
+              <ActivityIndicator size="large" color={colors.accent} />
             </View>
           ) : error ? null : (
             <View style={styles.emptyState}>
-              <Ionicons name="sparkles-outline" size={40} color="#A7B1B2" />
+              <Ionicons name="sparkles-outline" size={40} color={colors.muted} />
               <Text style={styles.emptyTitle}>No activity here yet.</Text>
               <Text style={styles.emptyText}>
                 {filter === 'all'
@@ -314,60 +290,45 @@ export default function NotificationsScreen({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    paddingTop: Platform.OS === 'android' ? 34 : 0,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EDF0F0',
-  },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, paddingHorizontal: 8, borderBottomWidth: 1, borderColor: colors.line },
   headerAction: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F5F8F8',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
   },
   markAllButton: {
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
   markAllText: {
-    color: '#008080',
+    color: colors.accent,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   listContent: {
     paddingBottom: 28,
   },
-  topSection: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-  },
+  topSection: { paddingHorizontal: 16, paddingVertical: 8 },
   heroCard: {
     padding: 18,
-    borderRadius: 26,
-    backgroundColor: '#FCFCFC',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
+    borderColor: colors.line,
   },
   heroBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#F0FBFB',
+    backgroundColor: colors.raised,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -375,20 +336,20 @@ const styles = StyleSheet.create({
   heroBadgeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#006A64',
+    color: colors.accent,
   },
   heroTitle: {
     marginTop: 12,
     fontSize: 26,
     lineHeight: 30,
-    fontWeight: '900',
-    color: '#152222',
+    fontWeight: '700',
+    color: colors.text,
   },
   heroSubtitle: {
     marginTop: 8,
     fontSize: 14,
     lineHeight: 21,
-    color: '#677779',
+    color: colors.muted,
   },
   heroStats: {
     flexDirection: 'row',
@@ -398,45 +359,33 @@ const styles = StyleSheet.create({
   heroStatCard: {
     flex: 1,
     padding: 14,
-    borderRadius: 18,
-    backgroundColor: '#fff',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#EEF1F1',
+    borderColor: colors.line,
   },
   heroStatValue: {
     fontSize: 22,
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
   },
   heroStatLabel: {
     marginTop: 4,
     fontSize: 12,
-    color: '#6F8082',
+    color: colors.muted,
   },
-  filterRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginTop: 14,
-    marginBottom: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#F4F7F7',
-    marginRight: 8,
-    marginBottom: 8,
-  },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  filterChip: { paddingHorizontal: 12, borderRadius: 12, alignItems: 'center' },
   filterChipActive: {
-    backgroundColor: '#DFF6F2',
+    backgroundColor: colors.raised,
   },
   filterChipText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#6B7C7D',
+    color: colors.muted,
   },
   filterChipTextActive: {
-    color: '#006A64',
+    color: colors.accent,
   },
   sectionHeader: {
     paddingHorizontal: 20,
@@ -445,26 +394,13 @@ const styles = StyleSheet.create({
   },
   sectionHeaderText: {
     fontSize: 13,
-    fontWeight: '900',
-    color: '#6D7C7D',
+    fontWeight: '700',
+    color: colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  card: {
-    marginHorizontal: 16,
-    marginBottom: 10,
-    padding: 14,
-    borderRadius: 22,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#EEF1F1',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  cardUnread: {
-    backgroundColor: '#FBFEFE',
-    borderColor: '#D4EFEB',
-  },
+  card: { padding: 16, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  cardUnread: { backgroundColor: colors.raised },
   avatarWrap: {
     marginRight: 12,
     position: 'relative',
@@ -472,8 +408,8 @@ const styles = StyleSheet.create({
   avatar: {
     width: 52,
     height: 52,
-    borderRadius: 26,
-    backgroundColor: '#EEF1F1',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
   },
   iconBadge: {
     position: 'absolute',
@@ -485,7 +421,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: colors.line,
   },
   content: {
     flex: 1,
@@ -493,16 +429,16 @@ const styles = StyleSheet.create({
   bodyText: {
     fontSize: 14,
     lineHeight: 20,
-    color: '#304445',
+    color: colors.text,
   },
   username: {
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
   },
   time: {
     marginTop: 6,
     fontSize: 12,
-    color: '#7C8C8E',
+    color: colors.muted,
     fontWeight: '700',
   },
   preview: {
@@ -515,7 +451,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#008080',
+    backgroundColor: colors.accent,
     marginLeft: 10,
   },
   center: {
@@ -530,15 +466,15 @@ const styles = StyleSheet.create({
   emptyTitle: {
     marginTop: 14,
     fontSize: 22,
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
     textAlign: 'center',
   },
   emptyText: {
     marginTop: 8,
     fontSize: 14,
     lineHeight: 21,
-    color: '#6E7F80',
+    color: colors.muted,
     textAlign: 'center',
   },
 });

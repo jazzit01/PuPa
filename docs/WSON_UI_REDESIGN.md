@@ -35,3 +35,9 @@ Home, shared PostCard/CampusHighlights/TrendingPill, composer, Explore, own/othe
 Composer content scrolls inside keyboard avoidance, text is primary, empty/video-only publish states are corrected, and the media picker no longer forces a 4:3 edit. ContentImage reads loaded media dimensions and contains the original, including portrait/landscape previews; protected media authorization is retained. Avatar editing remains an explicit separate choice.
 
 Validation: TypeScript and the real Expo/API Activity browser regression passed after migration; token contrast/media tests passed in stage 1. No physical-device claim. Narrow viewport and broader flow assertions follow in stage 5.
+
+## Stage 3 implementation
+
+Activity and Inbox now begin with compact filters/search, not promotional statistics. Activity's error/Retry state and confirmed read writes remain intact; Inbox adds persistent retry feedback rather than presenting failures as an empty mailbox. Chat uses themed readable bubbles, a named send action and truthful connection feedback. Login is scrollable/keyboard-safe, with autofill hints; signup and recovery use shared safe areas/inputs. Settings has local-only System/Light/Dark appearance controls and no marketing hero.
+
+Changed Notifications, Inbox, Chat, Login, Signup, ForgotPassword, Settings and the shared AppearanceControl. TypeScript, all 20 client/build tests and the actual Expo/API Activity browser regression passed. Notification endpoints and message reconciliation/sending contracts are unchanged.

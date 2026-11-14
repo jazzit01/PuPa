@@ -24,7 +24,7 @@ Existing checks: 18 Node client/build tests, TypeScript, Android Hermes export, 
 4. Community, business, safety, maps/topic/detail flows; consistent typography, spacing, touch targets and appearance controls.
 5. Interaction/viewport/contrast/media regressions, existing backend/client checks and Android export; document limits and commits.
 
-Brand: WSON's approved violet artwork informs a restrained violet accent; no external product logos or exact layouts are used. Preserve all actions and data; remove decorative presentation, not capabilities.
+Brand correction after physical Android review: the violet substitution was reverted to the exact original teal palette. `WSON_BRAND.md` and frozen tokens are authoritative for all future UX work. Preserve approved artwork, actions and data.
 
 Notification diagnosis is already fixed in 1c6aa75: slashless list requests redirected to HTTP behind Render, blocked by Android, while the count endpoint worked. Both authenticated list routes, canonical client URL, recipient/self/read tests and actual Activity regression are retained and rerun.
 
@@ -76,3 +76,7 @@ Checks: 86 SQLite backend tests passed (two PostgreSQL-only skips); all 88 backe
 Install the next standalone staging APK from the unchanged GitHub Actions process. Check real Android keyboard/insets/font scaling/TalkBack, system light/dark changes, gallery/camera permissions, portrait/landscape media and playback, native map tiles when configured, background/reconnect delivery and normal account switching. Browser messaging checks exercised HTTP fallback because the local smoke server lacks an optional WebSocket transport; backend socket regression tests passed separately. No physical phone/emulator acceptance, completed live APK, exhaustive screenshot coverage of every state, or new production deployment is claimed.
 
 Completed stage commits: `33a02e0` design system; `d53d69a` feed/composer/discovery/profiles; `bdb2857` messaging/activity/accounts; `fe83ca1` remaining flows. This validation commit completes the repository work; live APK/device review remains the next acceptance step.
+
+## Physical Android review corrections
+
+Restored and locked the original teal/pink/unread-red brand values from pre-redesign history, preserving layout and typography. Home no longer renders or fetches CampusHighlights; Explore/Community retains campus/local flows. Category text chips are replaced with shared accessible 16px outline icons across post authors/reposts, profiles, comments, search/discovery, community authors/replies, follows and messaging identity rows. Category metadata uses existing authorized profile reads only where serializers omit it; verification remains a separate server-controlled checkmark. See WSON_BRAND.md for the exact palette, category definitions and cache behavior.

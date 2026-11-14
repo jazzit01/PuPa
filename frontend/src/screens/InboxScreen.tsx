@@ -1,3 +1,4 @@
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
@@ -128,7 +129,7 @@ export default function InboxScreen({ navigation }: any) {
           <View style={styles.threadTopRow}>
             <Text style={[styles.threadName, isUnread && styles.threadNameUnread]} numberOfLines={1}>
               {item.full_name || `@${item.username}`}
-            </Text>
+            </Text><AccountCategoryIcon userId={item.other_user_id} />
             <Text style={[styles.threadTime, isUnread && styles.threadTimeUnread]}>{timeAgo(item.timestamp)}</Text>
           </View>
 
@@ -171,7 +172,7 @@ export default function InboxScreen({ navigation }: any) {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.topSection}>
-            {error && <View accessibilityRole="alert"><Text>Could not update messages.</Text><TouchableOpacity onPress={() => fetchInbox('refresh')}><Text style={{ color: colors.accent }}>Retry</Text></TouchableOpacity></View>}
+            {error && <View accessibilityRole="alert"><Text>Could not update messages.</Text><TouchableOpacity onPress={() => fetchInbox('refresh')}><Text style={{ color: colors.link }}>Retry</Text></TouchableOpacity></View>}
 
             <View style={styles.searchWrap}>
               <Ionicons name="search" size={18} color={colors.muted} style={styles.searchIcon} />
@@ -306,7 +307,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     color: colors.muted,
   },
   filterChipTextActive: {
-    color: colors.accent,
+    color: colors.link,
   },
   threadCard: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderColor: colors.line },
   threadCardUnread: {
@@ -333,7 +334,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   avatarLetter: {
     fontSize: 20,
     fontWeight: '700',
-    color: colors.accent,
+    color: colors.link,
   },
   onlineDot: {
     position: 'absolute',
@@ -375,7 +376,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     fontWeight: '700',
   },
   threadTimeUnread: {
-    color: colors.accent,
+    color: colors.link,
   },
   threadPreview: {
     flex: 1,
@@ -394,7 +395,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.raised,
   },
   unreadPillText: {
-    color: colors.accent,
+    color: colors.link,
     fontSize: 12,
     fontWeight: '700',
   },

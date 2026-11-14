@@ -50,7 +50,7 @@ def main():
         with SessionLocal() as db:
             for name in ['recipient', 'sender', 'business']:
                 db.add(User(username=name, email=f'{name}@example.com', full_name=name,
-                            dob=date(2000, 1, 1), gender='Other', user_type='partner' if name == 'business' else 'normal', onboarding_complete=True,
+                            dob=date(2000, 1, 1), gender='Other', user_type='partner' if name == 'business' else 'normal', partner_details='Category: Food & Cafe' if name == 'business' else None, onboarding_complete=True,
                             password_hash=get_password_hash('BrowserTest123')))
             db.commit()
         processes = []
@@ -86,6 +86,8 @@ def main():
                 request(f'/posts/{post}/comment', sender, {'content': 'Hello from another account'})
                 from ui_redesign_checks import prepare_ui_fixtures, run_redesign_checks, run_account_checks
                 media_url = prepare_ui_fixtures(request, recipient, api_url)
+                business = request('/auth/token', data={'username': 'business', 'password': 'BrowserTest123'}, form=True)['access_token']
+                request('/posts/', business, {'content': 'Business category icon regression'})
                 from playwright.sync_api import sync_playwright, expect
                 with sync_playwright() as playwright:
                     executable = os.getenv('WSON_CHROMIUM_PATH') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').is_file() else None)

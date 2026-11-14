@@ -163,9 +163,9 @@ export default function NotificationsScreen({ navigation }: any) {
   );
 
   const getAccent = (type: string) => {
-    if (type === 'like') return { bg: colors.muted, icon: 'heart', color: colors.danger };
-    if (type === 'comment' || type === 'community_reply') return { bg: colors.muted, icon: 'chatbubble', color: colors.accent };
-    if (type === 'follow' || type === 'follow_request') return { bg: colors.muted, icon: 'person-add', color: colors.accent };
+    if (type === 'like') return { bg: colors.raised, icon: 'heart', color: colors.reaction };
+    if (type === 'comment' || type === 'community_reply') return { bg: colors.muted, icon: 'chatbubble', color: colors.link };
+    if (type === 'follow' || type === 'follow_request') return { bg: colors.muted, icon: 'person-add', color: colors.link };
     return { bg: colors.onAccent, icon: 'notifications', color: colors.muted };
   };
 
@@ -306,7 +306,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     paddingVertical: 8,
   },
   markAllText: {
-    color: colors.accent,
+    color: colors.link,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -325,7 +325,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     color: colors.muted,
   },
   filterChipTextActive: {
-    color: colors.accent,
+    color: colors.link,
   },
   sectionHeader: {
     paddingHorizontal: 16,

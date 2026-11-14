@@ -1,3 +1,5 @@
+import { accountDescription } from '../identity/categories';
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { StateView } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -342,7 +344,7 @@ export default function ExploreScreen() {
         username={post.owner.username}
         fullName={post.owner.full_name}
         ownerImage={post.owner.profile_image_url}
-        userType={post.owner.user_type}
+        ownerId={post.owner.id} userType={post.owner.user_type}
         collegeName={post.owner.college_name}
         isVerified={!!post.owner.is_verified_partner}
         highlightReason={
@@ -394,9 +396,7 @@ export default function ExploreScreen() {
         source={{ uri: item.profile_image_url ? `${API_URL}${item.profile_image_url}` : 'https://via.placeholder.com/60' }}
         style={styles.userAvatar}
       />
-      <Text style={styles.userCardName} numberOfLines={1}>
-        @{item.username}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.userCardName} numberOfLines={1}>@{item.username}</Text><AccountCategoryIcon userId={item.id} userType="normal" /></View>
       <Text style={styles.userCardMeta} numberOfLines={1}>
         {item.college_name || item.full_name || 'WSON member'}
       </Text>
@@ -423,13 +423,11 @@ export default function ExploreScreen() {
           source={{ uri: item.profile_image_url ? `${API_URL}${item.profile_image_url}` : 'https://via.placeholder.com/60' }}
           style={styles.businessAvatar}
         />
-        {(item.is_verified_partner) && <BadgeCheck size={16} color={colors.accent} strokeWidth={2.4} />}
+        {(item.is_verified_partner) && <View accessible accessibilityRole="image" accessibilityLabel="Verified account"><BadgeCheck size={16} color={colors.accent} strokeWidth={2.4} /></View>}
       </View>
-      <Text style={styles.businessName} numberOfLines={1}>
-        @{item.username}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.businessName} numberOfLines={1}>@{item.username}</Text><AccountCategoryIcon userId={item.id} userType="partner" details={item.partner_details} /></View>
       <Text style={styles.businessMeta} numberOfLines={2}>
-        {item.partner_details || item.full_name || 'Business account for students'}
+        {accountDescription(item.partner_details) || item.full_name || ''}
       </Text>
       <View style={styles.businessActionRow}>
         <View style={styles.businessTag}>
@@ -526,15 +524,15 @@ export default function ExploreScreen() {
       />
       <View style={styles.searchBody}>
         <View style={styles.searchTitleRow}>
-          <Text style={styles.searchName}>@{item.username}</Text>
+          <Text style={styles.searchName}>@{item.username}</Text><AccountCategoryIcon userId={item.id} userType={type === 'businesses' ? 'partner' : 'normal'} details={item.partner_details} />
           {type === 'businesses' && (item.is_verified_partner) && (
-            <BadgeCheck size={14} color={colors.accent} strokeWidth={2.4} />
+            <View accessible accessibilityRole="image" accessibilityLabel="Verified account"><BadgeCheck size={14} color={colors.accent} strokeWidth={2.4} /></View>
           )}
         </View>
         <Text style={styles.searchMeta} numberOfLines={1}>
           {type === 'businesses'
-            ? item.partner_details || item.full_name || 'Business account'
-            : item.college_name || item.full_name || 'Student account'}
+            ? accountDescription(item.partner_details) || item.full_name || ''
+            : item.college_name || item.full_name || ''}
         </Text>
       </View>
     </TouchableOpacity>
@@ -570,7 +568,7 @@ export default function ExploreScreen() {
         </View>
       </View>
 
-      <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Community', { q: query.trim() })} style={{ padding: 16, marginHorizontal: 16, borderRadius: 14, backgroundColor: colors.raised }}><Text style={{ color: colors.accent, fontWeight: '800' }}>Campus & local → Discussions, projects, events and offers</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Community', { q: query.trim() })} style={{ padding: 16, marginHorizontal: 16, borderRadius: 14, backgroundColor: colors.raised }}><Text style={{ color: colors.link, fontWeight: '800' }}>Campus & local → Discussions, projects, events and offers</Text></TouchableOpacity>
       {searchError && <StateView title="Could not search" message="Check your connection and try again." retry={() => handleSearch(query)} />}
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -832,7 +830,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   userCardMeta: { marginTop: 4, fontSize: 12, color: colors.muted, textAlign: 'center' },
   cardActionRow: { marginTop: 12, width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   userChip: { backgroundColor: colors.raised, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  userChipText: { color: colors.accent, fontSize: 12, fontWeight: '800' },
+  userChipText: { color: colors.link, fontSize: 12, fontWeight: '800' },
   followChip: { backgroundColor: colors.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   followChipText: { color: colors.onAccent, fontSize: 12, fontWeight: '800' },
 
@@ -893,7 +891,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.accent,
   },
   topicFollowButtonText: {
-    color: colors.accent,
+    color: colors.link,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -919,7 +917,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   businessMeta: { marginTop: 6, fontSize: 12, lineHeight: 18, color: colors.muted, minHeight: 36 },
   businessActionRow: { marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   businessTag: { alignSelf: 'flex-start', backgroundColor: colors.raised, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
-  businessTagText: { color: colors.accent, fontSize: 12, fontWeight: '800' },
+  businessTagText: { color: colors.link, fontSize: 12, fontWeight: '800' },
 
   searchRow: {
     flexDirection: 'row',
@@ -983,7 +981,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  sectionTagText: { marginLeft: 6, fontSize: 12, fontWeight: '800', color: colors.accent },
+  sectionTagText: { marginLeft: 6, fontSize: 12, fontWeight: '800', color: colors.link },
 
   loadingBlock: { paddingVertical: 30, justifyContent: 'center', alignItems: 'center' },
   searchHubCard: {

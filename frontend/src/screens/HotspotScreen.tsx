@@ -393,7 +393,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   headerBadgeText: {
     marginLeft: 6,
-    color: colors.accent,
+    color: colors.link,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -572,7 +572,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   secondaryButtonText: {
     marginLeft: 6,
-    color: colors.accent,
+    color: colors.link,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -640,7 +640,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   liveBadgeText: {
     marginLeft: 5,
-    color: colors.accent,
+    color: colors.link,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -710,7 +710,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     fontWeight: '700',
   },
   cardCta: {
-    color: colors.accent,
+    color: colors.link,
     fontSize: 12,
     fontWeight: '700',
   },

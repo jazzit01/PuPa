@@ -8,7 +8,7 @@ const icons: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { H
 export default function TabNavigator() {
   const { colors } = useTheme();
   return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarHideOnKeyboard: true, tabBarShowLabel: true,
-    tabBarAccessibilityLabel: route.name, tabBarActiveTintColor: colors.accent, tabBarInactiveTintColor: colors.muted,
+    tabBarAccessibilityLabel: route.name, tabBarActiveTintColor: colors.link, tabBarInactiveTintColor: colors.muted,
     tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
     tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, elevation: 0, paddingTop: 6, minHeight: 64 },
     tabBarIcon: ({ color }) => <Ionicons name={icons[route.name]} color={color} size={24} />,

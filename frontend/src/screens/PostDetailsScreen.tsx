@@ -1,3 +1,4 @@
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TextInput, TouchableOpacity, SafeAreaView } from '../design/primitives';
@@ -217,7 +218,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             username={post.owner?.username || "User"}
             fullName={post.owner?.full_name}
             ownerImage={post.owner?.profile_image_url}
-            userType={post.owner?.user_type}
+            ownerId={post.owner?.id} userType={post.owner?.user_type}
             collegeName={post.owner?.college_name}
             isVerified={!!post.owner?.is_verified_partner}
             highlightReason={
@@ -291,10 +292,10 @@ export default function PostDetailsScreen({ route, navigation }: any) {
               <View style={styles.commentBubble}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: 'center' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={styles.commentUser}>@{item.username}</Text>
+                    <Text style={styles.commentUser}>@{item.username}</Text><AccountCategoryIcon userId={item.user_id} />
                     {isOwner && (
                       <View style={{ backgroundColor: colors.raised, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, marginLeft: 6 }}>
-                        <Text style={{ fontSize: 12, color: colors.accent, fontWeight: 'bold' }}>Author</Text>
+                        <Text style={{ fontSize: 12, color: colors.link, fontWeight: 'bold' }}>Author</Text>
                       </View>
                     )}
                   </View>
@@ -404,7 +405,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: 'bold', color: colors.muted },
   commentItem: { flexDirection: 'row', paddingHorizontal: 15, marginBottom: 15 },
   avatarSmall: { width: 32, height: 32, borderRadius: 999, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center', marginRight: 10 },
-  avatarTextSmall: { fontSize: 12, fontWeight: 'bold', color: colors.accent },
+  avatarTextSmall: { fontSize: 12, fontWeight: 'bold', color: colors.link },
   commentBubble: { backgroundColor: colors.raised, padding: 12, borderRadius: 15, flex: 1, borderTopLeftRadius: 2 },
   commentUser: { fontWeight: 'bold', fontSize: 13, marginBottom: 2, color: colors.text },
   commentTime: { fontSize: 12, color: colors.muted },

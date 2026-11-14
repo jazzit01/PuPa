@@ -193,6 +193,6 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     marginLeft: 5,
     fontSize: 12,
     fontWeight: '800',
-    color: colors.accent,
+    color: colors.link,
   },
 });

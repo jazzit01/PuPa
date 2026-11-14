@@ -1,3 +1,4 @@
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
@@ -476,7 +477,7 @@ export default function ChatScreen({ route, navigation }: any) {
             <Text style={styles.headerAvatarText}>{otherUsername.charAt(0).toUpperCase()}</Text>
           </View>
           <View style={styles.headerCopy}>
-            <Text style={styles.headerTitle}>@{otherUsername}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.headerTitle}>@{otherUsername}</Text><AccountCategoryIcon userId={Number(otherUserId)} /></View>
             <Text style={styles.headerSubtitle}>
               {socketState === 'live'
                 ? 'Connected'
@@ -510,7 +511,7 @@ export default function ChatScreen({ route, navigation }: any) {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchMessages('refresh')} />}
             contentContainerStyle={styles.listContent}
             onContentSizeChange={() => { if (scrollOnUpdate.current) flatListRef.current?.scrollToEnd({ animated: true }); }}
-            ListHeaderComponent={hasOlder && messages.length > 0 ? <TouchableOpacity disabled={olderLoading} onPress={loadOlder}><Text style={{ textAlign: 'center', padding: 14, color: colors.accent }}>{olderLoading ? 'Loading history...' : 'Load older messages'}</Text></TouchableOpacity> : null}
+            ListHeaderComponent={hasOlder && messages.length > 0 ? <TouchableOpacity disabled={olderLoading} onPress={loadOlder}><Text style={{ textAlign: 'center', padding: 14, color: colors.link }}>{olderLoading ? 'Loading history...' : 'Load older messages'}</Text></TouchableOpacity> : null}
             ListEmptyComponent={
               <View style={styles.emptyState}>
                 <Text style={styles.emptyTitle}>Start the thread.</Text>
@@ -664,7 +665,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     marginRight: 10,
   },
   headerAvatarText: {
-    color: colors.accent,
+    color: colors.link,
     fontWeight: '700',
     fontSize: 16,
   },
@@ -889,7 +890,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   replyBarLabel: {
     fontSize: 12,
-    color: colors.accent,
+    color: colors.link,
     fontWeight: '700',
   },
   replyBarText: {

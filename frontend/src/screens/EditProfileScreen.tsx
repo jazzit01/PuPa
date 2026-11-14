@@ -257,7 +257,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 15, borderBottomWidth: 1, borderBottomColor: colors.line },
   title: { fontSize: 17, fontWeight: '700' },
   cancelText: { fontSize: 16, color: colors.text },
-  saveText: { fontSize: 16, color: colors.accent, fontWeight: 'bold' },
+  saveText: { fontSize: 16, color: colors.link, fontWeight: 'bold' },
 
   content: { padding: 20 },
 
@@ -265,9 +265,9 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   avatarWrapper: { position: 'relative' },
   avatar: { width: 100, height: 100, borderRadius: 999 },
   placeholder: { width: 100, height: 100, borderRadius: 50, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
-  placeholderText: { fontSize: 26, color: colors.accent, fontWeight: 'bold' },
+  placeholderText: { fontSize: 26, color: colors.link, fontWeight: 'bold' },
   editBadge: { position: 'absolute', bottom: 0, right: 5, backgroundColor: colors.accent, width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: colors.line },
-  changePhotoText: { color: colors.accent, marginTop: 10, fontWeight: '600', fontSize: 13 },
+  changePhotoText: { color: colors.link, marginTop: 10, fontWeight: '600', fontSize: 13 },
 
   form: { marginTop: 10 },
   inputGroup: { marginBottom: 20 },

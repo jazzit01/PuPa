@@ -1,3 +1,4 @@
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TouchableOpacity, SafeAreaView } from '../design/primitives';
@@ -46,7 +47,7 @@ export default function FollowListScreen({ route, navigation }: any) {
         style={styles.avatar}
       />
       <View style={styles.userInfo}>
-        <Text style={styles.username}>@{item.username}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.username}>@{item.username}</Text><AccountCategoryIcon userId={item.id} userType={item.user_type} /></View>
         <Text style={styles.fullName}>{item.full_name}</Text>
       </View>
     </TouchableOpacity>

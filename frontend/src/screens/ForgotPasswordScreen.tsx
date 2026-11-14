@@ -65,5 +65,5 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   help: { fontSize: 15, lineHeight: 22, color: colors.muted, marginVertical: 18 }, label: { fontSize: 14, fontWeight: '600', marginTop: 12 },
   input: { borderWidth: 1, borderColor: colors.control, borderRadius: 10, padding: 14, marginVertical: 10, fontSize: 16 },
   button: { backgroundColor: colors.accent, borderRadius: 10, padding: 16, marginVertical: 8 }, buttonText: { color: colors.onAccent, textAlign: 'center', fontWeight: '700' },
-  link: { color: colors.accent, textAlign: 'center', fontWeight: '700', padding: 16 },
+  link: { color: colors.link, textAlign: 'center', fontWeight: '700', padding: 16 },
 });

@@ -38,7 +38,7 @@ export function ScreenHeader({ title, onBack, action }: { title: string; onBack?
 }
 export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
   const { colors } = useTheme();
-  return <View accessibilityLabel={name} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.accent, fontWeight: '600' }}>{name.slice(0, 1).toUpperCase()}</Text></View>;
+  return <View accessibilityLabel={name} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.link, fontWeight: '600' }}>{name.slice(0, 1).toUpperCase()}</Text></View>;
 }
 export function StateView({ title, message, retry, loading = false }: { title: string; message?: string; retry?: () => void; loading?: boolean }) {
   const { colors } = useTheme();

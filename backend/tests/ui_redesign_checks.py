@@ -10,7 +10,7 @@ from playwright.sync_api import expect
 
 def prepare_ui_fixtures(request, token, api_url):
     image = BytesIO()
-    Image.new('RGB', (300, 600), '#5741a9').save(image, 'PNG')
+    Image.new('RGB', (300, 600), '#008080').save(image, 'PNG')
     response = requests.post(api_url + '/posts/upload', headers={'Authorization': 'Bearer ' + token},
                              files={'file': ('portrait.png', image.getvalue(), 'image/png')}, timeout=15)
     response.raise_for_status()
@@ -41,6 +41,8 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
 
     expect(page.get_by_text(re.compile('^Long text wraps:')).first).to_be_visible()
     fits('Home')
+    expect(page.get_by_role('button', name='Campus and local highlights', exact=True)).to_have_count(0)
+    expect(page.get_by_role('img', name='Account category: Food & Cafe', exact=True).first).to_be_visible()
     page.screenshot(path=str(artifacts / 'home-light-320.png'))
     for label in ['Choose a reaction', 'Comment on post', 'Share post', 'Save post']:
         box = page.get_by_role('button', name=label, exact=True).first.bounding_box()
@@ -121,9 +123,10 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     expect(page.get_by_text('UI regression message', exact=False).first).to_be_visible()
     fits('Inbox')
     back()
-    # Community remains reachable even when highlights start collapsed.
-    page.get_by_role('button', name='Campus and local highlights', exact=True).click()
-    page.get_by_text('Explore your community →', exact=True).click()
+    # Home is uncluttered; campus/local remains available from Explore.
+    expect(page.get_by_role('button', name='Campus and local highlights', exact=True)).to_have_count(0)
+    tab('Explore')
+    page.get_by_role('button', name=re.compile('Campus & local')).click()
     expect(page.get_by_placeholder('Search campus and local posts', exact=True)).to_be_visible()
     fits('Community')
     back()
@@ -159,5 +162,6 @@ def run_account_checks(page):
     page.get_by_placeholder('Password', exact=True).last.fill('BrowserTest123')
     page.get_by_role('button', name='Sign in', exact=True).click()
     page.get_by_role('tab', name=re.compile('^Profile')).click()
-    expect(page.get_by_text('Business Account', exact=True)).to_be_visible()
+    expect(page.get_by_role('img', name='Account category: Food & Cafe', exact=True)).to_be_visible()
+    expect(page.get_by_text('Business Account', exact=True)).to_have_count(0)
     print('PASS: logout, recovery navigation, free business signup UI and business-account login/profile.')

@@ -1,3 +1,4 @@
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { KeyboardScreen } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -75,20 +76,20 @@ export default function CommunityScreen({ navigation, route }: any) {
     <Text style={styles.title}>Your campus. Your possibilities.</Text><Text style={styles.help}>Discussions, reviews, projects, events and local opportunities. Free to join.</Text>
     <TouchableOpacity accessibilityRole="button" onPress={() => setSavedOnly((value) => !value)}><Text style={styles.link}>{savedOnly ? "Showing saved · Show all" : "Saved opportunities & posts"}</Text></TouchableOpacity>
     {!!banner && <Text style={styles.banner}>{banner}</Text>}
-    <ScrollView horizontal contentContainerStyle={styles.chips} showsHorizontalScrollIndicator={false}>{(['', ...ENTRY_KINDS] as const).map((item) => <TouchableOpacity key={item || 'all'} onPress={() => setKind(item)} style={[styles.chip, kind === item && styles.selected]}><Text style={{ color: kind === item ? colors.onAccent : colors.accent }}>{item || 'All'}</Text></TouchableOpacity>)}</ScrollView>
+    <ScrollView horizontal contentContainerStyle={styles.chips} showsHorizontalScrollIndicator={false}>{(['', ...ENTRY_KINDS] as const).map((item) => <TouchableOpacity key={item || 'all'} onPress={() => setKind(item)} style={[styles.chip, kind === item && styles.selected]}><Text style={{ color: kind === item ? colors.onAccent : colors.link }}>{item || 'All'}</Text></TouchableOpacity>)}</ScrollView>
     <CatalogChoice label="Browse a college" items={catalog.filter((item) => item.kind === 'college')} value={college} onChange={setCollege} />
     <TextInput accessibilityLabel="Search community" placeholder="Search campus and local posts" style={styles.input} value={search} onChangeText={setSearch} onSubmitEditing={() => setQuery(search.trim())} returnKeyType="search" />
     <TouchableOpacity onPress={() => setQuery(search.trim())}><Text style={styles.link}>Search</Text></TouchableOpacity>
     <TouchableOpacity disabled={!publishing} onPress={() => setShowForm((current) => !current)} style={styles.button}><Text style={styles.buttonText}>{!publishing ? 'Publishing is paused' : showForm ? 'Close editor' : 'Start a campus post'}</Text></TouchableOpacity>
     {showForm && <View style={styles.editor}>
       <Text style={styles.heading}>{editing ? 'Edit your post' : 'Create something useful'}</Text>
-      <ScrollView horizontal contentContainerStyle={styles.chips}>{ENTRY_KINDS.map((item) => <TouchableOpacity key={item} disabled={!!editing} onPress={() => setFormKind(item)} style={[styles.chip, formKind === item && styles.selected]}><Text style={{ color: formKind === item ? colors.onAccent : colors.accent }}>{item}</Text></TouchableOpacity>)}</ScrollView>
+      <ScrollView horizontal contentContainerStyle={styles.chips}>{ENTRY_KINDS.map((item) => <TouchableOpacity key={item} disabled={!!editing} onPress={() => setFormKind(item)} style={[styles.chip, formKind === item && styles.selected]}><Text style={{ color: formKind === item ? colors.onAccent : colors.link }}>{item}</Text></TouchableOpacity>)}</ScrollView>
       <TextInput accessibilityLabel="Post title" placeholder="Title" style={styles.input} value={title} onChangeText={setTitle} maxLength={140} />
       <TextInput accessibilityLabel="Post details" placeholder="Share details, what you need, or what you can offer" multiline style={[styles.input, { minHeight: 120 }]} value={body} onChangeText={setBody} maxLength={6000} />
       <CatalogChoice label="College" items={catalog.filter((item) => item.kind === 'college')} value={formCollege} onChange={setFormCollege} disabled={!!editing} />
       <CatalogChoice label="Category" items={catalog.filter((item) => item.kind === 'category')} value={category} onChange={setCategory} />
       <CatalogChoice label="Place" items={catalog.filter((item) => item.kind === 'place')} value={place} onChange={setPlace} />
-      {formKind === 'review' && <View style={styles.chips}>{[1, 2, 3, 4, 5].map((value) => <TouchableOpacity accessibilityLabel={`${value} stars`} key={value} onPress={() => setRating(value)} style={[styles.chip, rating === value && styles.selected]}><Text style={{ color: rating === value ? colors.onAccent : colors.accent }}>{value} ★</Text></TouchableOpacity>)}</View>}
+      {formKind === 'review' && <View style={styles.chips}>{[1, 2, 3, 4, 5].map((value) => <TouchableOpacity accessibilityLabel={`${value} stars`} key={value} onPress={() => setRating(value)} style={[styles.chip, rating === value && styles.selected]}><Text style={{ color: rating === value ? colors.onAccent : colors.link }}>{value} ★</Text></TouchableOpacity>)}</View>}
       {formKind === 'event' && <DateField label="Event starts" value={starts} onChange={setStarts} />}
       {['offer', 'opportunity', 'event'].includes(formKind) && <DateField label="Listing expiry (optional)" value={expires} onChange={setExpires} />}
       <TextInput accessibilityLabel="External HTTPS link" placeholder="External link (https://..., optional)" style={styles.input} autoCapitalize="none" keyboardType="url" value={link} onChangeText={setLink} maxLength={1000} />
@@ -101,7 +102,7 @@ export default function CommunityScreen({ navigation, route }: any) {
     renderItem={({ item }) => <TouchableOpacity onPress={() => navigation.navigate('CommunityDetail', { entryId: item.id })} style={styles.card}>
       <Text style={styles.kind}>{item.kind.toUpperCase()} · {item.college_name || item.place_name || 'Pune'}</Text><Text style={styles.heading}>{item.title}</Text>
       {item.rating != null && <Text style={styles.kind}>{'★'.repeat(item.rating)} ({item.rating}/5)</Text>}
-      <Text numberOfLines={3} style={styles.body}>{item.body}</Text><Text style={styles.help}>@{item.author.username}{item.author.is_verified_partner ? ' · Verified' : ''} · {item.reply_count} replies{item.is_expired ? ' · Expired' : item.status === 'closed' ? ' · Closed' : ''}</Text>
+      <Text numberOfLines={3} style={styles.body}>{item.body}</Text><View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}><AccountCategoryIcon userId={item.author.id} /><Text style={styles.help}>@{item.author.username}{item.author.is_verified_partner ? ' · Verified' : ''} · {item.reply_count} replies{item.is_expired ? ' · Expired' : item.status === 'closed' ? ' · Closed' : ''}</Text></View>
     </TouchableOpacity>}
     ListEmptyComponent={!loading ? <Text style={styles.empty}>No posts here yet. Start a discussion or try another filter.</Text> : null}
     ListFooterComponent={<View style={{ padding: 24, paddingBottom: 80 }}>{hasMore && entries.length > 0 && <TouchableOpacity disabled={loading} onPress={() => load(true, Math.min(...entries.map((entry) => entry.id)))}><Text style={styles.link}>Load more</Text></TouchableOpacity>}</View>}
@@ -111,7 +112,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface }, header: { padding: 16 }, title: { fontSize: 22, lineHeight: 28, color: colors.text, fontWeight: '700', marginVertical: 12 },
   help: { color: colors.muted, lineHeight: 22, marginVertical: 10 }, banner: { padding: 16, backgroundColor: colors.raised, borderRadius: 10, color: colors.text, marginVertical: 14 },
   heading: { fontSize: 20, fontWeight: '700', color: colors.text, marginVertical: 12 }, chips: { flexDirection: 'row', gap: 8, paddingVertical: 12 }, chip: { padding: 12, borderRadius: 12, backgroundColor: colors.raised }, selected: { backgroundColor: colors.accent },
-  link: { color: colors.accent, paddingVertical: 12, fontWeight: '700' }, button: { backgroundColor: colors.accent, padding: 16, borderRadius: 12, marginVertical: 12 }, buttonText: { color: colors.onAccent, fontWeight: '700', textAlign: 'center' },
+  link: { color: colors.link, paddingVertical: 12, fontWeight: '700' }, button: { backgroundColor: colors.accent, padding: 16, borderRadius: 12, marginVertical: 12 }, buttonText: { color: colors.onAccent, fontWeight: '700', textAlign: 'center' },
   editor: { backgroundColor: colors.surface, padding: 16, borderRadius: 16, marginTop: 12 }, input: { padding: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.control, borderRadius: 10, fontSize: 16, marginTop: 12 },
-  card: { padding: 16, borderBottomWidth: 1, borderColor: colors.line }, kind: { color: colors.accent, fontSize: 12, fontWeight: '700' }, body: { fontSize: 16, lineHeight: 24, color: colors.text }, empty: { padding: 32, textAlign: 'center', color: colors.muted },
+  card: { padding: 16, borderBottomWidth: 1, borderColor: colors.line }, kind: { color: colors.link, fontSize: 12, fontWeight: '700' }, body: { fontSize: 16, lineHeight: 24, color: colors.text }, empty: { padding: 32, textAlign: 'center', color: colors.muted },
 });

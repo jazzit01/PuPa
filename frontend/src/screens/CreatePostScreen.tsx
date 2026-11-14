@@ -263,7 +263,7 @@ export default function CreatePostScreen({ navigation }: any) {
       </View>
 
       <View style={styles.actionDock}>
-        <TouchableOpacity style={styles.actionButton} onPress={pickVideo} accessibilityRole="button"><Text style={{ color: colors.accent, fontWeight: '700' }}>Video · 8s max</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.actionButton} onPress={pickVideo} accessibilityRole="button"><Text style={{ color: colors.link, fontWeight: '700' }}>Video · 8s max</Text></TouchableOpacity>
         <TouchableOpacity style={styles.actionButton} onPress={pickImage}>
           <View style={[styles.actionIconWrap, image && styles.actionIconWrapActive]}>
             <ImageIcon size={18} color={image ? colors.accent : colors.muted} />

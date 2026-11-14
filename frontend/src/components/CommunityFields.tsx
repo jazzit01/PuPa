@@ -10,7 +10,7 @@ export function CatalogChoice({ label, items, value, onChange, disabled = false 
   const styles = useStyles(createStyles);
 
   return <View><Text style={styles.label}>{label}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-    {[{ id: null, name: 'Any / none' }, ...items].map((item) => <TouchableOpacity accessibilityRole="radio" accessibilityState={{ selected: value === item.id, disabled }} disabled={disabled} key={item.id || 'none'} onPress={() => onChange(item.id)} style={[styles.chip, item.id === value && styles.selected]}><Text style={{ color: item.id === value ? colors.onAccent : colors.accent }}>{item.name}</Text></TouchableOpacity>)}
+    {[{ id: null, name: 'Any / none' }, ...items].map((item) => <TouchableOpacity accessibilityRole="radio" accessibilityState={{ selected: value === item.id, disabled }} disabled={disabled} key={item.id || 'none'} onPress={() => onChange(item.id)} style={[styles.chip, item.id === value && styles.selected]}><Text style={{ color: item.id === value ? colors.onAccent : colors.link }}>{item.name}</Text></TouchableOpacity>)}
   </ScrollView></View>;
 }
 export function DateField({ label, value, onChange }: { label: string; value?: Date; onChange: (date?: Date) => void }) {
@@ -24,4 +24,4 @@ export function DateField({ label, value, onChange }: { label: string; value?: D
     {value && <TouchableOpacity onPress={() => onChange(undefined)}><Text style={styles.link}>Clear</Text></TouchableOpacity>}
   </View>{mode && <><DateTimePicker value={value || new Date()} mode={mode} onChange={(event, selected) => { setMode(null); if (event.type !== 'dismissed' && selected) onChange(selected); }} /><TouchableOpacity onPress={() => setMode(null)}><Text style={styles.link}>Done</Text></TouchableOpacity></>}</View>;
 }
-const createStyles = (colors: Palette) => StyleSheet.create({ label: { fontWeight: '700', marginTop: 16, marginBottom: 10, color: colors.text }, row: { flexDirection: 'row', gap: 10 }, chip: { padding: 12, backgroundColor: colors.raised, borderRadius: 12 }, selected: { backgroundColor: colors.accent }, link: { color: colors.accent, paddingVertical: 14 } });
+const createStyles = (colors: Palette) => StyleSheet.create({ label: { fontWeight: '700', marginTop: 16, marginBottom: 10, color: colors.text }, row: { flexDirection: 'row', gap: 10 }, chip: { padding: 12, backgroundColor: colors.raised, borderRadius: 12 }, selected: { backgroundColor: colors.accent }, link: { color: colors.link, paddingVertical: 14 } });

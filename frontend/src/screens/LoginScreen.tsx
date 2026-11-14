@@ -116,7 +116,7 @@ export default function LoginScreen({ navigation }: Props) {
           onPress={() => navigation.navigate('ForgotPassword')} // Assuming you have this screen, or remove if not
           style={{ alignSelf: 'flex-end', marginBottom: 20 }}
         >
-          <Text style={{ color: colors.accent, fontWeight: '600' }}>
+          <Text style={{ color: colors.link, fontWeight: '600' }}>
             Forgot password?
           </Text>
         </TouchableOpacity>
@@ -132,7 +132,7 @@ export default function LoginScreen({ navigation }: Props) {
         {/* Fix: Use navigation.navigate instead of onNavigate */}
         <TouchableOpacity onPress={() => navigation.navigate('Signup')} style={{ marginTop: 20 }}>
           <Text style={styles.footerText}>
-            New here? <Text style={{color: colors.accent, fontWeight: 'bold'}}>Create an account</Text>
+            New here? <Text style={{color: colors.link, fontWeight: 'bold'}}>Create an account</Text>
           </Text>
         </TouchableOpacity>
       </View>

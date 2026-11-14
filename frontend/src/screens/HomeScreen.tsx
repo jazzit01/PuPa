@@ -2,7 +2,6 @@ import { Skeleton } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TouchableOpacity, SafeAreaView } from '../design/primitives';
-import CampusHighlights from '../components/CampusHighlights';
 import { usePostReaction } from '../hooks/usePostReaction';
 import React, { useState, useCallback, useRef } from 'react';
 import {
@@ -232,12 +231,11 @@ export default function HomeScreen() {
 
           </TouchableOpacity>
 
-          <CampusHighlights compact />
           {feedError && <TouchableOpacity onPress={fetchPosts}><Text style={styles.emptyText}>Could not load your feed. Tap to retry.</Text></TouchableOpacity>}
           <View style={styles.feedIntro}>
             <View style={{ flexDirection: 'row', gap: 24 }}>
               {(['for_you', 'following'] as const).map(feed => <TouchableOpacity key={feed} accessibilityRole="tab" accessibilityState={{ selected: mode === feed }} onPress={() => { if (mode !== feed) { generation.current += 1; setLoading(true); setMode(feed); } }}>
-                <Text style={[styles.feedTitle, { color: mode === feed ? colors.accent : colors.muted }]}>{feed === 'for_you' ? 'For You' : 'Following'}</Text>
+                <Text style={[styles.feedTitle, { color: mode === feed ? colors.link : colors.muted }]}>{feed === 'for_you' ? 'For You' : 'Following'}</Text>
               </TouchableOpacity>)}
             </View>
 
@@ -271,7 +269,7 @@ export default function HomeScreen() {
                 fullName={post.owner.full_name}
                 time={timeAgo(post.created_at)}
                 ownerImage={post.owner.profile_image_url}
-                userType={post.owner.user_type}
+                ownerId={post.owner.id} userType={post.owner.user_type}
                 collegeName={post.owner.college_name}
                 isVerified={!!post.owner.is_verified_partner}
                 highlightReason={
@@ -318,7 +316,7 @@ export default function HomeScreen() {
               />
             );
           }}
-          ListFooterComponent={<View style={{ padding: 24, paddingBottom: 100 }}>{loadingMore ? <ActivityIndicator color={colors.accent} /> : hasMore && posts.length > 0 ? <TouchableOpacity onPress={loadMore}><Text style={{ textAlign: 'center', color: colors.accent, fontWeight: '700' }}>Load more posts</Text></TouchableOpacity> : null}</View>}
+          ListFooterComponent={<View style={{ padding: 24, paddingBottom: 100 }}>{loadingMore ? <ActivityIndicator color={colors.accent} /> : hasMore && posts.length > 0 ? <TouchableOpacity onPress={loadMore}><Text style={{ textAlign: 'center', color: colors.link, fontWeight: '700' }}>Load more posts</Text></TouchableOpacity> : null}</View>}
         />
       )}
     </SafeAreaView>
@@ -352,7 +350,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colors.danger,
+    backgroundColor: colors.badge,
     borderWidth: 1.5,
     borderColor: colors.line,
   },
@@ -360,7 +358,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     position: 'absolute',
     top: -5,
     right: -6,
-    backgroundColor: colors.danger,
+    backgroundColor: colors.badge,
     borderRadius: 10,
     minWidth: 18,
     height: 18,

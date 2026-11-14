@@ -1,3 +1,4 @@
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { Avatar } from '../design/primitives';
 import ContentImage from './ContentImage';
 import { useTheme, useStyles } from '../design/Theme';
@@ -14,6 +15,8 @@ import { API_URL } from '../config';
 interface PostCardProps {
   id: number;
   username: string;
+  ownerId?: number;
+  partnerDetails?: string | null;
   fullName?: string;
   ownerImage?: string | null;
   userType?: string | null;
@@ -94,15 +97,11 @@ export default function PostCard(props: PostCardProps) {
             <View style={styles.identityRow}>
               <Text style={styles.username}>@{props.username}</Text>
               {props.isVerified && (
-                <View style={styles.verifiedWrap}>
+                <View accessible accessibilityRole="image" accessibilityLabel="Verified account" style={styles.verifiedWrap}>
                   <BadgeCheck size={14} color={colors.accent} strokeWidth={2.4} />
                 </View>
               )}
-              {props.userType === 'partner' && (
-                <View style={styles.accountChip}>
-                  <Text style={styles.accountChipText}>Business</Text>
-                </View>
-              )}
+              <AccountCategoryIcon userId={props.ownerId} userType={props.userType} details={props.partnerDetails} />
             </View>
 
             {!!props.fullName && <Text style={styles.fullName}>{props.fullName}</Text>}
@@ -165,7 +164,7 @@ export default function PostCard(props: PostCardProps) {
           <View style={styles.repostContainer}>
               <View style={styles.repostHeader}>
                   <Ionicons name="repeat" size={14} color={colors.muted} />
-                  <Text style={styles.repostUsername}> @{props.originalPost.owner.username}</Text>
+                  <Text style={styles.repostUsername}> @{props.originalPost.owner.username}</Text><AccountCategoryIcon userId={props.originalPost.owner.id} userType={props.originalPost.owner.user_type} />
               </View>
               {props.originalPost.content && <Text style={styles.repostContent}>{props.originalPost.content}</Text>}
               {props.originalPost.video_url && <PostVideo uri={`${API_URL}${props.originalPost.video_url}`} />}
@@ -186,14 +185,14 @@ export default function PostCard(props: PostCardProps) {
             <Text style={{ fontSize: 20, fontWeight: '700', marginBottom: 20 }}>React to this post</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>{Object.entries(REACTIONS).map(([key, emoji]) => <TouchableOpacity key={key} accessibilityRole="button" accessibilityLabel={key} onPress={() => { setReactionMenu(false); props.onReact?.(key); }} style={{ padding: 12, borderRadius: 12, backgroundColor: key === props.myReaction ? colors.raised : colors.raised }}><Text style={{ fontSize: 26 }}>{emoji}</Text></TouchableOpacity>)}</View>
             <TouchableOpacity onPress={() => { setReactionMenu(false); props.onReact?.(null); }}><Text style={{ paddingVertical: 18, color: colors.danger }}>Remove reaction</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => setReactionMenu(false)}><Text style={{ color: colors.accent, fontWeight: '700', paddingVertical: 12 }}>Cancel</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setReactionMenu(false)}><Text style={{ color: colors.link, fontWeight: '700', paddingVertical: 12 }}>Cancel</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
       <View style={styles.footer}>
         <TouchableOpacity style={styles.iconBtn} onPress={props.onPraise} onLongPress={() => props.onReact && setReactionMenu(true)} accessibilityLabel="Praise post; hold to choose a reaction">
-          {props.myReaction && props.myReaction !== 'like' ? <Text style={{ fontSize: 24 }}>{REACTIONS[props.myReaction]}</Text> : <Ionicons name={props.isLiked ? "heart" : "heart-outline"} size={26} color={props.isLiked ? colors.danger : colors.text} />}
-          {props.likes > 0 && <Text style={[styles.count, props.isLiked && {color: colors.danger}]}>{props.likes}</Text>}
+          {props.myReaction && props.myReaction !== 'like' ? <Text style={{ fontSize: 24 }}>{REACTIONS[props.myReaction]}</Text> : <Ionicons name={props.isLiked ? "heart" : "heart-outline"} size={26} color={props.isLiked ? colors.reaction : colors.text} />}
+          {props.likes > 0 && <Text style={[styles.count, props.isLiked && {color: colors.reaction}]}>{props.likes}</Text>}
         </TouchableOpacity>
         {props.onReact && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Choose a reaction" style={styles.iconBtn} onPress={() => setReactionMenu(true)}><Ionicons name="happy-outline" size={23} color={colors.muted} /></TouchableOpacity>}
         <TouchableOpacity accessibilityLabel="Comment on post" style={styles.iconBtn} onPress={props.onComment}>
@@ -228,15 +227,13 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   identityRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   username: { fontWeight: '600', fontSize: 15, color: colors.text, flexShrink: 1 },
   verifiedWrap: { marginLeft: 6 },
-  accountChip: { marginLeft: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.raised },
-  accountChipText: { fontSize: 12, fontWeight: '700', color: colors.accent },
   fullName: { marginTop: 2, fontSize: 12, color: colors.muted, fontWeight: '500' },
   metaStack: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 },
   metaPill: { flexDirection: 'row', alignItems: 'center', marginRight: 8, marginBottom: 4 },
   metaPillText: { fontSize: 12, color: colors.muted, marginLeft: 4 },
   time: { fontSize: 12, color: colors.muted },
   highlightStrip: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginBottom: 8 },
-  highlightText: { marginLeft: 6, fontSize: 12, color: colors.accent, fontWeight: '700' },
+  highlightText: { marginLeft: 6, fontSize: 12, color: colors.link, fontWeight: '700' },
   content: { fontSize: 16, color: colors.text, lineHeight: 25, paddingHorizontal: 16, marginBottom: 12 },
   postImage: { width: '100%', aspectRatio: 1, backgroundColor: colors.raised, marginBottom: 8 },
   repostWrapper: { paddingHorizontal: 15 },

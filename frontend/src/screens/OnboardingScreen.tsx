@@ -35,9 +35,9 @@ export default function OnboardingScreen() {
     <Text style={styles.brand}>WSON</Text><Text style={styles.title}>Find your corner of Pune.</Text>
     <Text style={styles.help}>Choose what interests you. Your account is free, and you can change these preferences later.</Text>
     <Text style={styles.label}>Your college (optional)</Text><TextInput accessibilityLabel="College" placeholder="College name" maxLength={120} value={college} onChangeText={setCollege} style={styles.input} />
-    <View style={styles.topics}>{colleges.map(item => <TouchableOpacity key={item.id} style={[styles.chip, college === item.name && styles.selected]} onPress={() => setCollege(item.name)}><Text style={{ color: college === item.name ? colors.onAccent : colors.accent }}>{item.name}</Text></TouchableOpacity>)}</View>
+    <View style={styles.topics}>{colleges.map(item => <TouchableOpacity key={item.id} style={[styles.chip, college === item.name && styles.selected]} onPress={() => setCollege(item.name)}><Text style={{ color: college === item.name ? colors.onAccent : colors.link }}>{item.name}</Text></TouchableOpacity>)}</View>
     <Text style={styles.label}>Topics you want to see</Text><View style={styles.topics}>
-      {available.map((topic) => <TouchableOpacity key={topic} accessibilityRole="checkbox" accessibilityState={{ checked: topics.includes(topic) }} onPress={() => setTopics((current) => current.includes(topic) ? current.filter((name) => name !== topic) : [...current, topic])} style={[styles.chip, topics.includes(topic) && styles.selected]}><Text style={{ color: topics.includes(topic) ? colors.onAccent : colors.accent }}>#{topic}</Text></TouchableOpacity>)}
+      {available.map((topic) => <TouchableOpacity key={topic} accessibilityRole="checkbox" accessibilityState={{ checked: topics.includes(topic) }} onPress={() => setTopics((current) => current.includes(topic) ? current.filter((name) => name !== topic) : [...current, topic])} style={[styles.chip, topics.includes(topic) && styles.selected]}><Text style={{ color: topics.includes(topic) ? colors.onAccent : colors.link }}>#{topic}</Text></TouchableOpacity>)}
     </View>
     <TouchableOpacity disabled={busy} onPress={() => finish(false)} style={styles.button}>{busy ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.buttonText}>Make it yours</Text>}</TouchableOpacity>
     <TouchableOpacity disabled={busy} onPress={() => finish(true)}><Text style={styles.link}>Skip for now</Text></TouchableOpacity>
@@ -50,5 +50,5 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   help: { fontSize: 16, lineHeight: 25, color: colors.muted, marginBottom: 25 }, label: { fontWeight: '700', fontSize: 16, marginVertical: 12 },
   input: { fontSize: 16, borderWidth: 1, borderColor: colors.control, padding: 16, borderRadius: 12, backgroundColor: colors.surface },
   topics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: 16 }, chip: { padding: 12, backgroundColor: colors.raised, borderRadius: 12 }, selected: { backgroundColor: colors.accent },
-  button: { padding: 18, backgroundColor: colors.accent, borderRadius: 12, marginTop: 20 }, buttonText: { color: colors.onAccent, fontWeight: '700', fontSize: 17, textAlign: 'center' }, link: { color: colors.accent, textAlign: 'center', padding: 16 },
+  button: { padding: 18, backgroundColor: colors.accent, borderRadius: 12, marginTop: 20 }, buttonText: { color: colors.onAccent, fontWeight: '700', fontSize: 17, textAlign: 'center' }, link: { color: colors.link, textAlign: 'center', padding: 16 },
 });

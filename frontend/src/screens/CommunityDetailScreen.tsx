@@ -1,3 +1,4 @@
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { KeyboardScreen } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -43,7 +44,7 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
     <TouchableOpacity onPress={() => navigation.goBack()}><Text style={styles.link}>← Back</Text></TouchableOpacity>
     {entry ? <>
       <Text style={styles.kind}>{entry.kind.toUpperCase()} · {entry.college_name || entry.place_name || 'Pune'}</Text>
-      <Text style={styles.title}>{entry.title}</Text><Text style={styles.author}>@{entry.author.username}{entry.author.is_verified_partner ? ' · Verified' : ''}</Text>
+      <Text style={styles.title}>{entry.title}</Text><View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.author}>@{entry.author.username}{entry.author.is_verified_partner ? ' · Verified' : ''}</Text><AccountCategoryIcon userId={entry.author.id} /></View>
       <Text style={styles.body}>{entry.body}</Text>
       {entry.rating != null && <Text style={styles.link}>{'★'.repeat(entry.rating)} · {entry.rating}/5</Text>}
       {entry.starts_at && <Text style={styles.help}>Starts {new Date(entry.starts_at).toLocaleString()}</Text>}
@@ -67,7 +68,7 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
   </View>;
   return <KeyboardScreen><FlatList style={styles.screen} data={replies} keyExtractor={(reply) => String(reply.id)} ListHeaderComponent={header} keyboardShouldPersistTaps="handled"
     refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
-    renderItem={({ item }) => <View style={styles.card}><Text style={styles.author}>@{item.author.username}</Text><Text style={styles.body}>{item.body}</Text>
+    renderItem={({ item }) => <View style={styles.card}><View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.author}>@{item.author.username}</Text><AccountCategoryIcon userId={item.author.id} /></View><Text style={styles.body}>{item.body}</Text>
       {(String(item.author.id) === String(userData?.user_id) || own) && <TouchableOpacity disabled={busy} onPress={() => perform(() => axios.delete(`${API_URL}/community/replies/${item.id}`, options))}><Text style={styles.danger}>Remove reply</Text></TouchableOpacity>}
     </View>}
     ListFooterComponent={<View style={{ padding: 24, paddingBottom: 80 }}>{hasMore && replies.length > 0 && <TouchableOpacity disabled={busy} onPress={async () => {
@@ -77,8 +78,8 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
   /></KeyboardScreen>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface }, header: { padding: 16 }, title: { fontSize: 22, lineHeight: 28, color: colors.text, fontWeight: '700', marginVertical: 12 }, kind: { fontSize: 12, color: colors.accent, fontWeight: '700', marginTop: 20 },
-  author: { color: colors.accent, fontWeight: '700', marginVertical: 8 }, body: { color: colors.text, fontSize: 17, lineHeight: 26, marginVertical: 10 }, help: { color: colors.muted, lineHeight: 24, marginVertical: 8 }, heading: { fontSize: 22, fontWeight: '700', marginTop: 22 },
-  link: { color: colors.accent, paddingVertical: 12, fontWeight: '700' }, danger: { color: colors.danger, paddingVertical: 12 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 22 },
+  screen: { flex: 1, backgroundColor: colors.surface }, header: { padding: 16 }, title: { fontSize: 22, lineHeight: 28, color: colors.text, fontWeight: '700', marginVertical: 12 }, kind: { fontSize: 12, color: colors.link, fontWeight: '700', marginTop: 20 },
+  author: { color: colors.link, fontWeight: '700', marginVertical: 8 }, body: { color: colors.text, fontSize: 17, lineHeight: 26, marginVertical: 10 }, help: { color: colors.muted, lineHeight: 24, marginVertical: 8 }, heading: { fontSize: 22, fontWeight: '700', marginTop: 22 },
+  link: { color: colors.link, paddingVertical: 12, fontWeight: '700' }, danger: { color: colors.danger, paddingVertical: 12 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 22 },
   input: { padding: 14, minHeight: 90, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.control, borderRadius: 10, marginTop: 16, fontSize: 16 }, button: { backgroundColor: colors.accent, padding: 16, borderRadius: 10, marginVertical: 14 }, buttonText: { color: colors.onAccent, textAlign: 'center', fontWeight: '700' }, card: { padding: 16, borderBottomWidth: 1, borderColor: colors.line },
 });

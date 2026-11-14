@@ -202,7 +202,7 @@ export default function TopicFeedScreen() {
         username={post.owner.username}
         fullName={post.owner.full_name}
         ownerImage={post.owner.profile_image_url}
-        userType={post.owner.user_type}
+        ownerId={post.owner.id} userType={post.owner.user_type}
         collegeName={post.owner.college_name}
         isVerified={!!post.owner.is_verified_partner}
         highlightReason={buildHighlightReason(post)}
@@ -343,7 +343,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   followButtonActive: {
     backgroundColor: colors.accent,
   },
-  followButtonText: { color: colors.accent, fontSize: 12, fontWeight: '800' },
+  followButtonText: { color: colors.link, fontSize: 12, fontWeight: '800' },
   followButtonTextActive: { color: colors.onAccent },
   stateCard: {
     marginHorizontal: 15,

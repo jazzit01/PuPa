@@ -301,7 +301,7 @@ export default function SignupScreen({ navigation }: Props) {
 
           {/* Fix: Use navigation.navigate */}
           <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.footer}>
-            <Text style={styles.linkText}>Already have an account? <Text style={{color: colors.accent, fontWeight: 'bold'}}>Login</Text></Text>
+            <Text style={styles.linkText}>Already have an account? <Text style={{color: colors.link, fontWeight: 'bold'}}>Login</Text></Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -348,7 +348,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   footer: { marginTop: 20, alignItems: 'center' },
   linkText: { color: colors.muted, fontSize: 15 },
   specialSection: { marginTop: 10, padding: 15, backgroundColor: colors.raised, borderRadius: 12 },
-  sectionTitle: { marginBottom: 5, fontWeight: 'bold', color: colors.accent, fontSize: 16 },
+  sectionTitle: { marginBottom: 5, fontWeight: 'bold', color: colors.link, fontSize: 16 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   locBtn: { backgroundColor: colors.surface, padding: 12, borderRadius: 10, marginLeft: 10, borderWidth: 1, borderColor: colors.accent },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },

@@ -58,8 +58,8 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   heading: { fontSize: 14, fontWeight: '600', color: colors.muted },
   help: { color: colors.muted, lineHeight: 21, marginVertical: 6 },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
-  link: { color: colors.accent, paddingVertical: 12, fontWeight: '700' },
+  link: { color: colors.link, paddingVertical: 12, fontWeight: '700' },
   entry: { borderTopColor: colors.line, borderTopWidth: 1, paddingVertical: 10 },
-  label: { color: colors.accent, fontSize: 12, fontWeight: '700', marginBottom: 4 },
+  label: { color: colors.link, fontSize: 12, fontWeight: '700', marginBottom: 4 },
   title: { color: colors.text, fontSize: 16, fontWeight: '600' },
 });

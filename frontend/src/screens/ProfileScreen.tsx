@@ -1,3 +1,5 @@
+import { accountDescription } from '../identity/categories';
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { StateView } from '../design/primitives';
 import { IconButton } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
@@ -214,7 +216,7 @@ export default function ProfileScreen({ route }: any) {
       <View style={styles.topBar}>
         {!isMe && <IconButton label="Go back" icon="arrow-back" onPress={() => navigation.goBack()} />}
         <View>
-          <Text style={styles.username}>@{profile?.username}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}><Text style={styles.username}>@{profile?.username}</Text><AccountCategoryIcon userId={Number(targetUserId)} userType={profile?.user_type} details={profile?.partner_details} /></View>
           <Text style={styles.topSubline}>
             {isMe ? 'Your public face on WSON.' : profile?.follows_you ? 'Follows you' : 'Profile'}
           </Text>
@@ -277,15 +279,15 @@ export default function ProfileScreen({ route }: any) {
 
         <View style={styles.identityRow}>
           <Text style={styles.fullName}>{profile?.full_name}</Text>
-          {(profile?.is_verified_partner) && <BadgeCheck size={16} color={colors.accent} strokeWidth={2.4} />}
+          {(profile?.is_verified_partner) && <View accessible accessibilityRole="image" accessibilityLabel="Verified account"><BadgeCheck size={16} color={colors.accent} strokeWidth={2.4} /></View>}
         </View>
 
         <Text style={styles.bioText}>{profile?.bio || ''}</Text>
-        {!!profile?.partner_details && <Text style={styles.bioText}>{profile.partner_details}</Text>}
+        {!!profile?.partner_details && <Text style={styles.bioText}>{profile.user_type === 'partner' ? accountDescription(profile.partner_details) : profile.partner_details}</Text>}
         {!!profile?.contact_details && <Text style={styles.bioText}>{profile.contact_details}</Text>}
         {!!profile?.address && <Text style={styles.bioText}>📍 {profile.address}</Text>}
         {profile?.user_type === 'partner' && <Text style={styles.bioText}>{profile.is_verified_partner ? 'Verified organization' : 'Unverified organization · Details supplied by this account'}</Text>}
-        {profile?.user_type === 'partner' && <TouchableOpacity onPress={() => { navigation.navigate('Community', { kind: 'offer', authorId: Number(targetUserId) }); }}><Text style={{ color: colors.accent, paddingVertical: 10, fontWeight: '700' }}>Explore business offers →</Text></TouchableOpacity>}
+        {profile?.user_type === 'partner' && <TouchableOpacity onPress={() => { navigation.navigate('Community', { kind: 'offer', authorId: Number(targetUserId) }); }}><Text style={{ color: colors.link, paddingVertical: 10, fontWeight: '700' }}>Explore business offers →</Text></TouchableOpacity>}
 
         <View style={styles.identityChips}>
           {!!(profile?.college_name || profile?.college) && (
@@ -295,14 +297,7 @@ export default function ProfileScreen({ route }: any) {
             </View>
           )}
 
-          {!!profile?.user_type && (
-            <View style={styles.identityChip}>
-              <Sparkles size={12} color={colors.accent} />
-              <Text style={styles.identityChipText}>
-                {profile.user_type === 'partner' ? 'Business Account' : 'Student Account'}
-              </Text>
-            </View>
-          )}
+
 
           {!!profile?.is_private && (
             <View style={styles.identityChip}>
@@ -386,7 +381,7 @@ export default function ProfileScreen({ route }: any) {
           onPress={() => navigation.navigate('PostDetails', { post: item })}
         >
           {item.image_url || item.video_url ? (
-            item.video_url ? <View style={[styles.gridImage, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised }]}><Text style={{ color: colors.accent }}>▶ 8s video</Text></View> : <Image source={{ uri: `${API_URL}${item.image_url}` }} style={styles.gridImage} />
+            item.video_url ? <View style={[styles.gridImage, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised }]}><Text style={{ color: colors.link }}>▶ 8s video</Text></View> : <Image source={{ uri: `${API_URL}${item.image_url}` }} style={styles.gridImage} />
           ) : (
             <View style={styles.gridFallback}>
               <Text style={styles.gridFallbackText}>{item.content?.slice(0, 36) || 'Post'}</Text>
@@ -558,7 +553,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   avatarLetter: {
     fontSize: 26,
     fontWeight: '700',
-    color: colors.accent,
+    color: colors.link,
   },
   statsWrap: {
     flex: 1,
@@ -623,7 +618,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     marginLeft: 6,
     fontSize: 12,
     fontWeight: '800',
-    color: colors.accent,
+    color: colors.link,
   },
   identityChipMuted: {
     flexDirection: 'row',

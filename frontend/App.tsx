@@ -1,3 +1,4 @@
+import { AccountMetadataProvider } from './src/identity/AccountCategoryIcon';
 import { SafeAreaView, Text, TouchableOpacity } from './src/design/primitives';
 import { Palette } from './src/design/tokens';
 import { ThemeProvider, useTheme, useStyles } from './src/design/Theme';
@@ -34,7 +35,7 @@ function AppNavigator() {
         {isLoading && <ActivityIndicator size="large" color={colors.accent} />}
         <Text style={styles.loadingBrand}>WSON</Text>
         <Text style={styles.loadingText}>{connectionError || connectionMessage || "Restoring your session…"}</Text>
-        {connectionError && <TouchableOpacity accessibilityRole="button" onPress={retryConnection}><Text style={{ color: colors.accent, padding: 20, fontWeight: '700' }}>Retry connection</Text></TouchableOpacity>}
+        {connectionError && <TouchableOpacity accessibilityRole="button" onPress={retryConnection}><Text style={{ color: colors.link, padding: 20, fontWeight: '700' }}>Retry connection</Text></TouchableOpacity>}
       </SafeAreaView>
     );
   }
@@ -87,9 +88,9 @@ function AppNavigator() {
 export default function App() {
   return (
     <SafeAreaProvider><ThemeProvider><ThemedStatusBar /><AuthProvider>
-      <UnreadProvider>
+      <AccountMetadataProvider><UnreadProvider>
         <AppNavigator />
-      </UnreadProvider>
+      </UnreadProvider></AccountMetadataProvider>
     </AuthProvider></ThemeProvider></SafeAreaProvider>
   );
 }

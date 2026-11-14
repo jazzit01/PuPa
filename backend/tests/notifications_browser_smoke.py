@@ -48,9 +48,9 @@ def main():
         from datetime import date
         subprocess.run([sys.executable, '-m', 'alembic', '-c', str(root / 'backend/alembic.ini'), 'upgrade', 'head'], check=True)
         with SessionLocal() as db:
-            for name in ['recipient', 'sender']:
+            for name in ['recipient', 'sender', 'business']:
                 db.add(User(username=name, email=f'{name}@example.com', full_name=name,
-                            dob=date(2000, 1, 1), gender='Other', user_type='normal', onboarding_complete=True,
+                            dob=date(2000, 1, 1), gender='Other', user_type='partner' if name == 'business' else 'normal', onboarding_complete=True,
                             password_hash=get_password_hash('BrowserTest123')))
             db.commit()
         processes = []
@@ -84,6 +84,8 @@ def main():
                 post = request('/posts/', recipient, {'content': 'Notification browser regression'})['id']
                 request(f'/posts/{post}/reaction', sender, {'reaction': 'like'})
                 request(f'/posts/{post}/comment', sender, {'content': 'Hello from another account'})
+                from ui_redesign_checks import prepare_ui_fixtures, run_redesign_checks, run_account_checks
+                media_url = prepare_ui_fixtures(request, recipient, api_url)
                 from playwright.sync_api import sync_playwright, expect
                 with sync_playwright() as playwright:
                     executable = os.getenv('WSON_CHROMIUM_PATH') or ('/usr/bin/chromium' if Path('/usr/bin/chromium').is_file() else None)
@@ -93,12 +95,16 @@ def main():
                     page.on('pageerror', lambda error: errors.append(str(error)))
                     page.route('https://via.placeholder.com/**', lambda route: route.fulfill(
                         content_type='image/svg+xml', body='<svg xmlns="http://www.w3.org/2000/svg" width="50" height="50"/>'))
+                    # RN Android Image supports source.headers; RN web does not. Scope the
+                    # browser equivalent to this test API's protected uploads only.
+                    page.route(api_url + '/uploads/**', lambda route: route.continue_(headers={**route.request.headers, 'Authorization': 'Bearer ' + recipient}))
                     page.goto(web_url)
                     page.get_by_placeholder('Username or email', exact=True).fill('recipient')
                     page.get_by_placeholder('Password', exact=True).fill('BrowserTest123')
                     page.get_by_text('Sign in', exact=True).click()
                     bell = page.get_by_role('button', name='Activity notifications', exact=True)
                     expect(bell).to_be_visible(timeout=60000)
+                    run_redesign_checks(page, request, recipient, sender, media_url)
                     # A network failure must show Retry, never a false empty state.
                     def fail_list(route):
                         route.fulfill(status=503, content_type='application/json', body='{"detail":"Unavailable"}',
@@ -138,6 +144,7 @@ def main():
                     page.get_by_text('All', exact=True).click()
                     expect(liked).to_be_visible()
                     expect(commented).to_be_visible()
+                    run_account_checks(page)
                     assert not errors, errors
                     browser.close()
                 print('PASS: Activity loads likes/comments, filters, retries failures, and confirms read state.')

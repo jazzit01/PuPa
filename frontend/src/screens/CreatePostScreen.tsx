@@ -198,8 +198,8 @@ export default function CreatePostScreen({ navigation }: any) {
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.headerEyebrow}>New post</Text>
-          <Text style={styles.headerTitle}>Create</Text>
+
+          <Text style={styles.headerTitle}>New post</Text>
         </View>
 
         <TouchableOpacity
@@ -236,7 +236,7 @@ export default function CreatePostScreen({ navigation }: any) {
         {video && <View style={{ padding: 16 }}><PostVideo uri={video.uri} /><TouchableOpacity onPress={() => setVideo(null)}><Text style={{ color: colors.danger, padding: 12 }}>Remove video</Text></TouchableOpacity></View>}
       {image && (
           <View style={styles.previewCard}>
-            <ContentImage source={{ uri: image }} style={styles.previewImage} />
+            <ContentImage accessible accessibilityLabel="Selected photo preview" source={{ uri: image }} style={styles.previewImage} />
             <View style={styles.previewOverlay}>
               <View style={styles.previewPill}>
                 <Camera size={13} color={colors.onAccent} />
@@ -356,9 +356,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
-  headerCenter: {
-    alignItems: 'center',
-  },
+  headerCenter: { flex: 1 },
   headerEyebrow: {
     fontSize: 12,
     fontWeight: '800',
@@ -366,20 +364,8 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  headerTitle: {
-    marginTop: 2,
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  publishButton: {
-    backgroundColor: colors.accent,
-    borderRadius: 999,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    minWidth: 90,
-    alignItems: 'center',
-  },
+  headerTitle: { fontSize: 18, fontWeight: '600', color: colors.text },
+  publishButton: { paddingHorizontal: 16, borderRadius: 12, minHeight: 48, backgroundColor: colors.accent, alignItems: 'center' },
   publishButtonDisabled: {
     backgroundColor: colors.raised,
   },

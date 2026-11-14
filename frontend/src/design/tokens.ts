@@ -1,7 +1,7 @@
 /** WSON's semantic palette. Text pairs meet WCAG AA for normal text. */
 export const palettes = {
-  light: { background: '#FAFAFC', surface: '#FFFFFF', raised: '#F0EFF5', text: '#202027', muted: '#62616E', line: '#DEDEE6', accent: '#5741A9', onAccent: '#FFFFFF', danger: '#B52C4D', success: '#246C4D', overlay: 'rgba(0,0,0,0.55)' },
-  dark: { background: '#111114', surface: '#19191F', raised: '#25252D', text: '#F4F3F7', muted: '#B2B0BE', line: '#3D3B47', accent: '#B9A5FF', onAccent: '#20163D', danger: '#FF94AF', success: '#7DD6AD', overlay: 'rgba(0,0,0,0.7)' },
+  light: { background: '#FAFAFC', surface: '#FFFFFF', raised: '#F0EFF5', text: '#202027', muted: '#62616E', line: '#DEDEE6', control: '#76717F', accent: '#5741A9', onAccent: '#FFFFFF', danger: '#B52C4D', success: '#246C4D', overlay: 'rgba(0,0,0,0.55)' },
+  dark: { background: '#111114', surface: '#19191F', raised: '#25252D', text: '#F4F3F7', muted: '#B2B0BE', line: '#3D3B47', control: '#9791A3', accent: '#B9A5FF', onAccent: '#20163D', danger: '#FF94AF', success: '#7DD6AD', overlay: 'rgba(0,0,0,0.7)' },
 } as const;
 export type Palette = { [K in keyof typeof palettes.light]: string };
 export const space = { xs: 4, sm: 8, md: 12, gutter: 16, lg: 24, xl: 32 } as const;
@@ -16,5 +16,11 @@ export const typography = {
 export const layout = { touch: 48, contentWidth: 680 } as const;
 /** Contain arbitrary media without cropping or distorting it. */
 export function mediaRatio(width?: number, height?: number) {
-  return width && height && width > 0 && height > 0 ? width / height : 1;
+  return width && height && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0 ? width / height : 1;
+}
+/** Native and RN-web emit different image load payloads. */
+export function loadedMediaRatio(event: { source?: { width?: number; height?: number }; target?: unknown }) {
+  if (event.source) return mediaRatio(event.source.width, event.source.height);
+  const target = event.target as { naturalWidth?: number; naturalHeight?: number } | null;
+  return mediaRatio(target?.naturalWidth, target?.naturalHeight);
 }

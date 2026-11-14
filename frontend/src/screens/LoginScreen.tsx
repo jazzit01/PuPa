@@ -148,7 +148,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   subtitle: { fontSize: 18, lineHeight: 26, color: colors.muted, marginBottom: 32 },
   inputContainer: { marginBottom: 20 },
   label: { fontSize: 14, color: colors.text, marginBottom: 8, fontWeight: '600' },
-  input: { backgroundColor: colors.surface, borderRadius: 12, padding: 15, fontSize: 16, borderWidth: 1, borderColor: colors.line },
+  input: { backgroundColor: colors.surface, borderRadius: 12, padding: 15, fontSize: 16, borderWidth: 1, borderColor: colors.control },
   button: { backgroundColor: colors.accent, padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 8 },
   buttonText: { color: colors.onAccent, fontSize: 16, fontWeight: '600' },
   footerText: { textAlign: 'center', color: colors.muted, fontSize: 16 },

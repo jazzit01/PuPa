@@ -145,7 +145,7 @@ export default function PostCard(props: PostCardProps) {
       {props.hasImage && props.imageUrl && (
         <TouchableWithoutFeedback onPress={handleDoubleTap}>
           <View>
-            <ContentImage source={{ uri: props.imageUrl.startsWith("http://") ||
+            <ContentImage accessible accessibilityLabel={`Photo posted by @${props.username}`} source={{ uri: props.imageUrl.startsWith("http://") ||
               props.imageUrl.startsWith("https://")? props.imageUrl: `${API_URL}${props.imageUrl}`,
             }}
             style={styles.postImage} resizeMode="contain"/>
@@ -170,7 +170,7 @@ export default function PostCard(props: PostCardProps) {
               {props.originalPost.content && <Text style={styles.repostContent}>{props.originalPost.content}</Text>}
               {props.originalPost.video_url && <PostVideo uri={`${API_URL}${props.originalPost.video_url}`} />}
               {props.originalPost.full_image_url && (
-                <ContentImage
+                <ContentImage accessible accessibilityLabel="Shared post photo"
                   source={{ uri:props.originalPost.full_image_url.startsWith("http://") ||
                       props.originalPost.full_image_url.startsWith("https://")? props.originalPost.full_image_url: `${API_URL}${props.originalPost.full_image_url}`,
                   }}style={styles.repostImage}/>

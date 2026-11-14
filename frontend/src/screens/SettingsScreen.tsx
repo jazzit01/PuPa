@@ -177,7 +177,7 @@ export default function SettingsScreen({ navigation, route }: any) {
           >
             <View style={styles.linkRowLeft}>
               <UserRound size={18} color={colors.text} />
-              <View>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.rowLabel}>Edit Profile</Text>
                 <Text style={styles.rowHint}>Update your photo, bio, handle, and campus details.</Text>
               </View>
@@ -199,10 +199,10 @@ export default function SettingsScreen({ navigation, route }: any) {
             <View style={styles.switchWrap}>
               {savingKey === 'is_private' ? <ActivityIndicator size="small" color={colors.accent} /> : null}
               <Switch
-                value={settings.is_private}
+                accessibilityLabel="Private profile" style={{ minHeight: 48, minWidth: 48 }} value={settings.is_private}
                 onValueChange={(value) => updateSetting('is_private', value)}
                 trackColor={{ false: colors.muted, true: colors.accent }}
-                thumbColor={settings.is_private ? colors.accent : colors.onAccent}
+                thumbColor={colors.surface}
               />
             </View>
           </View>
@@ -217,10 +217,10 @@ export default function SettingsScreen({ navigation, route }: any) {
             <View style={styles.switchWrap}>
               {savingKey === 'show_college_public' ? <ActivityIndicator size="small" color={colors.accent} /> : null}
               <Switch
-                value={settings.show_college_public}
+                accessibilityLabel="Show college publicly" style={{ minHeight: 48, minWidth: 48 }} value={settings.show_college_public}
                 onValueChange={(value) => updateSetting('show_college_public', value)}
                 trackColor={{ false: colors.muted, true: colors.accent }}
-                thumbColor={settings.show_college_public ? colors.accent : colors.onAccent}
+                thumbColor={colors.surface}
               />
             </View>
           </View>
@@ -235,10 +235,10 @@ export default function SettingsScreen({ navigation, route }: any) {
             <View style={styles.switchWrap}>
               {savingKey === 'allow_message_requests' ? <ActivityIndicator size="small" color={colors.accent} /> : null}
               <Switch
-                value={settings.allow_message_requests}
+                accessibilityLabel="Allow message requests" style={{ minHeight: 48, minWidth: 48 }} value={settings.allow_message_requests}
                 onValueChange={(value) => updateSetting('allow_message_requests', value)}
                 trackColor={{ false: colors.muted, true: colors.accent }}
-                thumbColor={settings.allow_message_requests ? colors.accent : colors.onAccent}
+                thumbColor={colors.surface}
               />
             </View>
           </View>
@@ -283,7 +283,7 @@ export default function SettingsScreen({ navigation, route }: any) {
           <TouchableOpacity style={styles.linkRow} onPress={logout}>
             <View style={styles.linkRowLeft}>
               <LogOut size={18} color={colors.text} />
-              <View>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.rowLabel}>Log Out</Text>
                 <Text style={styles.rowHint}>Sign out from this device and return to login.</Text>
               </View>
@@ -432,7 +432,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     borderRadius: 16,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.control,
     fontSize: 15,
     color: colors.text,
   },

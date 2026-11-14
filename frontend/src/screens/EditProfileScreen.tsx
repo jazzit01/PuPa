@@ -178,8 +178,8 @@ export default function EditProfileScreen({ route, navigation }: any) {
                     />
                     {isCheckingUser ? <ActivityIndicator size="small" color={colors.accent} /> : (
                         username !== existingProfile?.username && (
-                            usernameAvailable ? <Ionicons name="checkmark-circle" size={20} color="green" /> :
-                            <Ionicons name="close-circle" size={20} color="red" />
+                            usernameAvailable ? <Ionicons name="checkmark-circle" size={20} color={colors.success} /> :
+                            <Ionicons name="close-circle" size={20} color={colors.danger} />
                         )
                     )}
                 </View>
@@ -272,8 +272,8 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   form: { marginTop: 10 },
   inputGroup: { marginBottom: 20 },
   label: { fontSize: 13, color: colors.muted, fontWeight: '600', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
-  input: { borderBottomWidth: 1, borderBottomColor: colors.line, paddingVertical: 8, fontSize: 16, color: colors.text },
-  rowInput: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.line },
+  input: { borderBottomWidth: 1, borderBottomColor: colors.control, paddingVertical: 8, fontSize: 16, color: colors.text },
+  rowInput: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.control },
   prefix: { fontSize: 16, color: colors.muted, fontWeight: 'bold' },
 
   bioInput: { textAlignVertical: 'top', minHeight: 60, backgroundColor: colors.surface, borderRadius: 8, padding: 10, borderBottomWidth: 0, marginTop: 5 },

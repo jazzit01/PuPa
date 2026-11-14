@@ -10,7 +10,7 @@ Supporting screens: PostDetails/comments, UserProfile (reuses Profile; UserProfi
 
 ## Findings
 
-Expo 54 / React 19 / RN 0.81, React Navigation stack + five bottom tabs. Shared PostCard, protected MediaImage, PostVideo, CampusHighlights, TrendingPill, community fields and native/web map adapters already exist. Reuse React Navigation, safe-area context, Ionicons/Lucide and AsyncStorage; no new dependency.
+Expo 54 / React 19 / RN 0.81, React Navigation stack + five bottom tabs. Shared PostCard, protected MediaImage, PostVideo, CampusHighlights, TrendingPill, community fields and native/web map adapters already exist. Reuse React Navigation, safe-area context, Ionicons/Lucide and AsyncStorage; the later Android appearance validation justifies one SDK-matched SystemUI module, not a new UI framework.
 
 Nearly 10,000 UI lines use screen-local StyleSheets and inline color literals. Promotional hero cards and statistics compete with content on Explore, Activity, Inbox and the composer. Large radii, decorative shadows, inconsistent typography and teal/green/pink shades fragment the visual language. Feed items are boxed; action rows and long identities can overflow 320px. Several icon targets lack names or 48dp targets. Android top spacing is hardcoded; module-level Dimensions do not follow rotation. The composer is neither scrollable nor keyboard-safe, forces a 4:3 picker crop, and renders fixed-height image previews. Other screens need consistent safe areas, keyboard dismissal and scroll feedback. No coherent dark palette exists.
 
@@ -49,3 +49,30 @@ Community listings/details, events/reviews/offers fields, onboarding, safety/fol
 Removed unused promotional styles, normalized round avatars and icon-only navigation labels, and used shared avatar/skeleton/header primitives in core flows. No new dependency, API contract, schema, hosted configuration, artwork or signing change.
 
 Validation: TypeScript, all 20 client/build tests and the real Expo Activity browser regression passed. Native map tiles, Android IME behavior and hardware media selection still require device acceptance; web fallbacks are explicit.
+
+## Stage 5 validation and limits
+
+Added `backend/tests/ui_redesign_checks.py` to the existing isolated Expo/API browser regression, exercised automatically by WSON checks. CI publishes `wson-ui-previews` screenshots for three days. Review the workflow artifact in GitHub Actions; no PC is needed. These are fixture screenshots and geometric/interaction checks, not pixel-diff baselines or physical-device captures.
+
+Verified in Chromium at 320px: light/dark feed and appearance selection, long text, 48px post actions, reaction selection, saves, posting a comment and publishing a composer text post, keyboard-sized composer viewport/disabled empty publish, search, profile navigation, follow/unfollow, a sent and database-persisted message, inbox, community, hotspot fallback, logout, recovery navigation, business signup form/free copy and business-account login/profile. Home additionally fits 360/412/680px. Activity verifies likes/comments, type filters, load failure/Retry, failed read-all retaining unread rows and successful read-all persistence. No page JavaScript errors were accepted.
+
+Portrait media is tested for `contain` and its actual loaded 1:2 aspect ratio. Native and browser image-load events differ; the shared preview reads native dimensions directly and uses cached metadata on web when the event omits dimensions. Browser tests supply the Android-equivalent bearer header only to the isolated API's protected images because RN-web Image does not implement native `source.headers`; this does not make protected web media a newly completed product feature. Avatar editing and compact gallery thumbnails remain intentional crops; post selection no longer forces an edit and full post media is contained.
+
+One SDK-matched native dependency, `expo-system-ui ~6.0.9`, was added after validation showed Android's system appearance configuration requires it. Expo configuration now uses automatic appearance and the root/status bar follows the selected theme. No new UI framework was introduced. Native autolinking/version/publication checks and Expo config introspection cover the module. The original artwork and splash assets, app identifiers, signing sources and standalone APK workflows are untouched.
+
+Checks: 86 SQLite backend tests passed (two PostgreSQL-only skips); all 88 backend tests passed against isolated local PostgreSQL. Chromium admin regression passed. TypeScript, 21 client/build/contrast/media tests, Android Hermes/assets export, Expo native config introspection and the expanded UI/notification browser suite passed. npm audit passed the repository's high-severity threshold; existing low/moderate Expo toolchain advisories remain and were not force-upgraded across SDK versions.
+
+### Review images
+
+- [Light home, 320px](ui-previews/home-light-320.png)
+- [Dark home, 320px](ui-previews/home-dark-320.png)
+- [Composer, keyboard-sized viewport](ui-previews/composer-320.png)
+- [Conversation](ui-previews/conversation-320.png)
+- [Profile](ui-previews/profile-320.png)
+- [Dark settings](ui-previews/settings-dark-320.png)
+
+### Android acceptance still required
+
+Install the next standalone staging APK from the unchanged GitHub Actions process. Check real Android keyboard/insets/font scaling/TalkBack, system light/dark changes, gallery/camera permissions, portrait/landscape media and playback, native map tiles when configured, background/reconnect delivery and normal account switching. Browser messaging checks exercised HTTP fallback because the local smoke server lacks an optional WebSocket transport; backend socket regression tests passed separately. No physical phone/emulator acceptance, completed live APK, exhaustive screenshot coverage of every state, or new production deployment is claimed.
+
+Completed stage commits: `33a02e0` design system; `d53d69a` feed/composer/discovery/profiles; `bdb2857` messaging/activity/accounts; `fe83ca1` remaining flows. This validation commit completes the repository work; live APK/device review remains the next acceptance step.

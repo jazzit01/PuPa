@@ -71,7 +71,7 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
   return (
     <View style={[styles.container, compact && styles.compactContainer]}>
       <View style={[styles.pill, compact && styles.compactPill]}>
-        <View style={[styles.iconWrap, compact && styles.compactIconWrap]}>
+        {!compact && <View style={[styles.iconWrap, compact && styles.compactIconWrap]}>
           <GraduationCap size={compact ? 16 : 18} color={colors.accent} strokeWidth={2.4} />
           <Animated.View
             style={[
@@ -86,14 +86,14 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
               },
             ]}
           />
-        </View>
+        </View>}
 
         <View style={styles.copyWrap}>
-          <Text style={[styles.eyebrow, compact && styles.compactEyebrow]} numberOfLines={1}>
+          {!compact && <Text style={styles.eyebrow} numberOfLines={1}>
             {pillText.eyebrow}
-          </Text>
+          </Text>}
           <Text style={[styles.title, compact && styles.compactTitle]} numberOfLines={1}>
-            {pillText.title}
+            {compact ? collegeName || 'College pulse' : pillText.title}
           </Text>
         </View>
 
@@ -115,12 +115,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     marginBottom: 5,
     zIndex: 10,
   },
-  compactContainer: {
-    marginTop: 0,
-    marginBottom: 0,
-    flex: 1,
-    marginHorizontal: 10,
-  },
+  compactContainer: { flex: 1, minWidth: 0, margin: 0 },
   pill: {
     minWidth: 0, maxWidth: '100%',
     flexDirection: 'row',
@@ -137,16 +132,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     shadowRadius: 10,
     elevation: 0,
   },
-  compactPill: {
-    minWidth: 0, maxWidth: '100%',
-    flex: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: colors.raised,
-    borderColor: colors.line,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
+  compactPill: { minWidth: 0, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: colors.raised, borderRadius: 8 },
   iconWrap: {
     width: 36,
     height: 36,

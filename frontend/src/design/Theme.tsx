@@ -1,3 +1,4 @@
+import * as SystemUI from 'expo-system-ui';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -14,6 +15,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (restored) AsyncStorage.setItem('wson.appearance', preference).catch(() => {}); }, [preference, restored]);
   const dark = preference === 'system' ? system === 'dark' : preference === 'dark';
   const value = useMemo(() => ({ colors: palettes[dark ? 'dark' : 'light'] as Palette, dark, preference, setPreference: update }), [dark, preference]);
+  useEffect(() => { SystemUI.setBackgroundColorAsync(value.colors.background).catch(() => {}); }, [value.colors.background]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 export const useTheme = () => useContext(Context);

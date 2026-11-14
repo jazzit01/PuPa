@@ -189,7 +189,7 @@ export default function SignupScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView><KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={styles.formContainer}>
           <Text style={styles.logo}>WSON</Text>
           <Text style={styles.subtitle}>Create Account</Text>
@@ -202,6 +202,8 @@ export default function SignupScreen({ navigation }: Props) {
               <Text style={[styles.toggleText, isPartnerMode && styles.textActive]}>Partner/Business</Text>
             </TouchableOpacity>
           </View>
+
+          {isPartnerMode && <Text style={{ color: colors.muted, lineHeight: 22, marginVertical: 12 }}>Business and college registration is free during the introductory period. Verification is reviewed separately.</Text>}
 
           <View style={styles.section}>
             <Text style={styles.label}>{isPartnerMode ? "Business Name" : "Full Name"}</Text>
@@ -219,8 +221,8 @@ export default function SignupScreen({ navigation }: Props) {
               />
               <View style={styles.iconRight}>
                 {isCheckingUser ? <ActivityIndicator size="small" color={colors.accent} /> :
-                  (usernameAvailable === true ? <Ionicons name="checkmark-circle" size={24} color="green" /> :
-                   usernameAvailable === false ? <Ionicons name="close-circle" size={24} color="red" /> : null)
+                  (usernameAvailable === true ? <Ionicons name="checkmark-circle" size={24} color={colors.success} /> :
+                   usernameAvailable === false ? <Ionicons name="close-circle" size={24} color={colors.danger} /> : null)
                 }
               </View>
             </View>
@@ -229,11 +231,11 @@ export default function SignupScreen({ navigation }: Props) {
             {username.length > 2 && !isCheckingUser && (
                 <View style={{marginTop: 5, marginLeft: 5}}>
                     {usernameAvailable === true ? (
-                        <Text style={{color: 'green', fontSize: 12, fontWeight: '600'}}>
+                        <Text style={{color: colors.success, fontSize: 12, fontWeight: '600'}}>
                             ✓ Username available
                         </Text>
                     ) : usernameAvailable === false ? (
-                        <Text style={{color: 'red', fontSize: 12, fontWeight: '600'}}>
+                        <Text style={{color: colors.danger, fontSize: 12, fontWeight: '600'}}>
                             ✗ Username already taken
                         </Text>
                     ) : null}
@@ -317,7 +319,7 @@ export default function SignupScreen({ navigation }: Props) {
                 </TouchableOpacity>
               )}
             />
-            <TouchableOpacity style={styles.closeBtn} onPress={() => setModalVisible(false)}><Text style={{color: 'red'}}>Close</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.closeBtn} onPress={() => setModalVisible(false)}><Text style={{color: colors.danger}}>Close</Text></TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -337,8 +339,8 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   textActive: { color: colors.text },
   section: { marginBottom: 10 },
   label: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 5, marginTop: 10 },
-  input: { backgroundColor: colors.surface, borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' },
-  inputError: { borderColor: 'red', borderWidth: 1, backgroundColor: colors.raised },
+  input: { backgroundColor: colors.surface, borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: colors.control, justifyContent: 'center' },
+  inputError: { borderColor: colors.danger, borderWidth: 1, backgroundColor: colors.raised },
   dropdown: { backgroundColor: colors.surface, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', justifyContent: 'space-between' },
   dropdownText: { fontSize: 16, color: colors.text },
   button: { backgroundColor: colors.accent, padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 25 },
@@ -355,6 +357,6 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   modalItem: { padding: 15, borderBottomWidth: 1, borderBottomColor: colors.line },
   modalItemText: { fontSize: 16 },
   closeBtn: { marginTop: 20, alignItems: 'center', padding: 10 },
-  usernameContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 10, borderWidth: 1, borderColor: colors.line, position: 'relative' },
+  usernameContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 10, borderWidth: 1, borderColor: colors.control, position: 'relative' },
   iconRight: { position: 'absolute', right: 10 }
 });

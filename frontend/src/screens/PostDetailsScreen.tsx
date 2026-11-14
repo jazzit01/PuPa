@@ -357,7 +357,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                       }
                     }}
                   >
-                    <Text style={[styles.commentActionText, { color: "red" }]}>
+                    <Text style={[styles.commentActionText, { color: colors.danger }]}>
                       Remove
                     </Text>
                   </TouchableOpacity>
@@ -386,7 +386,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             onChangeText={setNewComment}
             multiline
           />
-          <TouchableOpacity onPress={handleSendComment} disabled={sending} accessibilityLabel="Send message">
+          <TouchableOpacity onPress={handleSendComment} disabled={sending} accessibilityLabel="Send comment">
             {sending ? <ActivityIndicator color={colors.accent} /> : <Ionicons name="send" size={24} color={colors.accent} />}
           </TouchableOpacity>
         </View>
@@ -410,7 +410,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   commentTime: { fontSize: 12, color: colors.muted },
   commentText: { fontSize: 14, color: colors.text, lineHeight: 20 },
   emptyText: { textAlign: 'center', color: colors.muted, marginTop: 20 },
-  inputBar: { flexDirection: 'row', alignItems: 'center', padding: 10, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.surface },
+  inputBar: { flexDirection: 'row', alignItems: 'center', padding: 10, borderTopWidth: 1, borderTopColor: colors.control, backgroundColor: colors.surface },
   input: { flex: 1, backgroundColor: colors.raised, borderRadius: 12, paddingHorizontal: 15, paddingVertical: 10, marginRight: 10, maxHeight: 100 },
   replyBanner: {
     position: 'absolute',

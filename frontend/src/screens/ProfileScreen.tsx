@@ -1,3 +1,5 @@
+import { StateView } from '../design/primitives';
+import { IconButton } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
@@ -39,6 +41,7 @@ export default function ProfileScreen({ route }: any) {
   const targetUserId = route?.params?.userId || userData?.user_id;
   const isMe = !route?.params?.userId || route?.params?.userId?.toString() === userData?.user_id?.toString();
 
+  const [loadError, setLoadError] = useState(false);
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -53,12 +56,9 @@ export default function ProfileScreen({ route }: any) {
         headers: { Authorization: `Bearer ${userToken}` },
       });
       setProfile(response.data);
+      setLoadError(false);
     } catch (error) {
-      console.log('Profile load error');
-      Alert.alert('Error', 'Could not load this profile.');
-      if (!isMe) {
-        navigation.goBack();
-      }
+      setLoadError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -212,6 +212,7 @@ export default function ProfileScreen({ route }: any) {
   const ListHeader = () => (
     <View style={styles.headerContainer}>
       <View style={styles.topBar}>
+        {!isMe && <IconButton label="Go back" icon="arrow-back" onPress={() => navigation.goBack()} />}
         <View>
           <Text style={styles.username}>@{profile?.username}</Text>
           <Text style={styles.topSubline}>
@@ -222,6 +223,7 @@ export default function ProfileScreen({ route }: any) {
         <View style={styles.topBarActions}>
           {isMe ? (
             <TouchableOpacity
+              accessibilityLabel="Open settings"
               style={styles.quickAction}
               onPress={() => {
                 // @ts-ignore
@@ -407,6 +409,8 @@ export default function ProfileScreen({ route }: any) {
       </TouchableOpacity>
     );
   };
+
+  if (loadError && !profile) return <SafeAreaView><StateView title="Could not load this profile" message="Check your connection and try again." retry={() => { setLoading(true); fetchProfile(); }} /></SafeAreaView>;
 
   if (loading) {
     return (

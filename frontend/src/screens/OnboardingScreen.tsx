@@ -48,7 +48,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface }, content: { flexGrow: 1, justifyContent: 'center', padding: 28, paddingTop: 16 },
   brand: { fontSize: 26, letterSpacing: 3, color: colors.accent, fontWeight: '700' }, title: { fontSize: 26, lineHeight: 42, fontWeight: '800', color: colors.text, marginVertical: 24 },
   help: { fontSize: 16, lineHeight: 25, color: colors.muted, marginBottom: 25 }, label: { fontWeight: '700', fontSize: 16, marginVertical: 12 },
-  input: { fontSize: 16, borderWidth: 1, borderColor: colors.line, padding: 16, borderRadius: 12, backgroundColor: colors.surface },
+  input: { fontSize: 16, borderWidth: 1, borderColor: colors.control, padding: 16, borderRadius: 12, backgroundColor: colors.surface },
   topics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: 16 }, chip: { padding: 12, backgroundColor: colors.raised, borderRadius: 12 }, selected: { backgroundColor: colors.accent },
   button: { padding: 18, backgroundColor: colors.accent, borderRadius: 12, marginTop: 20 }, buttonText: { color: colors.onAccent, fontWeight: '700', fontSize: 17, textAlign: 'center' }, link: { color: colors.accent, textAlign: 'center', padding: 16 },
 });

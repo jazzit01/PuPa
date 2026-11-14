@@ -63,7 +63,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface }, content: { flexGrow: 1, justifyContent: 'center', padding: 28 },
   brand: { fontSize: 26, fontWeight: '700', color: colors.accent, marginBottom: 20 }, title: { fontSize: 24, fontWeight: '700' },
   help: { fontSize: 15, lineHeight: 22, color: colors.muted, marginVertical: 18 }, label: { fontSize: 14, fontWeight: '600', marginTop: 12 },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, marginVertical: 10, fontSize: 16 },
+  input: { borderWidth: 1, borderColor: colors.control, borderRadius: 10, padding: 14, marginVertical: 10, fontSize: 16 },
   button: { backgroundColor: colors.accent, borderRadius: 10, padding: 16, marginVertical: 8 }, buttonText: { color: colors.onAccent, textAlign: 'center', fontWeight: '700' },
   link: { color: colors.accent, textAlign: 'center', fontWeight: '700', padding: 16 },
 });

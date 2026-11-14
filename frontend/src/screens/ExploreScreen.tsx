@@ -1,9 +1,10 @@
+import { StateView } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TextInput, TouchableOpacity, SafeAreaView } from '../design/primitives';
 import { usePostReaction } from '../hooks/usePostReaction';
 import Image from '../components/MediaImage';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   StyleSheet, View, FlatList, Platform, ActivityIndicator, ScrollView, RefreshControl, Alert, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -55,6 +56,8 @@ export default function ExploreScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [searching, setSearching] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [searchError, setSearchError] = useState(false);
+  const searchVersion = useRef(0);
 
   const [overview, setOverview] = useState<DiscoveryOverview>({
     suggested_users: [],
@@ -105,6 +108,8 @@ export default function ExploreScreen() {
   );
 
   const handleSearch = async (text: string) => {
+    const version = ++searchVersion.current;
+    setSearchError(false);
     setQuery(text);
     const trimmed = text.trim();
 
@@ -119,11 +124,12 @@ export default function ExploreScreen() {
       const response = await axios.get(`${API_URL}/users/discovery/search/${encodeURIComponent(trimmed)}`, {
         headers: { Authorization: `Bearer ${userToken}` },
       });
+      if (version !== searchVersion.current) return;
       setSearchResults(response.data || { people: [], topics: [], colleges: [], businesses: [] });
     } catch (error) {
-      console.log('Explore search error');
+      if (version === searchVersion.current) setSearchError(true);
     } finally {
-      setSearching(false);
+      if (version === searchVersion.current) setSearching(false);
     }
   };
 
@@ -552,6 +558,7 @@ export default function ExploreScreen() {
           />
           {query.length > 0 && (
             <TouchableOpacity
+              accessibilityLabel="Clear search"
               onPress={() => {
                 setSearchFocused(false);
                 handleSearch('');
@@ -564,7 +571,9 @@ export default function ExploreScreen() {
       </View>
 
       <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Community', { q: query.trim() })} style={{ padding: 16, marginHorizontal: 16, borderRadius: 14, backgroundColor: colors.raised }}><Text style={{ color: colors.accent, fontWeight: '800' }}>Campus & local → Discussions, projects, events and offers</Text></TouchableOpacity>
+      {searchError && <StateView title="Could not search" message="Check your connection and try again." retry={() => handleSearch(query)} />}
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchExplore(); }} />}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -665,7 +674,7 @@ export default function ExploreScreen() {
                 {(searchResults.places?.length || 0) > 0 && <View style={styles.section}><Text style={styles.sectionTitle}>Places</Text>{searchResults.places!.map((item: any) => <TouchableOpacity key={item.id} style={styles.collegeRow} onPress={() => navigation.navigate('Community', { placeId: item.id })}><Text style={styles.searchName}>{item.name} →</Text></TouchableOpacity>)}</View>}
                 {(searchResults.opportunities?.length || 0) > 0 && <View style={styles.section}><Text style={styles.sectionTitle}>Opportunities</Text>{searchResults.opportunities!.map((item: any) => <TouchableOpacity key={item.id} style={styles.collegeRow} onPress={() => navigation.navigate('CommunityDetail', { entryId: item.id })}><Text style={styles.searchName}>{item.title} →</Text></TouchableOpacity>)}</View>}
 
-                {!hasSearchResults && (
+                {!hasSearchResults && !searchError && (
                   <View style={styles.emptyState}>
                     <Search size={28} color={colors.muted} />
                     <Text style={styles.emptyTitle}>No discovery results for that search.</Text>
@@ -802,7 +811,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     borderRadius: 14,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.control,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,

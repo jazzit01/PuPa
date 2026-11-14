@@ -18,6 +18,11 @@ import LoginScreen from './src/screens/LoginScreen';
 const Stack = createStackNavigator();
 
 // --- 2. The Main Stack Logic ---
+function ThemedStatusBar() {
+  const { dark } = useTheme();
+  return <StatusBar style={dark ? 'light' : 'dark'} />;
+}
+
 function AppNavigator() {
   const { colors, dark } = useTheme();
   const styles = useStyles(createStyles);
@@ -37,7 +42,7 @@ function AppNavigator() {
   return (
     <>
     {connectionMessage && <View pointerEvents="none" style={{ position: 'absolute', bottom: 80, left: 16, right: 16, padding: 14, borderRadius: 12, backgroundColor: colors.raised, zIndex: 1000 }}><Text accessibilityLiveRegion="polite">{connectionMessage}</Text></View>}
-    <StatusBar style={dark ? 'light' : 'dark'} /><NavigationContainer theme={{ dark, colors: { primary: colors.accent, background: colors.background, card: colors.surface, text: colors.text, border: colors.line, notification: colors.danger }, fonts: { regular: { fontFamily: 'System', fontWeight: '400' }, medium: { fontFamily: 'System', fontWeight: '500' }, bold: { fontFamily: 'System', fontWeight: '700' }, heavy: { fontFamily: 'System', fontWeight: '800' } } }}>
+    <NavigationContainer theme={{ dark, colors: { primary: colors.accent, background: colors.background, card: colors.surface, text: colors.text, border: colors.line, notification: colors.danger }, fonts: { regular: { fontFamily: 'System', fontWeight: '400' }, medium: { fontFamily: 'System', fontWeight: '500' }, bold: { fontFamily: 'System', fontWeight: '700' }, heavy: { fontFamily: 'System', fontWeight: '800' } } }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {userToken == null ? (
           // AUTH STACK
@@ -81,7 +86,7 @@ function AppNavigator() {
 // --- 3. Root App Component ---
 export default function App() {
   return (
-    <SafeAreaProvider><ThemeProvider><AuthProvider>
+    <SafeAreaProvider><ThemeProvider><ThemedStatusBar /><AuthProvider>
       <UnreadProvider>
         <AppNavigator />
       </UnreadProvider>

@@ -50,3 +50,10 @@ The owner rejected paid staging. Current activation uses only `render.staging.ya
 - [x] App/admin/CI use bounded GET wake-up retries; startup failures preserve saved tokens and offer retry, without replaying mutations or adding anti-sleep jobs.
 - [ ] Supply the real Neon/Render bindings and complete browser-only Actions account initialization plus audited Neon SQL Editor admin selection.
 - [ ] Test real free-tier cold starts, quotas and a standalone APK on the actual phone; do not claim always-on uptime or unlimited media capacity.
+
+## Android redesign acceptance
+
+- [x] Shared light/dark theme, text-first layouts, non-cropping post picker/previews and narrow browser interactions validated.
+- [x] Existing API/backend/notification privacy and read-state regressions pass; no schema migration required.
+- [ ] Install the next standalone staging APK and test Android IME/insets, TalkBack/font scaling, media permissions/playback, native maps, system appearance and background/reconnect behavior.
+- [ ] Review screenshot fixtures/CI artifacts and physical-device findings before launch approval. See `WSON_UI_REDESIGN.md`; browser screenshots are not phone acceptance.

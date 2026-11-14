@@ -49,6 +49,14 @@ jobs:
         working-directory: frontend
       - name: Activity screen notification regression (isolated API and Expo web)
         run: python backend/tests/notifications_browser_smoke.py
+      - name: Save narrow-screen design previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wson-ui-previews
+          path: /tmp/wson-ui-artifacts
+          if-no-files-found: ignore
+          retention-days: 3
       - run: docker build -f backend/Dockerfile -t wson-api:ci .
       - run: python backend/tests/container_smoke.py --image wson-api:ci
       - run: python backend/tests/staging_container_smoke.py --image wson-api:ci

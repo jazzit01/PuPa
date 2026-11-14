@@ -69,7 +69,7 @@ export default function SafetyScreen({ route, navigation }: any) {
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.raised }, title: { fontSize: 26, fontWeight: '800', marginVertical: 20, color: colors.text },
   heading: { fontSize: 19, fontWeight: '700', marginVertical: 14 }, help: { color: colors.muted, lineHeight: 22 },
-  card: { padding: 18, borderRadius: 16, backgroundColor: colors.surface, marginVertical: 10 }, input: { padding: 12, minHeight: 100, borderWidth: 1, borderColor: colors.line, borderRadius: 8, fontSize: 16 },
+  card: { padding: 18, borderRadius: 16, backgroundColor: colors.surface, marginVertical: 10 }, input: { padding: 12, minHeight: 100, borderWidth: 1, borderColor: colors.control, borderRadius: 8, fontSize: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16 }, button: { backgroundColor: colors.accent, padding: 14, marginVertical: 12, borderRadius: 10 },
   buttonText: { color: colors.onAccent, fontWeight: '700' }, link: { color: colors.accent, paddingVertical: 14, fontWeight: '700' }, danger: { color: colors.danger, paddingVertical: 16 },
 });

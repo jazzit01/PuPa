@@ -71,7 +71,7 @@ export default function CommunityScreen({ navigation, route }: any) {
     finally { setSaving(false); }
   };
   const header = <View style={styles.header}>
-    <TouchableOpacity onPress={() => navigation.goBack()}><Text style={styles.link}>← Back</Text></TouchableOpacity>
+    <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Go back"><Text style={styles.link}>← Back</Text></TouchableOpacity>
     <Text style={styles.title}>Your campus. Your possibilities.</Text><Text style={styles.help}>Discussions, reviews, projects, events and local opportunities. Free to join.</Text>
     <TouchableOpacity accessibilityRole="button" onPress={() => setSavedOnly((value) => !value)}><Text style={styles.link}>{savedOnly ? "Showing saved · Show all" : "Saved opportunities & posts"}</Text></TouchableOpacity>
     {!!banner && <Text style={styles.banner}>{banner}</Text>}
@@ -112,6 +112,6 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   help: { color: colors.muted, lineHeight: 22, marginVertical: 10 }, banner: { padding: 16, backgroundColor: colors.raised, borderRadius: 10, color: colors.text, marginVertical: 14 },
   heading: { fontSize: 20, fontWeight: '700', color: colors.text, marginVertical: 12 }, chips: { flexDirection: 'row', gap: 8, paddingVertical: 12 }, chip: { padding: 12, borderRadius: 12, backgroundColor: colors.raised }, selected: { backgroundColor: colors.accent },
   link: { color: colors.accent, paddingVertical: 12, fontWeight: '700' }, button: { backgroundColor: colors.accent, padding: 16, borderRadius: 12, marginVertical: 12 }, buttonText: { color: colors.onAccent, fontWeight: '700', textAlign: 'center' },
-  editor: { backgroundColor: colors.surface, padding: 16, borderRadius: 16, marginTop: 12 }, input: { padding: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 10, fontSize: 16, marginTop: 12 },
+  editor: { backgroundColor: colors.surface, padding: 16, borderRadius: 16, marginTop: 12 }, input: { padding: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.control, borderRadius: 10, fontSize: 16, marginTop: 12 },
   card: { padding: 16, borderBottomWidth: 1, borderColor: colors.line }, kind: { color: colors.accent, fontSize: 12, fontWeight: '700' }, body: { fontSize: 16, lineHeight: 24, color: colors.text }, empty: { padding: 32, textAlign: 'center', color: colors.muted },
 });

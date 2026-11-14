@@ -13,7 +13,7 @@ export function TextInput({ style, ...props }: TextInputProps) {
   return <NativeInput placeholderTextColor={colors.muted} selectionColor={colors.accent} accessibilityLabel={props.accessibilityLabel || props.placeholder} {...props} style={[{ color: colors.text, fontSize: 16, minHeight: layout.touch, textAlignVertical: props.multiline ? 'top' : 'center' }, style]} />;
 }
 export function TouchableOpacity({ style, ...props }: TouchableOpacityProps) {
-  return <NativeTouch accessibilityRole="button" {...props} style={[{ minHeight: layout.touch, minWidth: layout.touch, justifyContent: 'center' }, style, props.disabled && { opacity: .45 }]} />;
+  return <NativeTouch accessibilityRole="button" aria-checked={props.accessibilityState?.checked} aria-selected={props.accessibilityState?.selected} aria-expanded={props.accessibilityState?.expanded} aria-busy={props.accessibilityState?.busy} aria-disabled={props.disabled || props.accessibilityState?.disabled} {...props} style={[{ minHeight: layout.touch, minWidth: layout.touch, justifyContent: 'center' }, style, props.disabled && { opacity: .45 }]} />;
 }
 export function SafeAreaView({ style, ...props }: SafeAreaViewProps) {
   const { colors } = useTheme();

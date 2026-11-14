@@ -1,3 +1,4 @@
+import { Skeleton } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TouchableOpacity, SafeAreaView } from '../design/primitives';
@@ -214,7 +215,7 @@ export default function HomeScreen() {
       </View>
 
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={colors.accent} /></View>
+        <View accessibilityLabel="Loading feed" style={{ padding: 16 }}><Skeleton style={{ height: 64 }} /><Skeleton style={{ height: 120 }} /><Skeleton style={{ height: 64 }} /></View>
       ) : (
         <FlatList data={posts} keyExtractor={post => String(post.id)} contentContainerStyle={styles.feed}
           initialNumToRender={8} maxToRenderPerBatch={8} windowSize={7}
@@ -331,27 +332,12 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   headerIcons: { flexDirection: 'row', marginLeft: 'auto' },
   iconBtn: { alignItems: 'center' },
   feed: { flexGrow: 1, backgroundColor: colors.surface, paddingBottom: 24 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  heroBlock: { marginHorizontal: 14, marginTop: 14, padding: 18, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  heroCopy: { marginBottom: 16 },
-  heroBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', backgroundColor: colors.raised, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 12 },
-  heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '700', color: colors.accent },
-  heroTitle: { fontSize: 24, lineHeight: 30, fontWeight: '700', color: colors.text },
-  heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: colors.muted },
-  heroStats: { flexDirection: 'row', gap: 10 },
-  heroStatCard: { flex: 1, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 14 },
-  heroStatValue: { marginTop: 10, fontSize: 22, fontWeight: '700', color: colors.text },
-  heroStatLabel: { marginTop: 4, fontSize: 12, color: colors.muted },
   composeCard: { padding: 16, borderBottomWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 8 },
   composeIconWrap: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
   composeCopy: { flex: 1 },
   composeTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
-  composeSubtitle: { marginTop: 3, fontSize: 13, color: colors.muted },
-  composeCta: { backgroundColor: colors.accent, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 },
-  composeCtaText: { color: colors.onAccent, fontWeight: '700', fontSize: 12 },
   feedIntro: { paddingHorizontal: 16, paddingTop: 8, borderBottomWidth: 1, borderColor: colors.line },
   feedTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
-  feedSubtitle: { marginTop: 4, fontSize: 13, color: colors.muted },
   emptyState: { marginHorizontal: 14, marginTop: 10, padding: 22, alignItems: 'center', borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   emptyTitle: { marginTop: 12, fontSize: 18, fontWeight: '800', color: colors.text, textAlign: 'center' },
   emptyText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: 'center' },

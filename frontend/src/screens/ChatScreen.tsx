@@ -467,7 +467,7 @@ export default function ChatScreen({ route, navigation }: any) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction} accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
 
@@ -491,7 +491,7 @@ export default function ChatScreen({ route, navigation }: any) {
           </View>
         </View>
 
-        <TouchableOpacity style={styles.headerAction} onPress={() => fetchMessages('refresh')}>
+        <TouchableOpacity style={styles.headerAction} onPress={() => fetchMessages('refresh')} accessibilityLabel="Refresh messages">
           <Ionicons name="refresh" size={20} color={colors.text} />
         </TouchableOpacity>
       </View>
@@ -536,7 +536,7 @@ export default function ChatScreen({ route, navigation }: any) {
                     {replyingTo.content}
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setReplyingTo(null)}>
+                <TouchableOpacity onPress={() => setReplyingTo(null)} accessibilityLabel="Cancel reply">
                   <Ionicons name="close-circle" size={22} color={colors.muted} />
                 </TouchableOpacity>
               </View>
@@ -657,7 +657,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   headerAvatar: {
     width: 42,
     height: 42,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
@@ -935,7 +935,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 36,
   },

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text as NativeText, TextInput as NativeInput, TouchableOpacity as NativeTouch, TextProps, TextInputProps, TouchableOpacityProps, View, ActivityIndicator, ViewProps } from 'react-native';
+import { Text as NativeText, TextInput as NativeInput, TouchableOpacity as NativeTouch, TextProps, TextInputProps, TouchableOpacityProps, View, ActivityIndicator, ViewProps, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView as SafeArea, SafeAreaViewProps } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from './Theme';
@@ -51,4 +51,9 @@ export function StateView({ title, message, retry, loading = false }: { title: s
 export function Skeleton({ style, ...props }: ViewProps) {
   const { colors } = useTheme();
   return <View accessibilityLabel="Loading content" {...props} style={[{ height: 16, borderRadius: radius.small, backgroundColor: colors.raised, margin: space.sm }, style]} />;
+}
+
+/** Form/list screens keep their own scroll container inside one keyboard-safe frame. */
+export function KeyboardScreen({ children }: { children: React.ReactNode }) {
+  return <SafeAreaView><KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>{children}</KeyboardAvoidingView></SafeAreaView>;
 }

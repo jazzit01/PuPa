@@ -1,3 +1,4 @@
+import { Avatar } from '../design/primitives';
 import ContentImage from './ContentImage';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -85,9 +86,7 @@ export default function PostCard(props: PostCardProps) {
              {props.ownerImage ? (
                 <Image source={{ uri: `${API_URL}${props.ownerImage}` }} style={styles.avatarImage} />
              ) : (
-                <View style={styles.avatarPlaceholder}>
-                    <Text style={styles.avatarText}>{props.username?.charAt(0).toUpperCase()}</Text>
-                </View>
+                <Avatar name={props.username} />
              )}
           </View>
 
@@ -224,9 +223,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   headerLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 },
   headerRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   avatarContainer: { marginRight: 10 },
-  avatarImage: { width: 42, height: 42, borderRadius: 12 },
-  avatarPlaceholder: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
-  avatarText: { color: colors.accent, fontWeight: 'bold', fontSize: 14 },
+  avatarImage: { width: 42, height: 42, borderRadius: 999 },
   userInfo: { justifyContent: 'center', flex: 1 },
   identityRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   username: { fontWeight: '600', fontSize: 15, color: colors.text, flexShrink: 1 },

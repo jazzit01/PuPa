@@ -570,7 +570,6 @@ export default function ExploreScreen() {
         showsVerticalScrollIndicator={false}
       >
 
-
         {showSearchExperience ? (
           <View>
             <View style={styles.section}>
@@ -811,40 +810,6 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   searchInput: { flex: 1, marginLeft: 10, fontSize: 15, color: colors.text },
   scrollContent: { paddingBottom: 28 },
 
-  heroCard: {
-    marginHorizontal: 15,
-    marginTop: 16,
-    padding: 18,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.raised,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    marginBottom: 12,
-  },
-  heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '700', color: colors.accent },
-  heroTitle: { fontSize: 24, lineHeight: 30, fontWeight: '700', color: colors.text },
-  heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: colors.muted },
-  heroStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
-  heroStatCard: {
-    width: '48%',
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  heroStatValue: { marginTop: 10, fontSize: 20, fontWeight: '700', color: colors.text },
-  heroStatLabel: { marginTop: 4, fontSize: 12, color: colors.muted },
-
   section: { marginTop: 22 },
   sectionTitle: { fontSize: 20, fontWeight: '700', color: colors.text, marginHorizontal: 16 },
   sectionSubtitle: { marginTop: 5, marginHorizontal: 16, fontSize: 13, lineHeight: 19, color: colors.muted },
@@ -853,7 +818,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   horizontalListPad: { paddingHorizontal: 15 },
 
   userCard: { width: 176, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, marginRight: 12 },
-  userAvatar: { width: 62, height: 62, borderRadius: 12, marginBottom: 10, backgroundColor: colors.raised },
+  userAvatar: { width: 62, height: 62, borderRadius: 999, marginBottom: 10, backgroundColor: colors.raised },
   userCardName: { fontSize: 13, fontWeight: '800', color: colors.text },
   userCardMeta: { marginTop: 4, fontSize: 12, color: colors.muted, textAlign: 'center' },
   cardActionRow: { marginTop: 12, width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -940,7 +905,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
 
   businessCard: { width: 208, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, marginRight: 12 },
   businessHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
-  businessAvatar: { width: 52, height: 52, borderRadius: 12, backgroundColor: colors.raised },
+  businessAvatar: { width: 52, height: 52, borderRadius: 999, backgroundColor: colors.raised },
   businessName: { fontSize: 14, fontWeight: '700', color: colors.text },
   businessMeta: { marginTop: 6, fontSize: 12, lineHeight: 18, color: colors.muted, minHeight: 36 },
   businessActionRow: { marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -955,7 +920,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
-  searchAvatar: { width: 46, height: 46, borderRadius: 12, backgroundColor: colors.raised, marginRight: 12 },
+  searchAvatar: { width: 46, height: 46, borderRadius: 999, backgroundColor: colors.raised, marginRight: 12 },
   searchBody: { flex: 1 },
   searchTitleRow: { flexDirection: 'row', alignItems: 'center' },
   searchName: { fontSize: 14, fontWeight: '800', color: colors.text, marginRight: 6 },

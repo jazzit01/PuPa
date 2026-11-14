@@ -1,17 +1,10 @@
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
 import { usePostReaction } from '../hooks/usePostReaction';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  ActivityIndicator, Alert, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import axios from 'axios';
 import { ArrowLeft, Flame, MapPin, Sparkles, TrendingUp } from 'lucide-react-native';
@@ -28,6 +21,9 @@ function getAreaMood(activityScore: number) {
 }
 
 export default function HotspotAreaScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { userToken, userData } = useAuth();
@@ -246,8 +242,8 @@ export default function HotspotAreaScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ArrowLeft size={20} color="#203030" />
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} accessibilityLabel="Go back">
+          <ArrowLeft size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Area Feed</Text>
         <TouchableOpacity style={styles.refreshBadge} onPress={fetchArea}>
@@ -262,32 +258,29 @@ export default function HotspotAreaScreen() {
       >
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
-            <View style={styles.heroBadge}>
-              <Flame size={14} color="#008080" />
-              <Text style={styles.heroBadgeText}>Live Area</Text>
-            </View>
+
             <View style={styles.moodPill}>
-              <Sparkles size={12} color="#008080" />
+              <Sparkles size={12} color={colors.accent} />
               <Text style={styles.moodPillText}>{getAreaMood(area.activity_score)}</Text>
             </View>
           </View>
 
           <Text style={styles.heroTitle}>{area.location_name}</Text>
-          <Text style={styles.heroSubtitle}>Every live post from this zone, stacked by energy and relevance.</Text>
+          <Text style={styles.heroSubtitle}>Recent posts in this area.</Text>
 
           <View style={styles.heroStats}>
             <View style={styles.heroStatCard}>
-              <MapPin size={15} color="#008080" />
+              <MapPin size={15} color={colors.accent} />
               <Text style={styles.heroStatValue}>{area.post_count}</Text>
               <Text style={styles.heroStatLabel}>Posts</Text>
             </View>
             <View style={styles.heroStatCard}>
-              <TrendingUp size={15} color="#008080" />
+              <TrendingUp size={15} color={colors.accent} />
               <Text style={styles.heroStatValue}>{area.activity_score}</Text>
               <Text style={styles.heroStatLabel}>Momentum</Text>
             </View>
             <View style={styles.heroStatCard}>
-              <Flame size={15} color="#008080" />
+              <Flame size={15} color={colors.accent} />
               <Text style={styles.heroStatValue}>{topCreator ? `@${topCreator.username}` : '--'}</Text>
               <Text style={styles.heroStatLabel}>Top voice</Text>
             </View>
@@ -296,7 +289,7 @@ export default function HotspotAreaScreen() {
 
         {loading ? (
           <View style={styles.stateCard}>
-            <ActivityIndicator size="large" color="#008080" />
+            <ActivityIndicator size="large" color={colors.accent} />
             <Text style={styles.stateText}>Loading area feed...</Text>
           </View>
         ) : error ? (
@@ -326,8 +319,8 @@ export default function HotspotAreaScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -335,109 +328,79 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
+    borderBottomColor: colors.line,
   },
   backButton: {
     width: 42,
     height: 42,
-    borderRadius: 21,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F6F7F7',
+    backgroundColor: colors.surface,
   },
-  headerTitle: { fontSize: 17, fontWeight: '900', color: '#202828' },
+  headerTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
   refreshBadge: {
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#F0FDFD',
+    backgroundColor: colors.raised,
   },
   refreshBadgeText: {
-    color: '#006A64',
+    color: colors.accent,
     fontSize: 12,
     fontWeight: '800',
   },
   scrollContent: { paddingBottom: 30 },
-  heroCard: {
-    marginHorizontal: 15,
-    marginTop: 16,
-    padding: 18,
-    borderRadius: 26,
-    backgroundColor: '#FCFCFC',
-    borderWidth: 1,
-    borderColor: '#ECEEEE',
-  },
+  heroCard: { padding: 16, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.line },
   heroTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0FDFD',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '800', color: '#006A64' },
   moodPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F7FAFA',
+    backgroundColor: colors.surface,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   moodPillText: {
     marginLeft: 6,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#425759',
+    color: colors.text,
   },
-  heroTitle: { marginTop: 14, fontSize: 28, fontWeight: '900', color: '#1F2929' },
-  heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: '#667085' },
-  heroStats: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  heroStatCard: {
-    flex: 1,
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#EEF0F0',
-  },
-  heroStatValue: {
-    marginTop: 8,
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#1C2424',
-  },
+  heroTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700', color: colors.text },
+  heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: colors.muted },
+  heroStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  heroStatCard: { flex: 1, minWidth: 72, paddingVertical: 8 },
+  heroStatValue: { fontSize: 16, color: colors.text, fontWeight: '600' },
   heroStatLabel: {
     marginTop: 4,
     fontSize: 12,
-    color: '#667085',
+    color: colors.muted,
   },
   stateCard: {
     marginHorizontal: 15,
     marginTop: 16,
     padding: 24,
-    borderRadius: 22,
-    backgroundColor: '#FCFCFC',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
+    borderColor: colors.line,
     alignItems: 'center',
   },
-  stateTitle: { fontSize: 18, fontWeight: '900', color: '#202828', textAlign: 'center' },
-  stateText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: '#667085', textAlign: 'center' },
+  stateTitle: { fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  stateText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: 'center' },
   retryButton: {
     marginTop: 14,
-    backgroundColor: '#008080',
+    backgroundColor: colors.accent,
     borderRadius: 999,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  retryButtonText: { color: '#fff', fontWeight: '800' },
+  retryButtonText: { color: colors.onAccent, fontWeight: '800' },
   feedIntro: {
     marginHorizontal: 18,
     marginTop: 16,
@@ -445,12 +408,12 @@ const styles = StyleSheet.create({
   },
   feedTitle: {
     fontSize: 18,
-    fontWeight: '900',
-    color: '#202828',
+    fontWeight: '700',
+    color: colors.text,
   },
   feedSubtitle: {
     marginTop: 4,
     fontSize: 13,
-    color: '#667085',
+    color: colors.muted,
   },
 });

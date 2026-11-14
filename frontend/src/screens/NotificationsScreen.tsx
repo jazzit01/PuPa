@@ -1,3 +1,4 @@
+import { Avatar } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
@@ -194,12 +195,7 @@ export default function NotificationsScreen({ navigation }: any) {
         activeOpacity={0.88}
       >
         <View style={styles.avatarWrap}>
-          <Image
-            source={{
-              uri: item.sender_avatar ? `${API_URL}${item.sender_avatar}` : 'https://via.placeholder.com/50',
-            }}
-            style={styles.avatar}
-          />
+          {item.sender_avatar ? <Image source={{ uri: `${API_URL}${item.sender_avatar}` }} style={styles.avatar} /> : <Avatar name={item.sender_username} size={48} />}
           <View style={[styles.iconBadge, { backgroundColor: accent.bg }]}>
             <Ionicons name={accent.icon as any} size={13} color={accent.color} />
           </View>
@@ -224,7 +220,7 @@ export default function NotificationsScreen({ navigation }: any) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Activity</Text>
@@ -245,7 +241,6 @@ export default function NotificationsScreen({ navigation }: any) {
               <Text style={styles.emptyText}>{error}</Text>
               <TouchableOpacity accessibilityLabel="Retry" onPress={() => fetchNotifications('refresh')}><Text style={styles.markAllText}>Retry</Text></TouchableOpacity>
             </View>}
-
 
             <View style={styles.filterRow}>
               {[
@@ -319,61 +314,6 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     paddingBottom: 28,
   },
   topSection: { paddingHorizontal: 16, paddingVertical: 8 },
-  heroCard: {
-    padding: 18,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.raised,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  heroBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.accent,
-  },
-  heroTitle: {
-    marginTop: 12,
-    fontSize: 26,
-    lineHeight: 30,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  heroSubtitle: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.muted,
-  },
-  heroStats: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-  },
-  heroStatCard: {
-    flex: 1,
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  heroStatValue: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  heroStatLabel: {
-    marginTop: 4,
-    fontSize: 12,
-    color: colors.muted,
-  },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   filterChip: { paddingHorizontal: 12, borderRadius: 12, alignItems: 'center' },
   filterChipActive: {
@@ -388,7 +328,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     color: colors.accent,
   },
   sectionHeader: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 8,
   },
@@ -408,7 +348,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   avatar: {
     width: 52,
     height: 52,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: colors.raised,
   },
   iconBadge: {

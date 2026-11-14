@@ -41,3 +41,11 @@ Validation: TypeScript and the real Expo/API Activity browser regression passed 
 Activity and Inbox now begin with compact filters/search, not promotional statistics. Activity's error/Retry state and confirmed read writes remain intact; Inbox adds persistent retry feedback rather than presenting failures as an empty mailbox. Chat uses themed readable bubbles, a named send action and truthful connection feedback. Login is scrollable/keyboard-safe, with autofill hints; signup and recovery use shared safe areas/inputs. Settings has local-only System/Light/Dark appearance controls and no marketing hero.
 
 Changed Notifications, Inbox, Chat, Login, Signup, ForgotPassword, Settings and the shared AppearanceControl. TypeScript, all 20 client/build tests and the actual Expo/API Activity browser regression passed. Notification endpoints and message reconciliation/sending contracts are unchanged.
+
+## Stage 4 implementation
+
+Community listings/details, events/reviews/offers fields, onboarding, safety/follow requests, follow lists, post/comments, free business registration, topics, hotspot/area screens and video/map fallbacks now share the palette and controls. Form/list flows have one safe-area/keyboard frame. Hotspot carousel sizing follows viewport changes; the profile grid no longer freezes a startup width. Map presentation describes recent aggregated posts, not live tracking. Business registration remains explicitly free and verification independent.
+
+Removed unused promotional styles, normalized round avatars and icon-only navigation labels, and used shared avatar/skeleton/header primitives in core flows. No new dependency, API contract, schema, hosted configuration, artwork or signing change.
+
+Validation: TypeScript, all 20 client/build tests and the real Expo Activity browser regression passed. Native map tiles, Android IME behavior and hardware media selection still require device acceptance; web fallbacks are explicit.

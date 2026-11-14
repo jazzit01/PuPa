@@ -158,7 +158,7 @@ export default function SettingsScreen({ navigation, route }: any) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.navBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.navTitle}>Settings</Text>
@@ -167,7 +167,6 @@ export default function SettingsScreen({ navigation, route }: any) {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <AppearanceControl />
-
 
         <Text style={styles.sectionHeader}>Profile</Text>
         <View style={styles.card}>
@@ -349,58 +348,6 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 40,
-  },
-  heroCard: {
-    borderRadius: 12,
-    padding: 18,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-    marginBottom: 18,
-  },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: colors.raised,
-  },
-  heroBadgeText: {
-    marginLeft: 6,
-    color: colors.accent,
-    fontWeight: '800',
-    fontSize: 12,
-  },
-  heroTitle: {
-    marginTop: 14,
-    fontSize: 26,
-    lineHeight: 31,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  heroText: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.muted,
-  },
-  heroFooter: {
-    marginTop: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  heroHandle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  heroMeta: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.muted,
   },
   sectionHeader: {
     marginBottom: 10,

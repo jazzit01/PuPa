@@ -263,7 +263,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
 
   avatarSection: { alignItems: 'center', marginBottom: 25 },
   avatarWrapper: { position: 'relative' },
-  avatar: { width: 100, height: 100, borderRadius: 50 },
+  avatar: { width: 100, height: 100, borderRadius: 999 },
   placeholder: { width: 100, height: 100, borderRadius: 50, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
   placeholderText: { fontSize: 26, color: colors.accent, fontWeight: 'bold' },
   editBadge: { position: 'absolute', bottom: 0, right: 5, backgroundColor: colors.accent, width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: colors.line },

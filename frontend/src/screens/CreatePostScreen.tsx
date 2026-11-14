@@ -193,7 +193,7 @@ export default function CreatePostScreen({ navigation }: any) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.headerIcon} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.headerIcon} onPress={() => navigation.goBack()} accessibilityLabel="Go back">
           <Ionicons name="close" size={24} color={colors.text} />
         </TouchableOpacity>
 
@@ -212,7 +212,6 @@ export default function CreatePostScreen({ navigation }: any) {
       </View>
 
 
-
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}>
       <View style={styles.composerCard}>
@@ -222,7 +221,6 @@ export default function CreatePostScreen({ navigation }: any) {
             {content.length}/{MAX_POST_LENGTH}
           </Text>
         </View>
-
 
 
         <TextInput
@@ -244,7 +242,7 @@ export default function CreatePostScreen({ navigation }: any) {
                 <Camera size={13} color={colors.onAccent} />
                 <Text style={styles.previewPillText}>Photo ready</Text>
               </View>
-              <TouchableOpacity style={styles.previewClose} onPress={() => setImage(null)}>
+              <TouchableOpacity style={styles.previewClose} onPress={() => setImage(null)} accessibilityLabel="Remove image">
                 <Ionicons name="close-circle" size={24} color={colors.onAccent} />
               </TouchableOpacity>
             </View>
@@ -390,63 +388,6 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     fontWeight: '800',
     fontSize: 13,
   },
-  heroCard: {
-    marginHorizontal: 16,
-    padding: 18,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.raised,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  heroBadgeText: {
-    marginLeft: 6,
-    color: colors.accent,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  heroTitle: {
-    marginTop: 14,
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  heroSubtitle: {
-    marginTop: 6,
-    fontSize: 14,
-    color: colors.muted,
-  },
-  modeRow: {
-    flexDirection: 'row',
-    marginTop: 16,
-  },
-  modeChip: {
-    marginRight: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: colors.raised,
-  },
-  modeChipActive: {
-    backgroundColor: colors.raised,
-  },
-  modeChipText: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  modeChipTextActive: {
-    color: colors.accent,
-  },
   composerCard: { padding: 16, flex: 1 },
   composerHeader: {
     flexDirection: 'row',
@@ -466,26 +407,6 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   charCountWarn: {
     color: colors.danger,
-  },
-  promptRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: 12,
-  },
-  promptChip: {
-    marginRight: 8,
-    marginBottom: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  promptChipText: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: '700',
   },
   input: { minHeight: 180, fontSize: 18, lineHeight: 28, color: colors.text, paddingVertical: 16, textAlignVertical: 'top' },
   previewCard: {

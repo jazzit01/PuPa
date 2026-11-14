@@ -22,7 +22,6 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
 
-
 type ProfileTab = 'grid' | 'text' | 'saved';
 
 function getInitials(name?: string, username?: string) {
@@ -232,7 +231,7 @@ export default function ProfileScreen({ route }: any) {
               <Settings size={18} color={colors.text} />
             </TouchableOpacity>
           ) : null}
-          <TouchableOpacity style={styles.quickAction} onPress={() => setMenuVisible(true)}>
+          <TouchableOpacity style={styles.quickAction} onPress={() => setMenuVisible(true)} accessibilityLabel="More options">
             <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
           </TouchableOpacity>
         </View>
@@ -542,12 +541,12 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   avatar: {
     width: 92,
     height: 92,
-    borderRadius: 46,
+    borderRadius: 999,
   },
   avatarFallback: {
     width: 92,
     height: 92,
-    borderRadius: 46,
+    borderRadius: 999,
     backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',

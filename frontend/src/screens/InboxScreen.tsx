@@ -151,7 +151,7 @@ export default function InboxScreen({ navigation }: any) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Messages</Text>
@@ -172,7 +172,6 @@ export default function InboxScreen({ navigation }: any) {
         ListHeaderComponent={
           <View style={styles.topSection}>
             {error && <View accessibilityRole="alert"><Text>Could not update messages.</Text><TouchableOpacity onPress={() => fetchInbox('refresh')}><Text style={{ color: colors.accent }}>Retry</Text></TouchableOpacity></View>}
-
 
             <View style={styles.searchWrap}>
               <Ionicons name="search" size={18} color={colors.muted} style={styles.searchIcon} />
@@ -262,61 +261,6 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     paddingBottom: 28,
   },
   topSection: { paddingHorizontal: 16, paddingVertical: 8 },
-  heroCard: {
-    padding: 18,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: colors.raised,
-  },
-  heroBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.accent,
-  },
-  heroTitle: {
-    marginTop: 12,
-    fontSize: 26,
-    lineHeight: 30,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  heroSubtitle: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.muted,
-  },
-  heroStats: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-  },
-  heroStatCard: {
-    flex: 1,
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  heroStatValue: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  heroStatLabel: {
-    marginTop: 4,
-    fontSize: 12,
-    color: colors.muted,
-  },
   searchWrap: {
     marginTop: 14,
     marginBottom: 14,
@@ -376,12 +320,12 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   avatarImage: {
     width: 54,
     height: 54,
-    borderRadius: 12,
+    borderRadius: 999,
   },
   avatarFallback: {
     width: 54,
     height: 54,
-    borderRadius: 12,
+    borderRadius: 999,
     backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',

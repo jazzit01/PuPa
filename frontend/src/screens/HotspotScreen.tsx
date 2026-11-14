@@ -1,17 +1,9 @@
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { Text, TouchableOpacity, SafeAreaView } from '../design/primitives';
 import Image from '../components/MediaImage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  StyleSheet,
-  View,
-  Text,
-  Dimensions,
-  ActivityIndicator,
-  TouchableOpacity,
-  FlatList,
-  SafeAreaView,
-  Platform,
-  ScrollView,
-} from 'react-native';
+import { StyleSheet, View, useWindowDimensions, ActivityIndicator, FlatList, Platform, ScrollView } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, NativeMapHandle } from '../components/NativeMap';
 import axios from 'axios';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -20,8 +12,6 @@ import * as Location from 'expo-location';
 import { Flame, MapPin, Navigation, RefreshCw, TrendingUp, Waves } from 'lucide-react-native';
 import { API_URL } from '../config';
 
-const { width } = Dimensions.get('window');
-const CARD_WIDTH = width * 0.84;
 const SPACING = 12;
 const DEFAULT_REGION = {
   latitude: 18.5204,
@@ -30,17 +20,17 @@ const DEFAULT_REGION = {
   longitudeDelta: 0.08,
 };
 
-const DARK_MAP_STYLE = [
-  { elementType: 'geometry', stylers: [{ color: '#212121' }] },
+const mapStyle = (colors: Palette) => [
+  { elementType: 'geometry', stylers: [{ color: colors.background }] },
   { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: '#757575' }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: '#212121' }] },
-  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: '#757575' }] },
-  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#757575' }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#181818' }] },
-  { featureType: 'road', elementType: 'geometry.fill', stylers: [{ color: '#2c2c2c' }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#3c3c3c' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#000000' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: colors.text }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: colors.background }] },
+  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: colors.muted }] },
+  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: colors.muted }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: colors.text }] },
+  { featureType: 'road', elementType: 'geometry.fill', stylers: [{ color: colors.text }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: colors.text }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: colors.text }] },
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
 ];
 
@@ -66,6 +56,12 @@ function formatUpdatedTime(date: Date | null) {
 }
 
 export default function HotspotScreen() {
+  const { colors } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const width = Math.min(windowWidth, 680);
+  const CARD_WIDTH = width * 0.84;
+  const styles = useStyles(createStyles);
+
   const { userToken } = useAuth();
   const navigation = useNavigation();
 
@@ -160,7 +156,7 @@ export default function HotspotScreen() {
 
     return (
       <TouchableOpacity
-        style={[styles.card, isActive && styles.activeCard]}
+        style={[styles.card, { width: CARD_WIDTH }, isActive && styles.activeCard]}
         activeOpacity={0.92}
         onPress={() => {
           handleSelectHotspot(index);
@@ -178,11 +174,11 @@ export default function HotspotScreen() {
         <View style={styles.cardContent}>
           <View style={styles.cardBadgeRow}>
             <View style={styles.liveBadge}>
-              <Flame size={12} color="#00E5FF" />
+              <Flame size={12} color={colors.accent} />
               <Text style={styles.liveBadgeText}>{getMomentumLabel(item.activity_score)}</Text>
             </View>
             <View style={styles.scoreBadge}>
-              <TrendingUp size={12} color="#FFB86B" />
+              <TrendingUp size={12} color={colors.muted} />
               <Text style={styles.scoreBadgeText}>{item.activity_score}</Text>
             </View>
           </View>
@@ -208,7 +204,7 @@ export default function HotspotScreen() {
 
           <View style={styles.cardFooter}>
             <View style={styles.cardFooterLeft}>
-              <MapPin size={12} color="#00E5FF" />
+              <MapPin size={12} color={colors.accent} />
               <Text style={styles.cardFooterText} numberOfLines={1}>
                 @{topPost?.owner?.username || 'pupa'}
               </Text>
@@ -226,7 +222,7 @@ export default function HotspotScreen() {
         ref={mapRef}
         style={styles.map}
         provider={PROVIDER_GOOGLE}
-        customMapStyle={DARK_MAP_STYLE}
+        customMapStyle={mapStyle(colors)}
         showsUserLocation
         showsMyLocationButton={false}
         initialRegion={DEFAULT_REGION}
@@ -255,14 +251,14 @@ export default function HotspotScreen() {
         <View style={styles.headerCard}>
           <View style={styles.headerTopRow}>
             <View style={styles.headerBadge}>
-              <Flame size={14} color="#00E5FF" />
+              <Flame size={14} color={colors.accent} />
               <Text style={styles.headerBadgeText}>Hotspot</Text>
             </View>
             <Text style={styles.updatedText}>{formatUpdatedTime(lastUpdated)}</Text>
           </View>
 
-          <Text style={styles.headerTitle}>The city is talking here.</Text>
-          <Text style={styles.headerSubtitle}>Live zones from the last 60 minutes.</Text>
+          <Text style={styles.headerTitle}>Hotspots</Text>
+          <Text style={styles.headerSubtitle}>Recent posts, not live device locations.</Text>
 
           {selectedHotspot ? (
             <View style={styles.headerStatsRow}>
@@ -293,7 +289,7 @@ export default function HotspotScreen() {
                   style={[styles.stripChip, selectedIndex === index && styles.stripChipActive]}
                   onPress={() => handleSelectHotspot(index)}
                 >
-                  <Waves size={12} color={selectedIndex === index ? '#002E2C' : '#00E5FF'} />
+                  <Waves size={12} color={selectedIndex === index ? colors.text : colors.accent} />
                   <Text style={[styles.stripChipText, selectedIndex === index && styles.stripChipTextActive]} numberOfLines={1}>
                     {spot.location_name}
                   </Text>
@@ -306,25 +302,25 @@ export default function HotspotScreen() {
 
       {loading ? (
         <View style={styles.loadingOverlay}>
-          <ActivityIndicator size="large" color="#00E5FF" />
+          <ActivityIndicator size="large" color={colors.accent} />
         </View>
       ) : loadError ? (
         <View style={styles.emptyOverlay}>
-          <Flame size={28} color="#00E5FF" />
+          <Flame size={28} color={colors.accent} />
           <Text style={styles.emptyTitle}>Hotspot needs a retry.</Text>
           <Text style={styles.emptyText}>{loadError}</Text>
           <TouchableOpacity style={styles.refreshButton} onPress={fetchHotspots}>
-            <RefreshCw size={16} color="#000" />
+            <RefreshCw size={16} color={colors.text} />
             <Text style={styles.refreshButtonText}>Retry</Text>
           </TouchableOpacity>
         </View>
       ) : hotspots.length === 0 ? (
         <View style={styles.emptyOverlay}>
-          <Flame size={28} color="#00E5FF" />
+          <Flame size={28} color={colors.accent} />
           <Text style={styles.emptyTitle}>No live hotspot yet.</Text>
           <Text style={styles.emptyText}>This map wakes up as location-tagged posts start landing.</Text>
           <TouchableOpacity style={styles.refreshButton} onPress={fetchHotspots}>
-            <RefreshCw size={16} color="#000" />
+            <RefreshCw size={16} color={colors.text} />
             <Text style={styles.refreshButtonText}>Refresh</Text>
           </TouchableOpacity>
         </View>
@@ -333,7 +329,7 @@ export default function HotspotScreen() {
           <View style={styles.bottomSheetHeader}>
             <Text style={styles.bottomSheetTitle}>Live Areas</Text>
             <TouchableOpacity style={styles.secondaryButton} onPress={fetchHotspots}>
-              <RefreshCw size={14} color="#00E5FF" />
+              <RefreshCw size={14} color={colors.accent} />
               <Text style={styles.secondaryButtonText}>Refresh</Text>
             </TouchableOpacity>
           </View>
@@ -365,14 +361,14 @@ export default function HotspotScreen() {
       )}
 
       <TouchableOpacity style={styles.fab} onPress={handleRecenter}>
-        <Navigation size={22} color="#00E5FF" />
+        <Navigation size={22} color={colors.accent} />
       </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000', paddingTop: Platform.OS === 'android' ? 18 : 0 },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.raised, paddingTop: 0 },
   map: { width: '100%', height: '100%' },
   topOverlay: {
     position: 'absolute',
@@ -380,13 +376,7 @@ const styles = StyleSheet.create({
     left: 14,
     right: 14,
   },
-  headerCard: {
-    backgroundColor: 'rgba(16,16,16,0.88)',
-    borderRadius: 26,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(0,229,255,0.16)',
-  },
+  headerCard: { backgroundColor: colors.surface, borderRadius: 12, padding: 12 },
   headerTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -403,25 +393,19 @@ const styles = StyleSheet.create({
   },
   headerBadgeText: {
     marginLeft: 6,
-    color: '#C6F9FF',
-    fontSize: 11,
+    color: colors.accent,
+    fontSize: 12,
     fontWeight: '800',
   },
   updatedText: {
-    color: '#89A1A4',
-    fontSize: 11,
+    color: colors.muted,
+    fontSize: 12,
     fontWeight: '700',
   },
-  headerTitle: {
-    marginTop: 12,
-    color: '#FFF',
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: '900',
-  },
+  headerTitle: { fontSize: 20, lineHeight: 26, color: colors.text, fontWeight: '700', marginTop: 8 },
   headerSubtitle: {
     marginTop: 6,
-    color: '#9EB0B2',
+    color: colors.muted,
     fontSize: 13,
     lineHeight: 18,
   },
@@ -433,19 +417,19 @@ const styles = StyleSheet.create({
   headerStat: {
     flex: 1,
     backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: 18,
+    borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 12,
   },
   headerStatValue: {
-    color: '#FFF',
+    color: colors.onAccent,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   headerStatLabel: {
     marginTop: 4,
-    color: '#93A4A7',
-    fontSize: 11,
+    color: colors.muted,
+    fontSize: 12,
   },
   stripContent: {
     paddingTop: 14,
@@ -463,17 +447,17 @@ const styles = StyleSheet.create({
     maxWidth: 150,
   },
   stripChipActive: {
-    backgroundColor: '#A7F5EE',
-    borderColor: '#A7F5EE',
+    backgroundColor: colors.raised,
+    borderColor: colors.line,
   },
   stripChipText: {
     marginLeft: 6,
-    color: '#E7FFFF',
-    fontSize: 11,
+    color: colors.muted,
+    fontSize: 12,
     fontWeight: '800',
   },
   stripChipTextActive: {
-    color: '#002E2C',
+    color: colors.text,
   },
   markerContainer: {
     alignItems: 'center',
@@ -482,32 +466,32 @@ const styles = StyleSheet.create({
   markerBubble: {
     minWidth: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: '#121212',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
     borderWidth: 2,
-    borderColor: '#00E5FF',
+    borderColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10,
-    shadowColor: '#00E5FF',
-    shadowOpacity: 0.45,
+    shadowColor: colors.overlay,
+    shadowOpacity: 0,
     shadowRadius: 10,
-    elevation: 8,
+    elevation: 0,
   },
   topMarkerBubble: {
     width: 48,
     height: 48,
-    borderRadius: 24,
-    borderColor: '#FFB86B',
+    borderRadius: 12,
+    borderColor: colors.line,
   },
   activeMarkerBubble: {
-    borderColor: '#FFFFFF',
+    borderColor: colors.line,
     transform: [{ scale: 1.08 }],
   },
   markerCount: {
-    color: '#FFF',
+    color: colors.onAccent,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   markerLabelPill: {
     marginTop: 4,
@@ -517,8 +501,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   markerLabel: {
-    color: '#FFF',
-    fontSize: 10,
+    color: colors.onAccent,
+    fontSize: 12,
     fontWeight: '700',
     textAlign: 'center',
   },
@@ -533,7 +517,7 @@ const styles = StyleSheet.create({
     right: 18,
     bottom: 110,
     backgroundColor: 'rgba(18,18,18,0.94)',
-    borderRadius: 24,
+    borderRadius: 12,
     padding: 22,
     alignItems: 'center',
     borderWidth: 1,
@@ -541,13 +525,13 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     marginTop: 12,
-    color: '#FFF',
+    color: colors.onAccent,
     fontSize: 19,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   emptyText: {
     marginTop: 8,
-    color: '#93A4A7',
+    color: colors.muted,
     fontSize: 13,
     lineHeight: 20,
     textAlign: 'center',
@@ -556,23 +540,18 @@ const styles = StyleSheet.create({
     marginTop: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#00E5FF',
+    backgroundColor: colors.accent,
     borderRadius: 999,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
   refreshButtonText: {
     marginLeft: 8,
-    color: '#000',
+    color: colors.text,
     fontWeight: '800',
     fontSize: 12,
   },
-  bottomSheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 24,
-  },
+  bottomSheet: { position: 'absolute', left: 0, right: 0, bottom: 8, backgroundColor: colors.surface, borderRadius: 16, paddingTop: 12 },
   bottomSheetHeader: {
     marginHorizontal: 18,
     marginBottom: 12,
@@ -580,11 +559,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  bottomSheetTitle: {
-    color: '#FFF',
-    fontSize: 18,
-    fontWeight: '900',
-  },
+  bottomSheetTitle: { color: colors.text, fontSize: 18, fontWeight: '600' },
   secondaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -597,15 +572,15 @@ const styles = StyleSheet.create({
   },
   secondaryButtonText: {
     marginLeft: 6,
-    color: '#00E5FF',
+    color: colors.accent,
     fontSize: 12,
     fontWeight: '800',
   },
   card: {
-    width: CARD_WIDTH,
+    width: '100%',
     minHeight: 184,
     backgroundColor: 'rgba(18,18,18,0.95)',
-    borderRadius: 26,
+    borderRadius: 12,
     marginHorizontal: SPACING / 2,
     padding: 12,
     flexDirection: 'row',
@@ -621,14 +596,14 @@ const styles = StyleSheet.create({
   cardImage: {
     width: 102,
     height: 156,
-    borderRadius: 20,
-    backgroundColor: '#232323',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
   },
   cardImageFallback: {
     width: 102,
     height: 156,
-    borderRadius: 20,
-    backgroundColor: '#1F1F1F',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
   },
   rankBadge: {
     position: 'absolute',
@@ -640,9 +615,9 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   rankBadgeText: {
-    color: '#fff',
-    fontSize: 10,
-    fontWeight: '900',
+    color: colors.onAccent,
+    fontSize: 12,
+    fontWeight: '700',
   },
   cardContent: {
     flex: 1,
@@ -665,8 +640,8 @@ const styles = StyleSheet.create({
   },
   liveBadgeText: {
     marginLeft: 5,
-    color: '#C6F9FF',
-    fontSize: 10,
+    color: colors.accent,
+    fontSize: 12,
     fontWeight: '800',
   },
   scoreBadge: {
@@ -679,14 +654,14 @@ const styles = StyleSheet.create({
   },
   scoreBadgeText: {
     marginLeft: 5,
-    color: '#FFD7A0',
-    fontSize: 10,
+    color: colors.muted,
+    fontSize: 12,
     fontWeight: '800',
   },
   cardTitle: {
-    color: '#FFF',
+    color: colors.onAccent,
     fontSize: 19,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   cardStatRow: {
     flexDirection: 'row',
@@ -701,18 +676,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.04)',
   },
   cardStatValue: {
-    color: '#FFF',
+    color: colors.onAccent,
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   cardStatLabel: {
     marginTop: 3,
-    color: '#8FA5A7',
-    fontSize: 10,
+    color: colors.muted,
+    fontSize: 12,
     fontWeight: '700',
   },
   cardPreview: {
-    color: '#AAB5B6',
+    color: colors.muted,
     fontSize: 12,
     lineHeight: 18,
   },
@@ -730,14 +705,14 @@ const styles = StyleSheet.create({
   },
   cardFooterText: {
     marginLeft: 6,
-    color: '#FFF',
-    fontSize: 11,
+    color: colors.onAccent,
+    fontSize: 12,
     fontWeight: '700',
   },
   cardCta: {
-    color: '#00E5FF',
-    fontSize: 11,
-    fontWeight: '900',
+    color: colors.accent,
+    fontSize: 12,
+    fontWeight: '700',
   },
   fab: {
     position: 'absolute',
@@ -745,8 +720,8 @@ const styles = StyleSheet.create({
     bottom: 252,
     width: 54,
     height: 54,
-    borderRadius: 27,
-    backgroundColor: '#111',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
     justifyContent: 'center',

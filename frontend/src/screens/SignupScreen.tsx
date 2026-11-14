@@ -240,7 +240,6 @@ export default function SignupScreen({ navigation }: Props) {
                 </View>
             )}
 
-
             <Text style={styles.label}>Email</Text>
             <TextInput style={[styles.input, errors.email && styles.inputError]} placeholder="you@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
 
@@ -327,7 +326,7 @@ export default function SignupScreen({ navigation }: Props) {
 }
 
 const createStyles = (colors: Palette) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.surface, paddingTop: 60, paddingHorizontal: 20 },
+  container: { flex: 1, backgroundColor: colors.surface, paddingTop: 60, paddingHorizontal: 16 },
   formContainer: { width: '100%', maxWidth: 400, alignSelf: 'center', paddingBottom: 50 },
   logo: { fontSize: 26, fontWeight: 'bold', color: colors.accent, textAlign: 'center' },
   subtitle: { fontSize: 18, color: colors.text, textAlign: 'center', marginBottom: 20, fontWeight: '600' },

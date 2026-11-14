@@ -1,21 +1,11 @@
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { Text, TextInput, TouchableOpacity, SafeAreaView } from '../design/primitives';
 import { usePostReaction } from '../hooks/usePostReaction';
 import Image from '../components/MediaImage';
 import React, { useState, useCallback } from 'react';
 import {
-  StyleSheet,
-  Text,
-  View,
-  TextInput,
-  TouchableOpacity,
-  FlatList,
-  SafeAreaView,
-  Platform,
-  ActivityIndicator,
-  ScrollView,
-  RefreshControl,
-  Alert,
-  Share,
-} from 'react-native';
+  StyleSheet, View, FlatList, Platform, ActivityIndicator, ScrollView, RefreshControl, Alert, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Search,
@@ -53,6 +43,9 @@ type DiscoverySearch = {
 };
 
 export default function ExploreScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const { userToken, userData } = useAuth();
   const navigation = useNavigation<any>();
 
@@ -399,7 +392,7 @@ export default function ExploreScreen() {
         @{item.username}
       </Text>
       <Text style={styles.userCardMeta} numberOfLines={1}>
-        {item.college_name || item.full_name || 'PuPa member'}
+        {item.college_name || item.full_name || 'WSON member'}
       </Text>
       <View style={styles.cardActionRow}>
         <View style={styles.userChip}>
@@ -424,7 +417,7 @@ export default function ExploreScreen() {
           source={{ uri: item.profile_image_url ? `${API_URL}${item.profile_image_url}` : 'https://via.placeholder.com/60' }}
           style={styles.businessAvatar}
         />
-        {(item.is_verified_partner) && <BadgeCheck size={16} color="#008080" strokeWidth={2.4} />}
+        {(item.is_verified_partner) && <BadgeCheck size={16} color={colors.accent} strokeWidth={2.4} />}
       </View>
       <Text style={styles.businessName} numberOfLines={1}>
         @{item.username}
@@ -452,7 +445,7 @@ export default function ExploreScreen() {
       activeOpacity={0.9}
       onPress={() => openTopic(item.name)}
     >
-      <Hash size={14} color="#008080" />
+      <Hash size={14} color={colors.accent} />
       <Text style={styles.topicName}>{item.name}</Text>
       <Text style={styles.topicCount}>{item.count}</Text>
     </TouchableOpacity>
@@ -466,7 +459,7 @@ export default function ExploreScreen() {
       <View key={item.name} style={styles.topicSearchRow}>
         <View style={styles.topicSearchCopy}>
           <View style={styles.topicSearchTitleRow}>
-            <Hash size={14} color="#008080" />
+            <Hash size={14} color={colors.accent} />
             <Text style={styles.searchName}>{item.name}</Text>
           </View>
           <Text style={styles.searchMeta}>{item.count} recent posts using this topic</Text>
@@ -497,7 +490,7 @@ export default function ExploreScreen() {
         onPress={() => openTopic(item.name)}
       >
         <View style={styles.topicFollowBadge}>
-          <Hash size={16} color="#008080" />
+          <Hash size={16} color={colors.accent} />
         </View>
         <Text style={styles.topicFollowName}>{item.name}</Text>
         <Text style={styles.topicFollowMeta}>{item.count} posts tagged</Text>
@@ -529,7 +522,7 @@ export default function ExploreScreen() {
         <View style={styles.searchTitleRow}>
           <Text style={styles.searchName}>@{item.username}</Text>
           {type === 'businesses' && (item.is_verified_partner) && (
-            <BadgeCheck size={14} color="#008080" strokeWidth={2.4} />
+            <BadgeCheck size={14} color={colors.accent} strokeWidth={2.4} />
           )}
         </View>
         <Text style={styles.searchMeta} numberOfLines={1}>
@@ -545,11 +538,11 @@ export default function ExploreScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <View style={styles.searchShell}>
-          <Search size={18} color="#7A7A7A" />
+          <Search size={18} color={colors.muted} />
           <TextInput
             style={styles.searchInput}
             placeholder="People, colleges, places, opportunities"
-            placeholderTextColor="#8D8D8D"
+            placeholderTextColor={colors.muted}
             value={query}
             onChangeText={handleSearch}
             onFocus={() => setSearchFocused(true)}
@@ -564,51 +557,19 @@ export default function ExploreScreen() {
                 handleSearch('');
               }}
             >
-              <Ionicons name="close-circle" size={18} color="#999" />
+              <Ionicons name="close-circle" size={18} color={colors.muted} />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Community', { q: query.trim() })} style={{ padding: 16, marginHorizontal: 16, borderRadius: 14, backgroundColor: '#e2f2e9' }}><Text style={{ color: '#006e5d', fontWeight: '800' }}>Campus & local → Discussions, projects, events and offers</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Community', { q: query.trim() })} style={{ padding: 16, marginHorizontal: 16, borderRadius: 14, backgroundColor: colors.raised }}><Text style={{ color: colors.accent, fontWeight: '800' }}>Campus & local → Discussions, projects, events and offers</Text></TouchableOpacity>
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchExplore(); }} />}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.heroCard}>
-          <View style={styles.heroBadge}>
-            <Sparkles size={15} color="#008080" />
-            <Text style={styles.heroBadgeText}>Explore</Text>
-          </View>
-          <Text style={styles.heroTitle}>What is moving right now.</Text>
-          <Text style={styles.heroSubtitle}>People, topics, business picks, and posts worth opening.</Text>
 
-          <View style={styles.heroStats}>
-            <View style={styles.heroStatCard}>
-              <Users size={16} color="#008080" />
-              <Text style={styles.heroStatValue}>{overview.suggested_users.length}</Text>
-              <Text style={styles.heroStatLabel}>User suggestions</Text>
-            </View>
-            <View style={styles.heroStatCard}>
-              <Flame size={16} color="#008080" />
-              <Text style={styles.heroStatValue}>{trendingPosts.length}</Text>
-              <Text style={styles.heroStatLabel}>Trending posts</Text>
-            </View>
-            <View style={styles.heroStatCard}>
-              <Building2 size={16} color="#008080" />
-              <Text style={styles.heroStatValue}>{overview.recommended_businesses.length}</Text>
-              <Text style={styles.heroStatLabel}>Business picks</Text>
-            </View>
-            <View style={styles.heroStatCard}>
-              <Hash size={16} color="#008080" />
-              <Text style={styles.heroStatValue}>
-                {overview.topic_catalog.filter((topic) => topic.is_following).length}
-              </Text>
-              <Text style={styles.heroStatLabel}>Topics followed</Text>
-            </View>
-          </View>
-        </View>
 
         {showSearchExperience ? (
           <View>
@@ -624,19 +585,19 @@ export default function ExploreScreen() {
 
                 <View style={styles.searchHubGrid}>
                   <View style={styles.searchHubItem}>
-                    <Users size={18} color="#008080" />
+                    <Users size={18} color={colors.accent} />
                     <Text style={styles.searchHubItemText}>People</Text>
                   </View>
                   <View style={styles.searchHubItem}>
-                    <Hash size={18} color="#008080" />
+                    <Hash size={18} color={colors.accent} />
                     <Text style={styles.searchHubItemText}>Topics</Text>
                   </View>
                   <View style={styles.searchHubItem}>
-                    <GraduationCap size={18} color="#008080" />
+                    <GraduationCap size={18} color={colors.accent} />
                     <Text style={styles.searchHubItemText}>Colleges</Text>
                   </View>
                   <View style={styles.searchHubItem}>
-                    <Building2 size={18} color="#008080" />
+                    <Building2 size={18} color={colors.accent} />
                     <Text style={styles.searchHubItemText}>Businesses</Text>
                   </View>
                 </View>
@@ -659,7 +620,7 @@ export default function ExploreScreen() {
 
             {isSearchMode && searching ? (
               <View style={styles.loadingBlock}>
-                <ActivityIndicator size="large" color="#008080" />
+                <ActivityIndicator size="large" color={colors.accent} />
               </View>
             ) : isSearchMode ? (
               <>
@@ -683,7 +644,7 @@ export default function ExploreScreen() {
                     {searchResults.colleges.map((college) => (
                       <View key={college.name} style={styles.collegeRow}>
                         <View style={styles.collegeIconWrap}>
-                          <GraduationCap size={16} color="#008080" />
+                          <GraduationCap size={16} color={colors.accent} />
                         </View>
                         <View style={styles.searchBody}>
                           <Text style={styles.searchName}>{college.name}</Text>
@@ -707,7 +668,7 @@ export default function ExploreScreen() {
 
                 {!hasSearchResults && (
                   <View style={styles.emptyState}>
-                    <Search size={28} color="#B5BABA" />
+                    <Search size={28} color={colors.muted} />
                     <Text style={styles.emptyTitle}>No discovery results for that search.</Text>
                     <Text style={styles.emptyText}>Try a username, college, topic, or brand.</Text>
                   </View>
@@ -791,18 +752,18 @@ export default function ExploreScreen() {
                   <Text style={styles.sectionSubtitle}>High-motion posts outside your usual circle.</Text>
                 </View>
                 <View style={styles.sectionTag}>
-                  <Flame size={14} color="#008080" />
+                  <Flame size={14} color={colors.accent} />
                   <Text style={styles.sectionTagText}>Trending</Text>
                 </View>
               </View>
 
               {loading ? (
                 <View style={styles.loadingBlock}>
-                  <ActivityIndicator size="large" color="#008080" />
+                  <ActivityIndicator size="large" color={colors.accent} />
                 </View>
               ) : trendingPosts.length === 0 ? (
                 <View style={styles.emptyState}>
-                  <Flame size={28} color="#B5BABA" />
+                  <Flame size={28} color={colors.muted} />
                   <Text style={styles.emptyTitle}>Trending is still warming up.</Text>
                   <Text style={styles.emptyText}>This section fills up as activity picks up.</Text>
                 </View>
@@ -819,7 +780,7 @@ export default function ExploreScreen() {
                   <Text style={styles.sectionSubtitle}>Fresh by time.</Text>
                 </View>
                   <View style={styles.sectionTag}>
-                    <Clock3 size={14} color="#008080" />
+                    <Clock3 size={14} color={colors.accent} />
                     <Text style={styles.sectionTagText}>Latest</Text>
                   </View>
                 </View>
@@ -834,88 +795,72 @@ export default function ExploreScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
-  header: {
-    paddingHorizontal: 15,
-    paddingTop: 10,
-    paddingBottom: 12,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
-  },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface },
+  header: { paddingHorizontal: 16, paddingVertical: 8 },
   searchShell: {
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#F6F7F7',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
+    borderColor: colors.line,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
   },
-  searchInput: { flex: 1, marginLeft: 10, fontSize: 15, color: '#243030' },
+  searchInput: { flex: 1, marginLeft: 10, fontSize: 15, color: colors.text },
   scrollContent: { paddingBottom: 28 },
 
   heroCard: {
     marginHorizontal: 15,
     marginTop: 16,
     padding: 18,
-    borderRadius: 24,
-    backgroundColor: '#FCFCFC',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
+    borderColor: colors.line,
   },
   heroBadge: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F0FDFD',
+    backgroundColor: colors.raised,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
     marginBottom: 12,
   },
-  heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '700', color: '#006A64' },
-  heroTitle: { fontSize: 24, lineHeight: 30, fontWeight: '900', color: '#1F2929' },
-  heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: '#667085' },
+  heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '700', color: colors.accent },
+  heroTitle: { fontSize: 24, lineHeight: 30, fontWeight: '700', color: colors.text },
+  heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: colors.muted },
   heroStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
   heroStatCard: {
     width: '48%',
     padding: 14,
-    borderRadius: 18,
-    backgroundColor: '#fff',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#EEF0F0',
+    borderColor: colors.line,
   },
-  heroStatValue: { marginTop: 10, fontSize: 20, fontWeight: '900', color: '#1C2424' },
-  heroStatLabel: { marginTop: 4, fontSize: 12, color: '#667085' },
+  heroStatValue: { marginTop: 10, fontSize: 20, fontWeight: '700', color: colors.text },
+  heroStatLabel: { marginTop: 4, fontSize: 12, color: colors.muted },
 
   section: { marginTop: 22 },
-  sectionTitle: { fontSize: 20, fontWeight: '900', color: '#202828', marginHorizontal: 16 },
-  sectionSubtitle: { marginTop: 5, marginHorizontal: 16, fontSize: 13, lineHeight: 19, color: '#667085' },
-  subsectionTitle: { fontSize: 17, fontWeight: '800', color: '#202828', marginHorizontal: 16 },
-  subsectionSubtitle: { marginTop: 4, marginHorizontal: 16, marginBottom: 12, fontSize: 13, lineHeight: 19, color: '#667085' },
+  sectionTitle: { fontSize: 20, fontWeight: '700', color: colors.text, marginHorizontal: 16 },
+  sectionSubtitle: { marginTop: 5, marginHorizontal: 16, fontSize: 13, lineHeight: 19, color: colors.muted },
+  subsectionTitle: { fontSize: 17, fontWeight: '800', color: colors.text, marginHorizontal: 16 },
+  subsectionSubtitle: { marginTop: 4, marginHorizontal: 16, marginBottom: 12, fontSize: 13, lineHeight: 19, color: colors.muted },
   horizontalListPad: { paddingHorizontal: 15 },
 
-  userCard: {
-    width: 148,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ECEEEE',
-    borderRadius: 20,
-    padding: 14,
-    marginRight: 10,
-    alignItems: 'center',
-  },
-  userAvatar: { width: 62, height: 62, borderRadius: 31, marginBottom: 10, backgroundColor: '#F0F0F0' },
-  userCardName: { fontSize: 13, fontWeight: '800', color: '#202828' },
-  userCardMeta: { marginTop: 4, fontSize: 11, color: '#667085', textAlign: 'center' },
+  userCard: { width: 176, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, marginRight: 12 },
+  userAvatar: { width: 62, height: 62, borderRadius: 12, marginBottom: 10, backgroundColor: colors.raised },
+  userCardName: { fontSize: 13, fontWeight: '800', color: colors.text },
+  userCardMeta: { marginTop: 4, fontSize: 12, color: colors.muted, textAlign: 'center' },
   cardActionRow: { marginTop: 12, width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  userChip: { backgroundColor: '#EAF7F6', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  userChipText: { color: '#006A64', fontSize: 11, fontWeight: '800' },
-  followChip: { backgroundColor: '#008080', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  followChipText: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  userChip: { backgroundColor: colors.raised, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  userChipText: { color: colors.accent, fontSize: 12, fontWeight: '800' },
+  followChip: { backgroundColor: colors.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  followChipText: { color: colors.onAccent, fontSize: 12, fontWeight: '800' },
 
   topicPill: {
     flexDirection: 'row',
@@ -923,19 +868,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 999,
-    backgroundColor: '#F7FBFB',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#E6EFEF',
+    borderColor: colors.line,
     marginRight: 10,
   },
-  topicName: { marginLeft: 6, fontSize: 13, fontWeight: '800', color: '#203030' },
-  topicCount: { marginLeft: 8, fontSize: 11, color: '#667085', fontWeight: '700' },
+  topicName: { marginLeft: 6, fontSize: 13, fontWeight: '800', color: colors.text },
+  topicCount: { marginLeft: 8, fontSize: 12, color: colors.muted, fontWeight: '700' },
   topicFollowCard: {
     width: 170,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
-    borderRadius: 20,
+    borderColor: colors.line,
+    borderRadius: 12,
     padding: 14,
     marginRight: 10,
   },
@@ -945,21 +890,21 @@ const styles = StyleSheet.create({
   topicFollowBadge: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F0FDFD',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
   topicFollowName: {
     fontSize: 15,
-    fontWeight: '900',
-    color: '#202828',
+    fontWeight: '700',
+    color: colors.text,
   },
   topicFollowMeta: {
     marginTop: 6,
     fontSize: 12,
-    color: '#667085',
+    color: colors.muted,
     minHeight: 18,
   },
   topicFollowButton: {
@@ -968,47 +913,39 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    backgroundColor: '#EAF7F6',
+    backgroundColor: colors.raised,
   },
   topicFollowButtonActive: {
-    backgroundColor: '#008080',
+    backgroundColor: colors.accent,
   },
   topicFollowButtonText: {
-    color: '#006A64',
+    color: colors.accent,
     fontSize: 12,
     fontWeight: '800',
   },
   topicFollowButtonTextActive: {
-    color: '#fff',
+    color: colors.onAccent,
   },
   topicBrowseButton: {
     borderRadius: 999,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    backgroundColor: '#F5F7F7',
+    backgroundColor: colors.surface,
   },
   topicBrowseButtonText: {
-    color: '#667085',
+    color: colors.muted,
     fontSize: 12,
     fontWeight: '800',
   },
 
-  businessCard: {
-    width: 188,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ECEEEE',
-    borderRadius: 22,
-    padding: 15,
-    marginRight: 10,
-  },
+  businessCard: { width: 208, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, marginRight: 12 },
   businessHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
-  businessAvatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#F0F0F0' },
-  businessName: { fontSize: 14, fontWeight: '900', color: '#202828' },
-  businessMeta: { marginTop: 6, fontSize: 12, lineHeight: 18, color: '#667085', minHeight: 36 },
+  businessAvatar: { width: 52, height: 52, borderRadius: 12, backgroundColor: colors.raised },
+  businessName: { fontSize: 14, fontWeight: '700', color: colors.text },
+  businessMeta: { marginTop: 6, fontSize: 12, lineHeight: 18, color: colors.muted, minHeight: 36 },
   businessActionRow: { marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  businessTag: { alignSelf: 'flex-start', backgroundColor: '#F0FDFD', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
-  businessTagText: { color: '#006A64', fontSize: 11, fontWeight: '800' },
+  businessTag: { alignSelf: 'flex-start', backgroundColor: colors.raised, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
+  businessTagText: { color: colors.accent, fontSize: 12, fontWeight: '800' },
 
   searchRow: {
     flexDirection: 'row',
@@ -1016,20 +953,20 @@ const styles = StyleSheet.create({
     marginHorizontal: 15,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F3F3',
+    borderBottomColor: colors.line,
   },
-  searchAvatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#F0F0F0', marginRight: 12 },
+  searchAvatar: { width: 46, height: 46, borderRadius: 12, backgroundColor: colors.raised, marginRight: 12 },
   searchBody: { flex: 1 },
   searchTitleRow: { flexDirection: 'row', alignItems: 'center' },
-  searchName: { fontSize: 14, fontWeight: '800', color: '#202828', marginRight: 6 },
-  searchMeta: { marginTop: 4, fontSize: 12, color: '#667085' },
+  searchName: { fontSize: 14, fontWeight: '800', color: colors.text, marginRight: 6 },
+  searchMeta: { marginTop: 4, fontSize: 12, color: colors.muted },
   topicSearchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginHorizontal: 15,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F3F3',
+    borderBottomColor: colors.line,
   },
   topicSearchCopy: {
     flex: 1,
@@ -1045,13 +982,13 @@ const styles = StyleSheet.create({
     marginHorizontal: 15,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F3F3',
+    borderBottomColor: colors.line,
   },
   collegeIconWrap: {
     width: 46,
     height: 46,
-    borderRadius: 23,
-    backgroundColor: '#F0FDFD',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -1067,68 +1004,68 @@ const styles = StyleSheet.create({
   sectionTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F0FDFD',
+    backgroundColor: colors.raised,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  sectionTagText: { marginLeft: 6, fontSize: 11, fontWeight: '800', color: '#006A64' },
+  sectionTagText: { marginLeft: 6, fontSize: 12, fontWeight: '800', color: colors.accent },
 
   loadingBlock: { paddingVertical: 30, justifyContent: 'center', alignItems: 'center' },
   searchHubCard: {
     marginHorizontal: 15,
     marginTop: 4,
     padding: 18,
-    borderRadius: 22,
-    backgroundColor: '#FCFCFC',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
+    borderColor: colors.line,
   },
-  searchHubTitle: { fontSize: 18, fontWeight: '900', color: '#202828' },
-  searchHubText: { marginTop: 6, fontSize: 13, lineHeight: 20, color: '#667085' },
+  searchHubTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+  searchHubText: { marginTop: 6, fontSize: 13, lineHeight: 20, color: colors.muted },
   searchHubGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 },
   searchHubItem: {
     width: '48%',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
-    borderRadius: 18,
+    borderColor: colors.line,
+    borderRadius: 12,
     paddingVertical: 14,
     paddingHorizontal: 12,
     marginRight: '4%',
     marginBottom: 10,
   },
-  searchHubItemText: { marginTop: 10, fontSize: 13, fontWeight: '800', color: '#243030' },
-  searchHubQuickTitle: { marginHorizontal: 16, marginBottom: 10, fontSize: 13, fontWeight: '800', color: '#667085' },
+  searchHubItemText: { marginTop: 10, fontSize: 13, fontWeight: '800', color: colors.text },
+  searchHubQuickTitle: { marginHorizontal: 16, marginBottom: 10, fontSize: 13, fontWeight: '800', color: colors.muted },
   emptyState: {
     marginHorizontal: 15,
     padding: 24,
-    borderRadius: 22,
-    backgroundColor: '#FCFCFC',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
+    borderColor: colors.line,
     alignItems: 'center',
   },
-  emptyTitle: { marginTop: 12, fontSize: 18, fontWeight: '800', color: '#202828', textAlign: 'center' },
-  emptyText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: '#667085', textAlign: 'center' },
+  emptyTitle: { marginTop: 12, fontSize: 18, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  emptyText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: 'center' },
   errorCard: {
     marginHorizontal: 15,
     marginTop: 20,
     padding: 20,
-    borderRadius: 22,
-    backgroundColor: '#FCFCFC',
+    borderRadius: 12,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
+    borderColor: colors.line,
   },
-  errorTitle: { fontSize: 18, fontWeight: '900', color: '#202828' },
-  errorText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: '#667085' },
+  errorTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+  errorText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: colors.muted },
   retryAction: {
     alignSelf: 'flex-start',
     marginTop: 14,
-    backgroundColor: '#008080',
+    backgroundColor: colors.accent,
     borderRadius: 999,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  retryActionText: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  retryActionText: { color: colors.onAccent, fontSize: 12, fontWeight: '800' },
 });

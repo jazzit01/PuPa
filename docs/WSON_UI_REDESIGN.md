@@ -27,3 +27,11 @@ Existing checks: 18 Node client/build tests, TypeScript, Android Hermes export, 
 Brand: WSON's approved violet artwork informs a restrained violet accent; no external product logos or exact layouts are used. Preserve all actions and data; remove decorative presentation, not capabilities.
 
 Notification diagnosis is already fixed in 1c6aa75: slashless list requests redirected to HTTP behind Render, blocked by Android, while the count endpoint worked. Both authenticated list routes, canonical client URL, recipient/self/read tests and actual Activity regression are retained and rerun.
+
+## Stage 2 implementation
+
+Home, shared PostCard/CampusHighlights/TrendingPill, composer, Explore, own/other profiles and profile editing now consume the shared theme. Feed posts use separators instead of raised cards, readable body text and wrapping action rows. Campus highlights collapse without removing their links/listings. Explore's promotional statistics panel is removed. Profiles start with text posts; the media grid remains available and uses responsive thirds. Bottom navigation has uniform icon sizing, no floating/shadowed action, theme colors and keyboard hiding.
+
+Composer content scrolls inside keyboard avoidance, text is primary, empty/video-only publish states are corrected, and the media picker no longer forces a 4:3 edit. ContentImage reads loaded media dimensions and contains the original, including portrait/landscape previews; protected media authorization is retained. Avatar editing remains an explicit separate choice.
+
+Validation: TypeScript and the real Expo/API Activity browser regression passed after migration; token contrast/media tests passed in stage 1. No physical-device claim. Narrow viewport and broader flow assertions follow in stage 5.

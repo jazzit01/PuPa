@@ -1,11 +1,17 @@
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { Text } from '../design/primitives';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
+import { View, StyleSheet, Animated, Easing } from 'react-native';
 import { GraduationCap, TrendingUp } from 'lucide-react-native';
 import axios from 'axios';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 
 export default function TrendingPill({ compact = false }: { compact?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const { userToken } = useAuth();
   const [collegeName, setCollegeName] = useState<string | null>(null);
   const pulseAnim = useRef(new Animated.Value(0)).current;
@@ -66,7 +72,7 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
     <View style={[styles.container, compact && styles.compactContainer]}>
       <View style={[styles.pill, compact && styles.compactPill]}>
         <View style={[styles.iconWrap, compact && styles.compactIconWrap]}>
-          <GraduationCap size={compact ? 16 : 18} color="#008080" strokeWidth={2.4} />
+          <GraduationCap size={compact ? 16 : 18} color={colors.accent} strokeWidth={2.4} />
           <Animated.View
             style={[
               styles.liveDot,
@@ -93,7 +99,7 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
 
         {!compact && (
           <View style={styles.trailingWrap}>
-            <TrendingUp size={16} color="#008080" strokeWidth={2.4} />
+            <TrendingUp size={16} color={colors.accent} strokeWidth={2.4} />
             <Text style={styles.trailingText}>Live</Text>
           </View>
         )}
@@ -102,7 +108,7 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) => StyleSheet.create({
   container: {
     alignItems: 'center',
     marginTop: 15,
@@ -116,36 +122,36 @@ const styles = StyleSheet.create({
     marginHorizontal: 10,
   },
   pill: {
-    minWidth: 220,
+    minWidth: 0, maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 26,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E0F2F1',
-    shadowColor: '#008080',
+    borderColor: colors.line,
+    shadowColor: colors.overlay,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0,
     shadowRadius: 10,
-    elevation: 4,
+    elevation: 0,
   },
   compactPill: {
-    minWidth: 0,
+    minWidth: 0, maxWidth: '100%',
     flex: 1,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#F0FDFD',
-    borderColor: '#B2DFDB',
+    backgroundColor: colors.raised,
+    borderColor: colors.line,
     shadowOpacity: 0,
     elevation: 0,
   },
   iconWrap: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: '#EAF7F6',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 10,
@@ -163,26 +169,26 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#FF6B57',
+    backgroundColor: colors.danger,
   },
   copyWrap: {
     flex: 1,
   },
   eyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#5B7471',
+    color: colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   compactEyebrow: {
-    fontSize: 9,
+    fontSize: 12,
   },
   title: {
     marginTop: 2,
     fontSize: 14,
-    fontWeight: '900',
-    color: '#124240',
+    fontWeight: '700',
+    color: colors.text,
   },
   compactTitle: {
     marginTop: 1,
@@ -191,7 +197,7 @@ const styles = StyleSheet.create({
   trailingWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5FBFB',
+    backgroundColor: colors.surface,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -199,8 +205,8 @@ const styles = StyleSheet.create({
   },
   trailingText: {
     marginLeft: 5,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#006A64',
+    color: colors.accent,
   },
 });

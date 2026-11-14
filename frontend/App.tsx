@@ -1,3 +1,6 @@
+import { ThemeProvider, useTheme } from './src/design/Theme';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { ActivityIndicator, SafeAreaView, Text, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
@@ -14,6 +17,7 @@ const Stack = createStackNavigator();
 
 // --- 2. The Main Stack Logic ---
 function AppNavigator() {
+  const { colors, dark } = useTheme();
   const { userToken, isLoading, onboardingComplete, connectionMessage, connectionError, retryConnection } = useAuth();
 
   if (isLoading || connectionError) {
@@ -30,7 +34,7 @@ function AppNavigator() {
   return (
     <>
     {connectionMessage && <View pointerEvents="none" style={{ position: 'absolute', bottom: 80, left: 16, right: 16, padding: 14, borderRadius: 12, backgroundColor: '#edf7f2', zIndex: 1000 }}><Text accessibilityLiveRegion="polite">{connectionMessage}</Text></View>}
-    <NavigationContainer>
+    <StatusBar style={dark ? 'light' : 'dark'} /><NavigationContainer theme={{ dark, colors: { primary: colors.accent, background: colors.background, card: colors.surface, text: colors.text, border: colors.line, notification: colors.danger }, fonts: { regular: { fontFamily: 'System', fontWeight: '400' }, medium: { fontFamily: 'System', fontWeight: '500' }, bold: { fontFamily: 'System', fontWeight: '700' }, heavy: { fontFamily: 'System', fontWeight: '800' } } }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {userToken == null ? (
           // AUTH STACK
@@ -74,11 +78,11 @@ function AppNavigator() {
 // --- 3. Root App Component ---
 export default function App() {
   return (
-    <AuthProvider>
+    <SafeAreaProvider><ThemeProvider><AuthProvider>
       <UnreadProvider>
         <AppNavigator />
       </UnreadProvider>
-    </AuthProvider>
+    </AuthProvider></ThemeProvider></SafeAreaProvider>
   );
 }
 

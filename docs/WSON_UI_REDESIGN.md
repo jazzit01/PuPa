@@ -1,0 +1,29 @@
+# Android UX audit and staged redesign
+
+Starting point: feature/wson-foundation, 58ce761. No backend/API/schema, Render, secret, signing or icon change is required.
+
+## Inventory and structure
+
+Five tabs remain Home (For You / Following), Explore (people, businesses, colleges, places, topics, opportunities), Create (text/photo/video/place), Hotspot (aggregated activity) and Profile (posts, media, saved and business details).
+
+Supporting screens: PostDetails/comments, UserProfile (reuses Profile; UserProfileScreen is an alias), FollowList, EditProfile, Activity/Notifications, Inbox, Chat, Login, Signup, ForgotPassword, Onboarding, Settings, Safety, SelectPlan (free introduction), Community, CommunityDetail, TopicFeed and HotspotArea. This covers all 22 screen implementations and the profile alias; existing route names and feature contracts remain intact.
+
+## Findings
+
+Expo 54 / React 19 / RN 0.81, React Navigation stack + five bottom tabs. Shared PostCard, protected MediaImage, PostVideo, CampusHighlights, TrendingPill, community fields and native/web map adapters already exist. Reuse React Navigation, safe-area context, Ionicons/Lucide and AsyncStorage; no new dependency.
+
+Nearly 10,000 UI lines use screen-local StyleSheets and inline color literals. Promotional hero cards and statistics compete with content on Explore, Activity, Inbox and the composer. Large radii, decorative shadows, inconsistent typography and teal/green/pink shades fragment the visual language. Feed items are boxed; action rows and long identities can overflow 320px. Several icon targets lack names or 48dp targets. Android top spacing is hardcoded; module-level Dimensions do not follow rotation. The composer is neither scrollable nor keyboard-safe, forces a 4:3 picker crop, and renders fixed-height image previews. Other screens need consistent safe areas, keyboard dismissal and scroll feedback. No coherent dark palette exists.
+
+Existing checks: 18 Node client/build tests, TypeScript, Android Hermes export, backend SQLite/PostgreSQL tests, API/container tests, and real Expo Activity browser smoke with isolated data. Extend tokens/contrast/media tests and narrow light/dark browser checks. Web checks approximate Android layout; no physical-device acceptance is implied.
+
+## Stages
+
+1. Semantic light/dark tokens, persisted appearance, reusable accessible controls/states, safe areas and navigation integration.
+2. Flat text-first feed/post layout, compact discovery/profile hierarchy, keyboard-safe composer and nondestructive aspect-aware previews.
+3. Compact message/activity lists and account forms, shared theme migration and read/error behavior preservation.
+4. Community, business, safety, maps/topic/detail flows; consistent typography, spacing, touch targets and appearance controls.
+5. Interaction/viewport/contrast/media regressions, existing backend/client checks and Android export; document limits and commits.
+
+Brand: WSON's approved violet artwork informs a restrained violet accent; no external product logos or exact layouts are used. Preserve all actions and data; remove decorative presentation, not capabilities.
+
+Notification diagnosis is already fixed in 1c6aa75: slashless list requests redirected to HTTP behind Render, blocked by Android, while the count endpoint worked. Both authenticated list routes, canonical client URL, recipient/self/read tests and actual Activity regression are retained and rerun.

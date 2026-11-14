@@ -80,3 +80,5 @@ Completed stage commits: `33a02e0` design system; `d53d69a` feed/composer/discov
 ## Physical Android review corrections
 
 Restored and locked the original teal/pink/unread-red brand values from pre-redesign history, preserving layout and typography. Home no longer renders or fetches CampusHighlights; Explore/Community retains campus/local flows. Category text chips are replaced with shared accessible 16px outline icons across post authors/reposts, profiles, comments, search/discovery, community authors/replies, follows and messaging identity rows. Category metadata uses existing authorized profile reads only where serializers omit it; verification remains a separate server-controlled checkmark. See WSON_BRAND.md for the exact palette, category definitions and cache behavior.
+
+Subsequent proportion, alignment and accessibility corrections are documented in [WSON_UI_PRECISION_AUDIT.md](WSON_UI_PRECISION_AUDIT.md).

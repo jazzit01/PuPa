@@ -1,7 +1,8 @@
+import { sizes, space } from '../design/tokens';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { createContext, useContext, useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../design/Theme';
@@ -31,7 +32,7 @@ export default function AccountCategoryIcon({ userId, userType, details }: { use
   const metadata = loaded?.cache === cache && loaded?.id === userId ? loaded?.data : undefined;
   const supplied = userType && (userType === 'normal' || details !== undefined);
   const category = accountCategory(supplied ? { user_type: userType, partner_details: details } : metadata || { user_type: userType });
-  return <View accessible accessibilityRole="image" accessibilityLabel={`Account category: ${category.name}`} testID={`account-category-${category.key}`} style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center', marginHorizontal: 4, flexShrink: 0 }}>
-    <Ionicons accessible={false} importantForAccessibility="no" name={category.icon} size={16} color={colors.link} />
+  return <View accessible accessibilityRole="image" accessibilityLabel={`Account category: ${category.name}`} testID={`account-category-${category.key}`} style={{ width: 16, height: 16, alignItems: 'center', justifyContent: 'center', marginHorizontal: space.xs, flexShrink: 0 }}>
+    <Ionicons accessible={false} importantForAccessibility="no" name={category.icon} size={sizes.metadata} color={colors.link} />
   </View>;
 }

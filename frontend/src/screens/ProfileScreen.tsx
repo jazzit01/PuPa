@@ -1,3 +1,6 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { stackProfileStats, profileStatColumns, compactCount, layout } from '../design/tokens';
+import { sizes, space, radius, typography } from '../design/tokens';
 import { accountDescription } from '../identity/categories';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { StateView } from '../design/primitives';
@@ -7,8 +10,8 @@ import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
 import Image from '../components/MediaImage';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Dimensions, FlatList, Modal, Platform, RefreshControl, Share, StyleSheet, TouchableWithoutFeedback, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, Alert, ScrollView, useWindowDimensions, FlatList, Modal, Platform, RefreshControl, Share, StyleSheet, TouchableWithoutFeedback, View } from 'react-native';
+import { Icon as Ionicons } from '../design/Icon';
 import {
   AlignLeft,
   BadgeCheck,
@@ -36,6 +39,11 @@ function getInitials(name?: string, username?: string) {
 export default function ProfileScreen({ route }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const insets = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  const profileWidth = Math.min(width, layout.contentWidth);
+  const stackStats = stackProfileStats(profileWidth, fontScale);
+  const statsColumns = profileStatColumns(profileWidth, fontScale);
 
   const { userData, userToken, logout } = useAuth();
   const navigation = useNavigation<any>();
@@ -183,14 +191,14 @@ export default function ProfileScreen({ route }: any) {
 
   const renderTabs = () => {
     const tabs: { key: ProfileTab; icon: React.ReactNode; label: string }[] = [
-      { key: 'grid', icon: <Grid size={20} color={activeTab === 'grid' ? colors.text : colors.muted} />, label: 'Grid' },
-      { key: 'text', icon: <AlignLeft size={20} color={activeTab === 'text' ? colors.text : colors.muted} />, label: 'Text' },
+      { key: 'grid', icon: <Grid size={sizes.icon} color={activeTab === 'grid' ? colors.text : colors.muted} />, label: 'Grid' },
+      { key: 'text', icon: <AlignLeft size={sizes.icon} color={activeTab === 'text' ? colors.text : colors.muted} />, label: 'Text' },
     ];
 
     if (isMe) {
       tabs.push({
         key: 'saved',
-        icon: <Bookmark size={20} color={activeTab === 'saved' ? colors.text : colors.muted} />,
+        icon: <Bookmark size={sizes.icon} color={activeTab === 'saved' ? colors.text : colors.muted} />,
         label: 'Saved',
       });
     }
@@ -200,11 +208,11 @@ export default function ProfileScreen({ route }: any) {
         {tabs.map((tab) => (
           <TouchableOpacity
             key={tab.key}
-            style={[styles.tabItem, activeTab === tab.key && styles.activeTabItem]}
+            style={[styles.tabItem, activeTab === tab.key && styles.activeTabItem, fontScale > 1.4 && { flexDirection: 'column', gap: space.xs, paddingVertical: space.sm }]}
             onPress={() => setActiveTab(tab.key)}
           >
             {tab.icon}
-            <Text style={[styles.tabLabel, activeTab === tab.key && styles.activeTabLabel]}>{tab.label}</Text>
+            <Text style={[styles.tabLabel, activeTab === tab.key && styles.activeTabLabel, fontScale > 1.4 && { marginLeft: 0 }]}>{tab.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -215,7 +223,7 @@ export default function ProfileScreen({ route }: any) {
     <View style={styles.headerContainer}>
       <View style={styles.topBar}>
         {!isMe && <IconButton label="Go back" icon="arrow-back" onPress={() => navigation.goBack()} />}
-        <View>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}><Text style={styles.username}>@{profile?.username}</Text><AccountCategoryIcon userId={Number(targetUserId)} userType={profile?.user_type} details={profile?.partner_details} /></View>
           <Text style={styles.topSubline}>
             {isMe ? 'Your public face on WSON.' : profile?.follows_you ? 'Follows you' : 'Profile'}
@@ -232,17 +240,17 @@ export default function ProfileScreen({ route }: any) {
                 navigation.navigate('Settings', { existingProfile: profile });
               }}
             >
-              <Settings size={18} color={colors.text} />
+              <Settings size={sizes.icon} color={colors.text} />
             </TouchableOpacity>
           ) : null}
           <TouchableOpacity style={styles.quickAction} onPress={() => setMenuVisible(true)} accessibilityLabel="More options">
-            <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
+            <Ionicons name="ellipsis-horizontal" size={sizes.icon} color={colors.text} />
           </TouchableOpacity>
         </View>
       </View>
 
       <View style={styles.heroCard}>
-        <View style={styles.heroTop}>
+        <View style={[styles.heroTop, { gap: space.gutter }, stackStats && { flexDirection: 'column', alignItems: 'flex-start' }]}>
           <View style={styles.avatarShell}>
             {profile?.profile_image_url ? (
               <Image source={{ uri: `${API_URL}${profile.profile_image_url}` }} style={styles.avatar} />
@@ -253,25 +261,25 @@ export default function ProfileScreen({ route }: any) {
             )}
           </View>
 
-          <View style={styles.statsWrap}>
-            <TouchableOpacity style={styles.statCard}>
-              <Text style={styles.statValue}>{profile?.stats?.posts || 0}</Text>
+          <View style={[styles.statsWrap, stackStats && { flex: 0, width: '100%' }, statsColumns === 1 && { flexDirection: 'column' }]}>
+            <View style={[styles.statCard, statsColumns === 1 && { flex: 0, paddingVertical: space.sm }]} accessible accessibilityLabel={`${profile?.stats?.posts || 0} posts`}>
+              <Text style={styles.statValue}>{compactCount(profile?.stats?.posts || 0)}</Text>
               <Text style={styles.statLabel}>Posts</Text>
-            </TouchableOpacity>
+            </View>
             <TouchableOpacity
-              style={styles.statCard}
+              style={[styles.statCard, statsColumns === 1 && { flex: 0, paddingVertical: space.sm }]} accessibilityLabel={`${profile?.stats?.followers || 0} followers`}
               // @ts-ignore
               onPress={() => navigation.navigate('FollowList', { userId: targetUserId, type: 'followers' })}
             >
-              <Text style={styles.statValue}>{profile?.stats?.followers || 0}</Text>
+              <Text style={styles.statValue}>{compactCount(profile?.stats?.followers || 0)}</Text>
               <Text style={styles.statLabel}>Followers</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.statCard}
+              style={[styles.statCard, statsColumns === 1 && { flex: 0, paddingVertical: space.sm }]} accessibilityLabel={`${profile?.stats?.following || 0} following`}
               // @ts-ignore
               onPress={() => navigation.navigate('FollowList', { userId: targetUserId, type: 'following' })}
             >
-              <Text style={styles.statValue}>{profile?.stats?.following || 0}</Text>
+              <Text style={styles.statValue}>{compactCount(profile?.stats?.following || 0)}</Text>
               <Text style={styles.statLabel}>Following</Text>
             </TouchableOpacity>
           </View>
@@ -279,7 +287,7 @@ export default function ProfileScreen({ route }: any) {
 
         <View style={styles.identityRow}>
           <Text style={styles.fullName}>{profile?.full_name}</Text>
-          {(profile?.is_verified_partner) && <View accessible accessibilityRole="image" accessibilityLabel="Verified account"><BadgeCheck size={16} color={colors.accent} strokeWidth={2.4} /></View>}
+          {(profile?.is_verified_partner) && <View accessible accessibilityRole="image" accessibilityLabel="Verified account"><BadgeCheck size={sizes.metadata} color={colors.accent} strokeWidth={2.4} /></View>}
         </View>
 
         <Text style={styles.bioText}>{profile?.bio || ''}</Text>
@@ -287,12 +295,12 @@ export default function ProfileScreen({ route }: any) {
         {!!profile?.contact_details && <Text style={styles.bioText}>{profile.contact_details}</Text>}
         {!!profile?.address && <Text style={styles.bioText}>📍 {profile.address}</Text>}
         {profile?.user_type === 'partner' && <Text style={styles.bioText}>{profile.is_verified_partner ? 'Verified organization' : 'Unverified organization · Details supplied by this account'}</Text>}
-        {profile?.user_type === 'partner' && <TouchableOpacity onPress={() => { navigation.navigate('Community', { kind: 'offer', authorId: Number(targetUserId) }); }}><Text style={{ color: colors.link, paddingVertical: 10, fontWeight: '700' }}>Explore business offers →</Text></TouchableOpacity>}
+        {profile?.user_type === 'partner' && <TouchableOpacity onPress={() => { navigation.navigate('Community', { kind: 'offer', authorId: Number(targetUserId) }); }}><Text style={{ color: colors.link, paddingVertical: space.md, fontWeight: '700' }}>Explore business offers →</Text></TouchableOpacity>}
 
         <View style={styles.identityChips}>
           {!!(profile?.college_name || profile?.college) && (
             <View style={styles.identityChip}>
-              <GraduationCap size={12} color={colors.accent} />
+              <GraduationCap size={sizes.metadata} color={colors.accent} />
               <Text style={styles.identityChipText}>{profile?.college_name || profile?.college}</Text>
             </View>
           )}
@@ -301,14 +309,14 @@ export default function ProfileScreen({ route }: any) {
 
           {!!profile?.is_private && (
             <View style={styles.identityChip}>
-              <Lock size={12} color={colors.accent} />
+              <Lock size={sizes.metadata} color={colors.accent} />
               <Text style={styles.identityChipText}>Private Profile</Text>
             </View>
           )}
 
           {isMe && profile?.settings && (
             <View style={styles.identityChipMuted}>
-              <Globe size={12} color={colors.muted} />
+              <Globe size={sizes.metadata} color={colors.muted} />
               <Text style={styles.identityChipMutedText}>
                 {profile.settings.allow_message_requests ? 'Messages open' : 'Circle messages only'}
               </Text>
@@ -363,7 +371,7 @@ export default function ProfileScreen({ route }: any) {
       ) : (
         <View style={styles.lockedCard}>
           <View style={styles.lockedIconWrap}>
-            <Lock size={18} color={colors.accent} />
+            <Lock size={sizes.icon} color={colors.accent} />
           </View>
           <Text style={styles.lockedTitle}>This profile is private.</Text>
           <Text style={styles.lockedText}>Follow to unlock their posts and full profile view.</Text>
@@ -376,7 +384,7 @@ export default function ProfileScreen({ route }: any) {
     if (activeTab === 'grid' || activeTab === 'saved') {
       return (
         <TouchableOpacity
-          style={styles.gridItem}
+          style={styles.gridItem} testID="profile-grid-item" accessibilityLabel={item.video_url ? 'Open video post' : item.image_url ? 'Open photo post' : `Open post: ${item.content || ''}`}
           // @ts-ignore
           onPress={() => navigation.navigate('PostDetails', { post: item })}
         >
@@ -384,7 +392,7 @@ export default function ProfileScreen({ route }: any) {
             item.video_url ? <View style={[styles.gridImage, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised }]}><Text style={{ color: colors.link }}>▶ 8s video</Text></View> : <Image source={{ uri: `${API_URL}${item.image_url}` }} style={styles.gridImage} />
           ) : (
             <View style={styles.gridFallback}>
-              <Text style={styles.gridFallbackText}>{item.content?.slice(0, 36) || 'Post'}</Text>
+              <Text numberOfLines={Math.min(3, Math.max(1, Math.floor((profileWidth / 3 - space.lg) / (typography.caption.lineHeight * fontScale))))} style={styles.gridFallbackText}>{item.content?.slice(0, 36) || 'Post'}</Text>
             </View>
           )}
         </TouchableOpacity>
@@ -409,7 +417,7 @@ export default function ProfileScreen({ route }: any) {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView testID="profile-screen" style={styles.container}>
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.accent} />
         </View>
@@ -418,7 +426,7 @@ export default function ProfileScreen({ route }: any) {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView testID="profile-screen" style={styles.container}>
       <FlatList
         data={canViewFullProfile ? activeData : []}
         keyExtractor={(item) => `${activeTab}-${item.id}`}
@@ -431,7 +439,7 @@ export default function ProfileScreen({ route }: any) {
         ListEmptyComponent={
           canViewFullProfile ? (
             <View style={styles.emptyState}>
-              <Sparkles size={24} color={colors.muted} />
+              <Sparkles size={sizes.icon} color={colors.muted} />
               <Text style={styles.emptyTitle}>
                 {activeTab === 'saved'
                   ? 'Nothing saved yet.'
@@ -461,18 +469,18 @@ export default function ProfileScreen({ route }: any) {
       >
         <TouchableWithoutFeedback onPress={() => setMenuVisible(false)}>
           <View style={styles.modalOverlay}>
-            <View style={styles.menuContainer}>
+            <ScrollView testID="profile-menu" accessibilityViewIsModal keyboardShouldPersistTaps="handled" style={[styles.menuContainer, { top: insets.top + sizes.header, maxHeight: height - insets.top - insets.bottom - sizes.header - space.lg, width: Math.min(width - space.gutter * 2, sizes.menuWidth), flexGrow: 0 }]}>
               {menuOptions.map((option, index) => (
-                <TouchableOpacity key={index} style={styles.menuItem} onPress={option.action}>
+                <TouchableOpacity key={index} accessibilityLabel={option.label} style={styles.menuItem} onPress={option.action}>
                   <Ionicons
                     name={option.icon as any}
-                    size={20}
+                    size={sizes.icon}
                     color={option.isDestructive ? colors.danger : colors.text}
                   />
                   <Text style={[styles.menuText, option.isDestructive && styles.menuTextDanger]}>{option.label}</Text>
                 </TouchableOpacity>
               ))}
-            </View>
+            </ScrollView>
           </View>
         </TouchableWithoutFeedback>
       </Modal>
@@ -492,28 +500,30 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     alignItems: 'center',
   },
   listContent: {
-    paddingBottom: 28,
+    paddingBottom: space.xl,
   },
   headerContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingHorizontal: 0,
+    paddingTop: space.md,
     backgroundColor: colors.surface,
   },
   topBar: {
+    paddingHorizontal: space.gutter,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: space.gutter,
   },
   username: {
-    fontSize: 23,
+    flexShrink: 1,
+    fontSize: typography.title.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   topSubline: {
-    marginTop: 4,
+    marginTop: space.xs,
     color: colors.muted,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   topBarActions: {
@@ -521,102 +531,103 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     alignItems: 'center',
   },
   quickAction: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 8,
+    marginLeft: space.sm,
   },
-  heroCard: { padding: 16, backgroundColor: colors.surface },
+  heroCard: { padding: space.gutter, backgroundColor: colors.surface },
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  avatarShell: {
-    marginRight: 16,
-  },
+  avatarShell: { flexShrink: 0 },
   avatar: {
-    width: 92,
-    height: 92,
-    borderRadius: 999,
+    width: sizes.avatar.profile,
+    height: sizes.avatar.profile,
+    borderRadius: radius.round,
   },
   avatarFallback: {
-    width: 92,
-    height: 92,
-    borderRadius: 999,
+    width: sizes.avatar.profile,
+    height: sizes.avatar.profile,
+    borderRadius: radius.round,
     backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarLetter: {
-    fontSize: 26,
+    fontSize: typography.initials.fontSize,
     fontWeight: '700',
     color: colors.link,
   },
   statsWrap: {
     flex: 1,
     flexDirection: 'row',
-    gap: 8,
+    gap: space.sm,
   },
   statCard: {
     flex: 1,
-    minHeight: 76,
-    borderRadius: 12,
+    minHeight: sizes.profileStat,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: space.sm,
   },
   statValue: {
-    fontSize: 18,
+    fontSize: typography.section.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   statLabel: {
-    marginTop: 4,
-    fontSize: 12,
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    marginTop: space.xs,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
     color: colors.muted,
   },
   identityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 18,
+    marginTop: space.gutter,
   },
   fullName: {
-    fontSize: 22,
+    flexShrink: 1,
+    fontSize: typography.title.fontSize,
     fontWeight: '700',
     color: colors.text,
-    marginRight: 8,
+    marginRight: space.sm,
   },
   bioText: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 21,
+    marginTop: space.sm,
+    fontSize: typography.label.fontSize,
+    lineHeight: typography.body.lineHeight,
     color: colors.muted,
   },
   identityChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginTop: 14,
+    marginTop: space.gutter,
   },
   identityChip: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.raised,
-    borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    marginRight: 8,
-    marginBottom: 8,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    marginRight: space.sm,
+    marginBottom: space.sm,
   },
   identityChipText: {
-    marginLeft: 6,
-    fontSize: 12,
+    marginLeft: space.sm,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.link,
   },
@@ -624,27 +635,26 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    marginRight: 8,
-    marginBottom: 8,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    marginRight: space.sm,
+    marginBottom: space.sm,
   },
   identityChipMutedText: {
-    marginLeft: 6,
-    fontSize: 12,
+    marginLeft: space.sm,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
     color: colors.muted,
   },
-  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.gutter, paddingVertical: space.md },
   actionButton: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: 12,
+    minHeight: sizes.control,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.raised,
-    marginHorizontal: 4,
   },
   primaryActionButton: {
     backgroundColor: colors.accent,
@@ -654,35 +664,35 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   primaryActionText: {
     color: colors.onAccent,
-    fontSize: 14,
+    fontSize: typography.label.fontSize,
     fontWeight: '700',
   },
   secondaryActionText: {
     color: colors.text,
-    fontSize: 14,
+    fontSize: typography.label.fontSize,
     fontWeight: '800',
   },
   tabRow: {
     flexDirection: 'row',
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 16,
+    borderRadius: radius.control,
+    padding: space.xs,
+    marginBottom: space.gutter,
   },
   tabItem: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
-    paddingVertical: 12,
+    borderRadius: radius.media,
+    paddingVertical: space.md,
   },
   activeTabItem: {
     backgroundColor: colors.surface,
   },
   tabLabel: {
-    marginLeft: 6,
-    fontSize: 12,
+    marginLeft: space.sm,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.muted,
   },
@@ -690,31 +700,31 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     color: colors.text,
   },
   lockedCard: {
-    borderRadius: 12,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
-    padding: 18,
-    marginBottom: 16,
+    padding: space.gutter,
+    marginBottom: space.gutter,
     borderWidth: 1,
     borderColor: colors.line,
   },
   lockedIconWrap: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: radius.control,
     backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   lockedTitle: {
-    marginTop: 12,
-    fontSize: 18,
+    marginTop: space.md,
+    fontSize: typography.section.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   lockedText: {
-    marginTop: 6,
-    fontSize: 13,
-    lineHeight: 20,
+    marginTop: space.sm,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.label.lineHeight,
     color: colors.muted,
   },
   gridItem: {
@@ -729,38 +739,38 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   gridFallback: {
     flex: 1,
     backgroundColor: colors.raised,
-    padding: 10,
+    padding: space.md,
     justifyContent: 'flex-end',
   },
   gridFallbackText: {
     color: colors.text,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
-  textCard: { padding: 16, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  textCardContent: { color: colors.text, fontSize: 16, lineHeight: 25 },
+  textCard: { padding: space.gutter, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  textCardContent: { color: colors.text, fontSize: typography.body.fontSize, lineHeight: typography.body.lineHeight },
   textCardDate: {
-    marginTop: 10,
-    fontSize: 12,
+    marginTop: space.md,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
     color: colors.muted,
   },
   emptyState: {
-    paddingHorizontal: 28,
+    paddingHorizontal: space.xl,
     paddingVertical: 48,
     alignItems: 'center',
   },
   emptyTitle: {
-    marginTop: 12,
-    fontSize: 18,
+    marginTop: space.md,
+    fontSize: typography.section.fontSize,
     fontWeight: '700',
     color: colors.text,
     textAlign: 'center',
   },
   emptyText: {
-    marginTop: 8,
-    fontSize: 13,
-    lineHeight: 20,
+    marginTop: space.sm,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.label.lineHeight,
     color: colors.muted,
     textAlign: 'center',
   },
@@ -770,12 +780,12 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   menuContainer: {
     position: 'absolute',
-    top: Platform.OS === 'android' ? 52 : 70,
+
     right: 16,
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    width: 196,
-    paddingVertical: 6,
+    borderRadius: radius.control,
+    width: sizes.menuWidth,
+    paddingVertical: space.sm,
     shadowColor: colors.overlay,
     shadowOpacity: 0,
     shadowRadius: 10,
@@ -784,12 +794,12 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
   menuText: {
-    marginLeft: 12,
-    fontSize: 15,
+    marginLeft: space.md,
+    fontSize: typography.body.fontSize,
     color: colors.text,
     fontWeight: '700',
   },

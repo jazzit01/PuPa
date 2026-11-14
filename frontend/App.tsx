@@ -1,6 +1,7 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountMetadataProvider } from './src/identity/AccountCategoryIcon';
 import { SafeAreaView, Text, TouchableOpacity } from './src/design/primitives';
-import { Palette } from './src/design/tokens';
+import { Palette, sizes, space, typography } from './src/design/tokens';
 import { ThemeProvider, useTheme, useStyles } from './src/design/Theme';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -27,6 +28,7 @@ function ThemedStatusBar() {
 function AppNavigator() {
   const { colors, dark } = useTheme();
   const styles = useStyles(createStyles);
+  const insets = useSafeAreaInsets();
   const { userToken, isLoading, onboardingComplete, connectionMessage, connectionError, retryConnection } = useAuth();
 
   if (isLoading || connectionError) {
@@ -42,7 +44,7 @@ function AppNavigator() {
 
   return (
     <>
-    {connectionMessage && <View pointerEvents="none" style={{ position: 'absolute', bottom: 80, left: 16, right: 16, padding: 14, borderRadius: 12, backgroundColor: colors.raised, zIndex: 1000 }}><Text accessibilityLiveRegion="polite">{connectionMessage}</Text></View>}
+    {connectionMessage && <View pointerEvents="none" style={{ position: 'absolute', bottom: insets.bottom + sizes.navigation + space.gutter, left: space.gutter, right: space.gutter, padding: space.gutter, borderRadius: 12, backgroundColor: colors.raised, zIndex: 1000 }}><Text accessibilityLiveRegion="polite">{connectionMessage}</Text></View>}
     <NavigationContainer theme={{ dark, colors: { primary: colors.accent, background: colors.background, card: colors.surface, text: colors.text, border: colors.line, notification: colors.danger }, fonts: { regular: { fontFamily: 'System', fontWeight: '400' }, medium: { fontFamily: 'System', fontWeight: '500' }, bold: { fontFamily: 'System', fontWeight: '700' }, heavy: { fontFamily: 'System', fontWeight: '800' } } }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {userToken == null ? (
@@ -101,18 +103,18 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.background,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: space.gutter,
   },
   loadingBrand: {
-    marginTop: 18,
-    fontSize: 28,
+    marginTop: space.gutter,
+    fontSize: typography.brand.fontSize,
     fontWeight: '900',
     color: colors.accent,
     letterSpacing: -0.8,
   },
   loadingText: {
     marginTop: 8,
-    fontSize: 14,
+    fontSize: typography.label.fontSize,
     color: colors.muted,
   },
 });

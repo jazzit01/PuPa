@@ -1,3 +1,4 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TouchableOpacity, SafeAreaView } from '../design/primitives';
@@ -174,11 +175,11 @@ export default function HotspotScreen() {
         <View style={styles.cardContent}>
           <View style={styles.cardBadgeRow}>
             <View style={styles.liveBadge}>
-              <Flame size={12} color={colors.accent} />
+              <Flame size={sizes.metadata} color={colors.accent} />
               <Text style={styles.liveBadgeText}>{getMomentumLabel(item.activity_score)}</Text>
             </View>
             <View style={styles.scoreBadge}>
-              <TrendingUp size={12} color={colors.muted} />
+              <TrendingUp size={sizes.metadata} color={colors.muted} />
               <Text style={styles.scoreBadgeText}>{item.activity_score}</Text>
             </View>
           </View>
@@ -204,7 +205,7 @@ export default function HotspotScreen() {
 
           <View style={styles.cardFooter}>
             <View style={styles.cardFooterLeft}>
-              <MapPin size={12} color={colors.accent} />
+              <MapPin size={sizes.metadata} color={colors.accent} />
               <Text style={styles.cardFooterText} numberOfLines={1}>
                 @{topPost?.owner?.username || 'pupa'}
               </Text>
@@ -251,7 +252,7 @@ export default function HotspotScreen() {
         <View style={styles.headerCard}>
           <View style={styles.headerTopRow}>
             <View style={styles.headerBadge}>
-              <Flame size={14} color={colors.accent} />
+              <Flame size={sizes.metadata} color={colors.accent} />
               <Text style={styles.headerBadgeText}>Hotspot</Text>
             </View>
             <Text style={styles.updatedText}>{formatUpdatedTime(lastUpdated)}</Text>
@@ -289,7 +290,7 @@ export default function HotspotScreen() {
                   style={[styles.stripChip, selectedIndex === index && styles.stripChipActive]}
                   onPress={() => handleSelectHotspot(index)}
                 >
-                  <Waves size={12} color={selectedIndex === index ? colors.text : colors.accent} />
+                  <Waves size={sizes.metadata} color={selectedIndex === index ? colors.text : colors.accent} />
                   <Text style={[styles.stripChipText, selectedIndex === index && styles.stripChipTextActive]} numberOfLines={1}>
                     {spot.location_name}
                   </Text>
@@ -306,21 +307,21 @@ export default function HotspotScreen() {
         </View>
       ) : loadError ? (
         <View style={styles.emptyOverlay}>
-          <Flame size={28} color={colors.accent} />
+          <Flame size={sizes.icon} color={colors.accent} />
           <Text style={styles.emptyTitle}>Hotspot needs a retry.</Text>
           <Text style={styles.emptyText}>{loadError}</Text>
           <TouchableOpacity style={styles.refreshButton} onPress={fetchHotspots}>
-            <RefreshCw size={16} color={colors.text} />
+            <RefreshCw size={sizes.metadata} color={colors.text} />
             <Text style={styles.refreshButtonText}>Retry</Text>
           </TouchableOpacity>
         </View>
       ) : hotspots.length === 0 ? (
         <View style={styles.emptyOverlay}>
-          <Flame size={28} color={colors.accent} />
+          <Flame size={sizes.icon} color={colors.accent} />
           <Text style={styles.emptyTitle}>No live hotspot yet.</Text>
           <Text style={styles.emptyText}>This map wakes up as location-tagged posts start landing.</Text>
           <TouchableOpacity style={styles.refreshButton} onPress={fetchHotspots}>
-            <RefreshCw size={16} color={colors.text} />
+            <RefreshCw size={sizes.metadata} color={colors.text} />
             <Text style={styles.refreshButtonText}>Refresh</Text>
           </TouchableOpacity>
         </View>
@@ -329,7 +330,7 @@ export default function HotspotScreen() {
           <View style={styles.bottomSheetHeader}>
             <Text style={styles.bottomSheetTitle}>Live Areas</Text>
             <TouchableOpacity style={styles.secondaryButton} onPress={fetchHotspots}>
-              <RefreshCw size={14} color={colors.accent} />
+              <RefreshCw size={sizes.metadata} color={colors.accent} />
               <Text style={styles.secondaryButtonText}>Refresh</Text>
             </TouchableOpacity>
           </View>
@@ -360,8 +361,8 @@ export default function HotspotScreen() {
         </View>
       )}
 
-      <TouchableOpacity style={styles.fab} onPress={handleRecenter}>
-        <Navigation size={22} color={colors.accent} />
+      <TouchableOpacity style={styles.fab} accessibilityLabel="Center map on my location" onPress={handleRecenter}>
+        <Navigation size={sizes.icon} color={colors.accent} />
       </TouchableOpacity>
     </SafeAreaView>
   );
@@ -376,7 +377,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     left: 14,
     right: 14,
   },
-  headerCard: { backgroundColor: colors.surface, borderRadius: 12, padding: 12 },
+  headerCard: { backgroundColor: colors.surface, borderRadius: radius.control, padding: space.md },
   headerTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -386,64 +387,64 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
     backgroundColor: 'rgba(0,229,255,0.12)',
   },
   headerBadgeText: {
-    marginLeft: 6,
+    marginLeft: space.sm,
     color: colors.link,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
   },
   updatedText: {
     color: colors.muted,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
-  headerTitle: { fontSize: 20, lineHeight: 26, color: colors.text, fontWeight: '700', marginTop: 8 },
+  headerTitle: { fontSize: typography.heading.fontSize, lineHeight: typography.heading.lineHeight, color: colors.text, fontWeight: '700', marginTop: space.sm },
   headerSubtitle: {
-    marginTop: 6,
+    marginTop: space.sm,
     color: colors.muted,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
   },
   headerStatsRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
+    gap: space.md,
+    marginTop: space.gutter,
   },
   headerStat: {
     flex: 1,
     backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    borderRadius: radius.control,
+    paddingVertical: space.md,
+    paddingHorizontal: space.md,
   },
   headerStatValue: {
     color: colors.onAccent,
-    fontSize: 18,
+    fontSize: typography.section.fontSize,
     fontWeight: '700',
   },
   headerStatLabel: {
-    marginTop: 4,
+    marginTop: space.xs,
     color: colors.muted,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
   },
   stripContent: {
-    paddingTop: 14,
+    paddingTop: space.gutter,
   },
   stripChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.round,
     backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
-    marginRight: 8,
+    marginRight: space.sm,
     maxWidth: 150,
   },
   stripChipActive: {
@@ -451,9 +452,9 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     borderColor: colors.line,
   },
   stripChipText: {
-    marginLeft: 6,
+    marginLeft: space.sm,
     color: colors.muted,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
   },
   stripChipTextActive: {
@@ -466,13 +467,13 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   markerBubble: {
     minWidth: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: radius.control,
     backgroundColor: colors.raised,
     borderWidth: 2,
     borderColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: space.md,
     shadowColor: colors.overlay,
     shadowOpacity: 0,
     shadowRadius: 10,
@@ -481,7 +482,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   topMarkerBubble: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: radius.control,
     borderColor: colors.line,
   },
   activeMarkerBubble: {
@@ -490,19 +491,19 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   markerCount: {
     color: colors.onAccent,
-    fontSize: 13,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   markerLabelPill: {
-    marginTop: 4,
+    marginTop: space.xs,
     backgroundColor: 'rgba(18,18,18,0.8)',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    borderRadius: radius.round,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
   },
   markerLabel: {
     color: colors.onAccent,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
     textAlign: 'center',
   },
@@ -517,72 +518,72 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     right: 18,
     bottom: 110,
     backgroundColor: 'rgba(18,18,18,0.94)',
-    borderRadius: 12,
-    padding: 22,
+    borderRadius: radius.control,
+    padding: space.lg,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(0,229,255,0.16)',
   },
   emptyTitle: {
-    marginTop: 12,
+    marginTop: space.md,
     color: colors.onAccent,
-    fontSize: 19,
+    fontSize: typography.heading.fontSize,
     fontWeight: '700',
   },
   emptyText: {
-    marginTop: 8,
+    marginTop: space.sm,
     color: colors.muted,
-    fontSize: 13,
-    lineHeight: 20,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.label.lineHeight,
     textAlign: 'center',
   },
   refreshButton: {
-    marginTop: 16,
+    marginTop: space.gutter,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.accent,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderRadius: radius.round,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
   refreshButtonText: {
-    marginLeft: 8,
+    marginLeft: space.sm,
     color: colors.text,
     fontWeight: '800',
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
   },
-  bottomSheet: { position: 'absolute', left: 0, right: 0, bottom: 8, backgroundColor: colors.surface, borderRadius: 16, paddingTop: 12 },
+  bottomSheet: { position: 'absolute', left: 0, right: 0, bottom: 8, backgroundColor: colors.surface, borderRadius: radius.media, paddingTop: space.md },
   bottomSheetHeader: {
-    marginHorizontal: 18,
-    marginBottom: 12,
+    marginHorizontal: space.gutter,
+    marginBottom: space.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  bottomSheetTitle: { color: colors.text, fontSize: 18, fontWeight: '600' },
+  bottomSheetTitle: { color: colors.text, fontSize: typography.section.fontSize, fontWeight: '600' },
   secondaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(18,18,18,0.88)',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
     borderWidth: 1,
     borderColor: 'rgba(0,229,255,0.16)',
   },
   secondaryButtonText: {
-    marginLeft: 6,
+    marginLeft: space.sm,
     color: colors.link,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
   },
   card: {
     width: '100%',
     minHeight: 184,
     backgroundColor: 'rgba(18,18,18,0.95)',
-    borderRadius: 12,
+    borderRadius: radius.control,
     marginHorizontal: SPACING / 2,
-    padding: 12,
+    padding: space.md,
     flexDirection: 'row',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.06)',
@@ -596,13 +597,13 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   cardImage: {
     width: 102,
     height: 156,
-    borderRadius: 12,
+    borderRadius: radius.control,
     backgroundColor: colors.raised,
   },
   cardImageFallback: {
     width: 102,
     height: 156,
-    borderRadius: 12,
+    borderRadius: radius.control,
     backgroundColor: colors.raised,
   },
   rankBadge: {
@@ -610,108 +611,108 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     top: 8,
     left: 8,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    borderRadius: radius.round,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
   },
   rankBadgeText: {
     color: colors.onAccent,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   cardContent: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: space.md,
     justifyContent: 'center',
   },
   cardBadgeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: space.md,
   },
   liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(0,229,255,0.12)',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    borderRadius: radius.round,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
   },
   liveBadgeText: {
-    marginLeft: 5,
+    marginLeft: space.xs,
     color: colors.link,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
   },
   scoreBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,184,107,0.12)',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    borderRadius: radius.round,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
   },
   scoreBadgeText: {
-    marginLeft: 5,
+    marginLeft: space.xs,
     color: colors.muted,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
   },
   cardTitle: {
     color: colors.onAccent,
-    fontSize: 19,
+    fontSize: typography.heading.fontSize,
     fontWeight: '700',
   },
   cardStatRow: {
     flexDirection: 'row',
-    marginTop: 10,
-    marginBottom: 10,
+    marginTop: space.md,
+    marginBottom: space.md,
   },
   cardStatChip: {
-    marginRight: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 14,
+    marginRight: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.media,
     backgroundColor: 'rgba(255,255,255,0.04)',
   },
   cardStatValue: {
     color: colors.onAccent,
-    fontSize: 13,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   cardStatLabel: {
     marginTop: 3,
     color: colors.muted,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   cardPreview: {
     color: colors.muted,
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
   },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 14,
+    marginTop: space.gutter,
   },
   cardFooterLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    paddingRight: 10,
+    paddingRight: space.md,
   },
   cardFooterText: {
-    marginLeft: 6,
+    marginLeft: space.sm,
     color: colors.onAccent,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   cardCta: {
     color: colors.link,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   fab: {
@@ -720,7 +721,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     bottom: 252,
     width: 54,
     height: 54,
-    borderRadius: 12,
+    borderRadius: radius.control,
     backgroundColor: colors.raised,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',

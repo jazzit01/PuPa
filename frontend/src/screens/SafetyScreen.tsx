@@ -1,3 +1,5 @@
+import { sizes } from '../design/tokens';
+import { space, radius, typography } from '../design/tokens';
 import { KeyboardScreen } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -46,7 +48,7 @@ export default function SafetyScreen({ route, navigation }: any) {
       setReason('');
     }, 'Your report was submitted to the moderation queue.');
   };
-  return <KeyboardScreen><ScrollView style={styles.container} contentContainerStyle={{ padding: 24, paddingTop: 16 }} keyboardShouldPersistTaps="handled">
+  return <KeyboardScreen><ScrollView style={styles.container} contentContainerStyle={{ padding: space.lg, paddingTop: space.gutter }} keyboardShouldPersistTaps="handled">
     <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button"><Text style={styles.link}>Back</Text></TouchableOpacity>
     <Text style={styles.title}>Your space, your boundaries.</Text>
     {target && <View style={styles.card}><Text style={styles.heading}>Report {target.label}</Text>
@@ -67,9 +69,9 @@ export default function SafetyScreen({ route, navigation }: any) {
   </ScrollView></KeyboardScreen>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.raised }, title: { fontSize: 26, fontWeight: '800', marginVertical: 20, color: colors.text },
-  heading: { fontSize: 19, fontWeight: '700', marginVertical: 14 }, help: { color: colors.muted, lineHeight: 22 },
-  card: { padding: 18, borderRadius: 16, backgroundColor: colors.surface, marginVertical: 10 }, input: { padding: 12, minHeight: 100, borderWidth: 1, borderColor: colors.control, borderRadius: 8, fontSize: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16 }, button: { backgroundColor: colors.accent, padding: 14, marginVertical: 12, borderRadius: 10 },
-  buttonText: { color: colors.onAccent, fontWeight: '700' }, link: { color: colors.link, paddingVertical: 14, fontWeight: '700' }, danger: { color: colors.danger, paddingVertical: 16 },
+  container: { flex: 1, backgroundColor: colors.raised }, title: { fontSize: typography.brand.fontSize, fontWeight: '800', marginVertical: space.lg, color: colors.text },
+  heading: { fontSize: typography.heading.fontSize, fontWeight: '700', marginVertical: space.gutter }, help: { color: colors.muted, lineHeight: typography.body.lineHeight },
+  card: { padding: space.gutter, borderRadius: radius.media, backgroundColor: colors.surface, marginVertical: space.md }, input: { padding: space.md, minHeight: 100, borderWidth: 1, borderColor: colors.control, borderRadius: radius.small, fontSize: typography.body.fontSize },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.gutter }, button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, marginVertical: space.md, borderRadius: radius.control },
+  buttonText: { color: colors.onAccent, fontWeight: '700' }, link: { color: colors.link, paddingVertical: space.gutter, fontWeight: '700' }, danger: { color: colors.danger, paddingVertical: space.gutter },
 });

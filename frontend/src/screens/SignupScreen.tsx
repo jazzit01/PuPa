@@ -1,3 +1,5 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { sizes, space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
@@ -8,7 +10,7 @@ import {
 import axios from 'axios';
 import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../design/Icon';
 import { API_URL } from '../config';
 
 // Fix: Remove onNavigate
@@ -23,6 +25,7 @@ const GENDER_LIST = ["Male", "Female", "Other", "Prefer not to say"];
 export default function SignupScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const insets = useSafeAreaInsets();
 
   const colleges = useCatalog('college');
   const categories = useCatalog('category');
@@ -203,7 +206,7 @@ export default function SignupScreen({ navigation }: Props) {
             </TouchableOpacity>
           </View>
 
-          {isPartnerMode && <Text style={{ color: colors.muted, lineHeight: 22, marginVertical: 12 }}>Business and college registration is free during the introductory period. Verification is reviewed separately.</Text>}
+          {isPartnerMode && <Text style={{ color: colors.muted, lineHeight: typography.body.lineHeight, marginVertical: space.md }}>Business and college registration is free during the introductory period. Verification is reviewed separately.</Text>}
 
           <View style={styles.section}>
             <Text style={styles.label}>{isPartnerMode ? "Business Name" : "Full Name"}</Text>
@@ -221,21 +224,21 @@ export default function SignupScreen({ navigation }: Props) {
               />
               <View style={styles.iconRight}>
                 {isCheckingUser ? <ActivityIndicator size="small" color={colors.accent} /> :
-                  (usernameAvailable === true ? <Ionicons name="checkmark-circle" size={24} color={colors.success} /> :
-                   usernameAvailable === false ? <Ionicons name="close-circle" size={24} color={colors.danger} /> : null)
+                  (usernameAvailable === true ? <Ionicons name="checkmark-circle" size={sizes.icon} color={colors.success} /> :
+                   usernameAvailable === false ? <Ionicons name="close-circle" size={sizes.icon} color={colors.danger} /> : null)
                 }
               </View>
             </View>
 
             {/* --- VISIBLE STATUS TEXT --- */}
             {username.length > 2 && !isCheckingUser && (
-                <View style={{marginTop: 5, marginLeft: 5}}>
+                <View style={{marginTop: space.xs, marginLeft: space.xs}}>
                     {usernameAvailable === true ? (
-                        <Text style={{color: colors.success, fontSize: 12, fontWeight: '600'}}>
+                        <Text style={{color: colors.success, fontSize: typography.caption.fontSize, fontWeight: '600'}}>
                             ✓ Username available
                         </Text>
                     ) : usernameAvailable === false ? (
-                        <Text style={{color: colors.danger, fontSize: 12, fontWeight: '600'}}>
+                        <Text style={{color: colors.danger, fontSize: typography.caption.fontSize, fontWeight: '600'}}>
                             ✗ Username already taken
                         </Text>
                     ) : null}
@@ -289,7 +292,7 @@ export default function SignupScreen({ navigation }: Props) {
                   onChangeText={(t) => {setAddress(t); setErrors({...errors, address: false})}}
                 />
                 <TouchableOpacity style={styles.locBtn} onPress={getLocation}>
-                  {locLoading ? <ActivityIndicator color={colors.accent} /> : <Text style={{fontSize: 20}}>📍</Text>}
+                  {locLoading ? <ActivityIndicator color={colors.accent} /> : <Text style={{fontSize: typography.heading.fontSize}}>📍</Text>}
                 </TouchableOpacity>
               </View>
             </View>
@@ -308,7 +311,7 @@ export default function SignupScreen({ navigation }: Props) {
 
       <Modal transparent={true} visible={modalVisible} animationType="slide">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { paddingBottom: insets.bottom + space.gutter }]}>
             <Text style={styles.modalTitle}>Select Option</Text>
             <FlatList
               data={getListData()}
@@ -328,35 +331,35 @@ export default function SignupScreen({ navigation }: Props) {
 }
 
 const createStyles = (colors: Palette) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.surface, paddingTop: 60, paddingHorizontal: 16 },
-  formContainer: { width: '100%', maxWidth: 400, alignSelf: 'center', paddingBottom: 50 },
-  logo: { fontSize: 26, fontWeight: 'bold', color: colors.accent, textAlign: 'center' },
-  subtitle: { fontSize: 18, color: colors.text, textAlign: 'center', marginBottom: 20, fontWeight: '600' },
-  toggleContainer: { flexDirection: 'row', backgroundColor: colors.raised, borderRadius: 10, padding: 4, marginBottom: 20 },
-  toggleBtn: { flex: 1, padding: 10, alignItems: 'center', borderRadius: 8 },
+  container: { flex: 1, backgroundColor: colors.surface, paddingTop: space.gutter, paddingHorizontal: space.gutter },
+  formContainer: { width: '100%', maxWidth: sizes.formWidth, alignSelf: 'center', paddingBottom: space.lg },
+  logo: { fontSize: typography.brand.fontSize, fontWeight: 'bold', color: colors.accent, textAlign: 'center' },
+  subtitle: { fontSize: typography.section.fontSize, color: colors.text, textAlign: 'center', marginBottom: space.lg, fontWeight: '600' },
+  toggleContainer: { flexDirection: 'row', backgroundColor: colors.raised, borderRadius: radius.control, padding: space.xs, marginBottom: space.lg },
+  toggleBtn: { flex: 1, padding: space.md, alignItems: 'center', borderRadius: radius.small },
   toggleActive: { backgroundColor: colors.surface, shadowColor: colors.overlay, shadowOpacity: 0, shadowRadius: 2, elevation: 0 },
   toggleText: { color: colors.muted, fontWeight: '600' },
   textActive: { color: colors.text },
-  section: { marginBottom: 10 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 5, marginTop: 10 },
-  input: { backgroundColor: colors.surface, borderRadius: 10, padding: 14, fontSize: 16, borderWidth: 1, borderColor: colors.control, justifyContent: 'center' },
+  section: { marginBottom: space.md },
+  label: { fontSize: typography.label.fontSize, fontWeight: '600', color: colors.text, marginBottom: space.xs, marginTop: space.md },
+  input: { backgroundColor: colors.surface, borderRadius: radius.control, padding: space.gutter, fontSize: typography.body.fontSize, borderWidth: 1, borderColor: colors.control, justifyContent: 'center' },
   inputError: { borderColor: colors.danger, borderWidth: 1, backgroundColor: colors.raised },
-  dropdown: { backgroundColor: colors.surface, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', justifyContent: 'space-between' },
-  dropdownText: { fontSize: 16, color: colors.text },
-  button: { backgroundColor: colors.accent, padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 25 },
-  buttonText: { color: colors.onAccent, fontSize: 16, fontWeight: 'bold' },
-  footer: { marginTop: 20, alignItems: 'center' },
-  linkText: { color: colors.muted, fontSize: 15 },
-  specialSection: { marginTop: 10, padding: 15, backgroundColor: colors.raised, borderRadius: 12 },
-  sectionTitle: { marginBottom: 5, fontWeight: 'bold', color: colors.link, fontSize: 16 },
+  dropdown: { backgroundColor: colors.surface, padding: space.gutter, borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', justifyContent: 'space-between' },
+  dropdownText: { fontSize: typography.body.fontSize, color: colors.text },
+  button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.control, alignItems: 'center', marginTop: space.lg },
+  buttonText: { color: colors.onAccent, fontSize: typography.body.fontSize, fontWeight: 'bold' },
+  footer: { marginTop: space.lg, alignItems: 'center' },
+  linkText: { color: colors.muted, fontSize: typography.body.fontSize },
+  specialSection: { marginTop: space.md, padding: space.gutter, backgroundColor: colors.raised, borderRadius: radius.control },
+  sectionTitle: { marginBottom: space.xs, fontWeight: 'bold', color: colors.link, fontSize: typography.body.fontSize },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  locBtn: { backgroundColor: colors.surface, padding: 12, borderRadius: 10, marginLeft: 10, borderWidth: 1, borderColor: colors.accent },
+  locBtn: { backgroundColor: colors.surface, padding: space.md, borderRadius: radius.control, marginLeft: space.md, borderWidth: 1, borderColor: colors.accent },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: colors.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '50%' },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, textAlign: 'center' },
-  modalItem: { padding: 15, borderBottomWidth: 1, borderBottomColor: colors.line },
-  modalItemText: { fontSize: 16 },
-  closeBtn: { marginTop: 20, alignItems: 'center', padding: 10 },
-  usernameContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: 10, borderWidth: 1, borderColor: colors.control, position: 'relative' },
+  modalContent: { backgroundColor: colors.surface, padding: space.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '50%' },
+  modalTitle: { fontSize: typography.section.fontSize, fontWeight: 'bold', marginBottom: space.gutter, textAlign: 'center' },
+  modalItem: { padding: space.gutter, borderBottomWidth: 1, borderBottomColor: colors.line },
+  modalItemText: { fontSize: typography.body.fontSize },
+  closeBtn: { marginTop: space.lg, alignItems: 'center', padding: space.md },
+  usernameContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.control, borderWidth: 1, borderColor: colors.control, position: 'relative' },
   iconRight: { position: 'absolute', right: 10 }
 });

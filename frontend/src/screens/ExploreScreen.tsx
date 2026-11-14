@@ -1,3 +1,4 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import { accountDescription } from '../identity/categories';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { StateView } from '../design/primitives';
@@ -9,7 +10,7 @@ import Image from '../components/MediaImage';
 import React, { useState, useCallback, useRef } from 'react';
 import {
   StyleSheet, View, FlatList, Platform, ActivityIndicator, ScrollView, RefreshControl, Alert, Share } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../design/Icon';
 import {
   Search,
   Sparkles,
@@ -423,7 +424,7 @@ export default function ExploreScreen() {
           source={{ uri: item.profile_image_url ? `${API_URL}${item.profile_image_url}` : 'https://via.placeholder.com/60' }}
           style={styles.businessAvatar}
         />
-        {(item.is_verified_partner) && <View accessible accessibilityRole="image" accessibilityLabel="Verified account"><BadgeCheck size={16} color={colors.accent} strokeWidth={2.4} /></View>}
+        {(item.is_verified_partner) && <View accessible accessibilityRole="image" accessibilityLabel="Verified account"><BadgeCheck size={sizes.metadata} color={colors.accent} strokeWidth={2.4} /></View>}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.businessName} numberOfLines={1}>@{item.username}</Text><AccountCategoryIcon userId={item.id} userType="partner" details={item.partner_details} /></View>
       <Text style={styles.businessMeta} numberOfLines={2}>
@@ -449,7 +450,7 @@ export default function ExploreScreen() {
       activeOpacity={0.9}
       onPress={() => openTopic(item.name)}
     >
-      <Hash size={14} color={colors.accent} />
+      <Hash size={sizes.metadata} color={colors.accent} />
       <Text style={styles.topicName}>{item.name}</Text>
       <Text style={styles.topicCount}>{item.count}</Text>
     </TouchableOpacity>
@@ -463,7 +464,7 @@ export default function ExploreScreen() {
       <View key={item.name} style={styles.topicSearchRow}>
         <View style={styles.topicSearchCopy}>
           <View style={styles.topicSearchTitleRow}>
-            <Hash size={14} color={colors.accent} />
+            <Hash size={sizes.metadata} color={colors.accent} />
             <Text style={styles.searchName}>{item.name}</Text>
           </View>
           <Text style={styles.searchMeta}>{item.count} recent posts using this topic</Text>
@@ -494,7 +495,7 @@ export default function ExploreScreen() {
         onPress={() => openTopic(item.name)}
       >
         <View style={styles.topicFollowBadge}>
-          <Hash size={16} color={colors.accent} />
+          <Hash size={sizes.metadata} color={colors.accent} />
         </View>
         <Text style={styles.topicFollowName}>{item.name}</Text>
         <Text style={styles.topicFollowMeta}>{item.count} posts tagged</Text>
@@ -526,7 +527,7 @@ export default function ExploreScreen() {
         <View style={styles.searchTitleRow}>
           <Text style={styles.searchName}>@{item.username}</Text><AccountCategoryIcon userId={item.id} userType={type === 'businesses' ? 'partner' : 'normal'} details={item.partner_details} />
           {type === 'businesses' && (item.is_verified_partner) && (
-            <View accessible accessibilityRole="image" accessibilityLabel="Verified account"><BadgeCheck size={14} color={colors.accent} strokeWidth={2.4} /></View>
+            <View accessible accessibilityRole="image" accessibilityLabel="Verified account"><BadgeCheck size={sizes.metadata} color={colors.accent} strokeWidth={2.4} /></View>
           )}
         </View>
         <Text style={styles.searchMeta} numberOfLines={1}>
@@ -542,7 +543,7 @@ export default function ExploreScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <View style={styles.searchShell}>
-          <Search size={18} color={colors.muted} />
+          <Search size={sizes.icon} color={colors.muted} />
           <TextInput
             style={styles.searchInput}
             placeholder="People, colleges, places, opportunities"
@@ -562,13 +563,13 @@ export default function ExploreScreen() {
                 handleSearch('');
               }}
             >
-              <Ionicons name="close-circle" size={18} color={colors.muted} />
+              <Ionicons name="close-circle" size={sizes.icon} color={colors.muted} />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Community', { q: query.trim() })} style={{ padding: 16, marginHorizontal: 16, borderRadius: 14, backgroundColor: colors.raised }}><Text style={{ color: colors.link, fontWeight: '800' }}>Campus & local → Discussions, projects, events and offers</Text></TouchableOpacity>
+      <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Community', { q: query.trim() })} style={{ padding: space.gutter, marginHorizontal: space.gutter, borderRadius: radius.media, backgroundColor: colors.raised }}><Text style={{ color: colors.link, fontWeight: '800' }}>Campus & local → Discussions, projects, events and offers</Text></TouchableOpacity>
       {searchError && <StateView title="Could not search" message="Check your connection and try again." retry={() => handleSearch(query)} />}
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -591,25 +592,25 @@ export default function ExploreScreen() {
 
                 <View style={styles.searchHubGrid}>
                   <View style={styles.searchHubItem}>
-                    <Users size={18} color={colors.accent} />
+                    <Users size={sizes.icon} color={colors.accent} />
                     <Text style={styles.searchHubItemText}>People</Text>
                   </View>
                   <View style={styles.searchHubItem}>
-                    <Hash size={18} color={colors.accent} />
+                    <Hash size={sizes.icon} color={colors.accent} />
                     <Text style={styles.searchHubItemText}>Topics</Text>
                   </View>
                   <View style={styles.searchHubItem}>
-                    <GraduationCap size={18} color={colors.accent} />
+                    <GraduationCap size={sizes.icon} color={colors.accent} />
                     <Text style={styles.searchHubItemText}>Colleges</Text>
                   </View>
                   <View style={styles.searchHubItem}>
-                    <Building2 size={18} color={colors.accent} />
+                    <Building2 size={sizes.icon} color={colors.accent} />
                     <Text style={styles.searchHubItemText}>Businesses</Text>
                   </View>
                 </View>
 
                 {overview.topic_catalog.length > 0 && (
-                  <View style={{ marginTop: 16 }}>
+                  <View style={{ marginTop: space.gutter }}>
                     <Text style={styles.searchHubQuickTitle}>Quick topic picks</Text>
                     <FlatList
                       horizontal
@@ -650,7 +651,7 @@ export default function ExploreScreen() {
                     {searchResults.colleges.map((college) => (
                       <View key={college.name} style={styles.collegeRow}>
                         <View style={styles.collegeIconWrap}>
-                          <GraduationCap size={16} color={colors.accent} />
+                          <GraduationCap size={sizes.metadata} color={colors.accent} />
                         </View>
                         <View style={styles.searchBody}>
                           <Text style={styles.searchName}>{college.name}</Text>
@@ -674,7 +675,7 @@ export default function ExploreScreen() {
 
                 {!hasSearchResults && !searchError && (
                   <View style={styles.emptyState}>
-                    <Search size={28} color={colors.muted} />
+                    <Search size={sizes.icon} color={colors.muted} />
                     <Text style={styles.emptyTitle}>No discovery results for that search.</Text>
                     <Text style={styles.emptyText}>Try a username, college, topic, or brand.</Text>
                   </View>
@@ -758,7 +759,7 @@ export default function ExploreScreen() {
                   <Text style={styles.sectionSubtitle}>High-motion posts outside your usual circle.</Text>
                 </View>
                 <View style={styles.sectionTag}>
-                  <Flame size={14} color={colors.accent} />
+                  <Flame size={sizes.metadata} color={colors.accent} />
                   <Text style={styles.sectionTagText}>Trending</Text>
                 </View>
               </View>
@@ -769,7 +770,7 @@ export default function ExploreScreen() {
                 </View>
               ) : trendingPosts.length === 0 ? (
                 <View style={styles.emptyState}>
-                  <Flame size={28} color={colors.muted} />
+                  <Flame size={sizes.icon} color={colors.muted} />
                   <Text style={styles.emptyTitle}>Trending is still warming up.</Text>
                   <Text style={styles.emptyText}>This section fills up as activity picks up.</Text>
                 </View>
@@ -786,7 +787,7 @@ export default function ExploreScreen() {
                   <Text style={styles.sectionSubtitle}>Fresh by time.</Text>
                 </View>
                   <View style={styles.sectionTag}>
-                    <Clock3 size={14} color={colors.accent} />
+                    <Clock3 size={sizes.metadata} color={colors.accent} />
                     <Text style={styles.sectionTagText}>Latest</Text>
                   </View>
                 </View>
@@ -803,58 +804,58 @@ export default function ExploreScreen() {
 
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface },
-  header: { paddingHorizontal: 16, paddingVertical: 8 },
+  header: { paddingHorizontal: space.gutter, paddingVertical: space.sm },
   searchShell: {
     height: 48,
-    borderRadius: 14,
+    borderRadius: radius.media,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.control,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: space.gutter,
   },
-  searchInput: { flex: 1, marginLeft: 10, fontSize: 15, color: colors.text },
-  scrollContent: { paddingBottom: 28 },
+  searchInput: { flex: 1, marginLeft: space.md, fontSize: typography.body.fontSize, color: colors.text },
+  scrollContent: { paddingBottom: space.xl },
 
-  section: { marginTop: 22 },
-  sectionTitle: { fontSize: 20, fontWeight: '700', color: colors.text, marginHorizontal: 16 },
-  sectionSubtitle: { marginTop: 5, marginHorizontal: 16, fontSize: 13, lineHeight: 19, color: colors.muted },
-  subsectionTitle: { fontSize: 17, fontWeight: '800', color: colors.text, marginHorizontal: 16 },
-  subsectionSubtitle: { marginTop: 4, marginHorizontal: 16, marginBottom: 12, fontSize: 13, lineHeight: 19, color: colors.muted },
-  horizontalListPad: { paddingHorizontal: 15 },
+  section: { marginTop: space.lg },
+  sectionTitle: { fontSize: typography.heading.fontSize, fontWeight: '700', color: colors.text, marginHorizontal: space.gutter },
+  sectionSubtitle: { marginTop: space.xs, marginHorizontal: space.gutter, fontSize: typography.caption.fontSize, lineHeight: 19, color: colors.muted },
+  subsectionTitle: { fontSize: typography.section.fontSize, fontWeight: '800', color: colors.text, marginHorizontal: space.gutter },
+  subsectionSubtitle: { marginTop: space.xs, marginHorizontal: space.gutter, marginBottom: space.md, fontSize: typography.caption.fontSize, lineHeight: 19, color: colors.muted },
+  horizontalListPad: { paddingHorizontal: space.gutter },
 
-  userCard: { width: 176, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, marginRight: 12 },
-  userAvatar: { width: 62, height: 62, borderRadius: 999, marginBottom: 10, backgroundColor: colors.raised },
-  userCardName: { fontSize: 13, fontWeight: '800', color: colors.text },
-  userCardMeta: { marginTop: 4, fontSize: 12, color: colors.muted, textAlign: 'center' },
-  cardActionRow: { marginTop: 12, width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  userChip: { backgroundColor: colors.raised, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  userChipText: { color: colors.link, fontSize: 12, fontWeight: '800' },
-  followChip: { backgroundColor: colors.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  followChipText: { color: colors.onAccent, fontSize: 12, fontWeight: '800' },
+  userCard: { width: sizes.discoveryCard, padding: space.md, borderWidth: 1, borderColor: colors.line, borderRadius: radius.control, marginRight: space.md },
+  userAvatar: { width: sizes.avatar.discovery, height: sizes.avatar.discovery, borderRadius: radius.round, marginBottom: space.md, backgroundColor: colors.raised },
+  userCardName: { fontSize: typography.caption.fontSize, fontWeight: '800', color: colors.text },
+  userCardMeta: { marginTop: space.xs, fontSize: typography.caption.fontSize, color: colors.muted, textAlign: 'center' },
+  cardActionRow: { marginTop: space.md, width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  userChip: { backgroundColor: colors.raised, borderRadius: radius.round, paddingHorizontal: space.md, paddingVertical: space.sm },
+  userChipText: { color: colors.link, fontSize: typography.caption.fontSize, fontWeight: '800' },
+  followChip: { backgroundColor: colors.accent, borderRadius: radius.round, paddingHorizontal: space.md, paddingVertical: space.sm },
+  followChipText: { color: colors.onAccent, fontSize: typography.caption.fontSize, fontWeight: '800' },
 
   topicPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 999,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+    borderRadius: radius.round,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    marginRight: 10,
+    marginRight: space.md,
   },
-  topicName: { marginLeft: 6, fontSize: 13, fontWeight: '800', color: colors.text },
-  topicCount: { marginLeft: 8, fontSize: 12, color: colors.muted, fontWeight: '700' },
+  topicName: { marginLeft: space.sm, fontSize: typography.caption.fontSize, fontWeight: '800', color: colors.text },
+  topicCount: { marginLeft: space.sm, fontSize: typography.caption.fontSize, color: colors.muted, fontWeight: '700' },
   topicFollowCard: {
     width: 170,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 12,
-    padding: 14,
-    marginRight: 10,
+    borderRadius: radius.control,
+    padding: space.gutter,
+    marginRight: space.md,
   },
   topicFollowMain: {
     flex: 1,
@@ -862,29 +863,29 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   topicFollowBadge: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: radius.control,
     backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: space.md,
   },
   topicFollowName: {
-    fontSize: 15,
+    fontSize: typography.body.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   topicFollowMeta: {
-    marginTop: 6,
-    fontSize: 12,
+    marginTop: space.sm,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
     minHeight: 18,
   },
   topicFollowButton: {
     alignSelf: 'flex-start',
-    marginTop: 14,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    marginTop: space.gutter,
+    borderRadius: radius.round,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.sm,
     backgroundColor: colors.raised,
   },
   topicFollowButtonActive: {
@@ -892,57 +893,57 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   topicFollowButtonText: {
     color: colors.link,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
   },
   topicFollowButtonTextActive: {
     color: colors.onAccent,
   },
   topicBrowseButton: {
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    borderRadius: radius.round,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.sm,
     backgroundColor: colors.surface,
   },
   topicBrowseButtonText: {
     color: colors.muted,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
   },
 
-  businessCard: { width: 208, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 12, marginRight: 12 },
-  businessHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 },
-  businessAvatar: { width: 52, height: 52, borderRadius: 999, backgroundColor: colors.raised },
-  businessName: { fontSize: 14, fontWeight: '700', color: colors.text },
-  businessMeta: { marginTop: 6, fontSize: 12, lineHeight: 18, color: colors.muted, minHeight: 36 },
-  businessActionRow: { marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  businessTag: { alignSelf: 'flex-start', backgroundColor: colors.raised, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
-  businessTagText: { color: colors.link, fontSize: 12, fontWeight: '800' },
+  businessCard: { width: sizes.businessCard, padding: space.md, borderWidth: 1, borderColor: colors.line, borderRadius: radius.control, marginRight: space.md },
+  businessHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: space.md },
+  businessAvatar: { width: sizes.avatar.discovery, height: sizes.avatar.discovery, borderRadius: radius.round, backgroundColor: colors.raised },
+  businessName: { fontSize: typography.label.fontSize, fontWeight: '700', color: colors.text },
+  businessMeta: { marginTop: space.sm, fontSize: typography.caption.fontSize, lineHeight: typography.caption.lineHeight, color: colors.muted, minHeight: 36 },
+  businessActionRow: { marginTop: space.md, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  businessTag: { alignSelf: 'flex-start', backgroundColor: colors.raised, borderRadius: radius.round, paddingHorizontal: space.md, paddingVertical: space.sm },
+  businessTagText: { color: colors.link, fontSize: typography.caption.fontSize, fontWeight: '800' },
 
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 15,
-    paddingVertical: 12,
+    marginHorizontal: space.gutter,
+    paddingVertical: space.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
-  searchAvatar: { width: 46, height: 46, borderRadius: 999, backgroundColor: colors.raised, marginRight: 12 },
+  searchAvatar: { width: sizes.avatar.feed, height: sizes.avatar.feed, borderRadius: radius.round, backgroundColor: colors.raised, marginRight: space.md },
   searchBody: { flex: 1 },
   searchTitleRow: { flexDirection: 'row', alignItems: 'center' },
-  searchName: { fontSize: 14, fontWeight: '800', color: colors.text, marginRight: 6 },
-  searchMeta: { marginTop: 4, fontSize: 12, color: colors.muted },
+  searchName: { fontSize: typography.label.fontSize, fontWeight: '800', color: colors.text, marginRight: space.sm },
+  searchMeta: { marginTop: space.xs, fontSize: typography.caption.fontSize, color: colors.muted },
   topicSearchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 15,
-    paddingVertical: 12,
+    marginHorizontal: space.gutter,
+    paddingVertical: space.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
   topicSearchCopy: {
     flex: 1,
-    paddingRight: 12,
+    paddingRight: space.md,
   },
   topicSearchTitleRow: {
     flexDirection: 'row',
@@ -951,24 +952,24 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   collegeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 15,
-    paddingVertical: 12,
+    marginHorizontal: space.gutter,
+    paddingVertical: space.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
   collegeIconWrap: {
     width: 46,
     height: 46,
-    borderRadius: 12,
+    borderRadius: radius.control,
     backgroundColor: colors.raised,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: space.md,
   },
 
   feedSectionHeader: {
-    marginHorizontal: 16,
-    marginBottom: 12,
+    marginHorizontal: space.gutter,
+    marginBottom: space.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
@@ -977,67 +978,67 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.raised,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
   },
-  sectionTagText: { marginLeft: 6, fontSize: 12, fontWeight: '800', color: colors.link },
+  sectionTagText: { marginLeft: space.sm, fontSize: typography.caption.fontSize, fontWeight: '800', color: colors.link },
 
-  loadingBlock: { paddingVertical: 30, justifyContent: 'center', alignItems: 'center' },
+  loadingBlock: { paddingVertical: space.xl, justifyContent: 'center', alignItems: 'center' },
   searchHubCard: {
-    marginHorizontal: 15,
-    marginTop: 4,
-    padding: 18,
-    borderRadius: 12,
+    marginHorizontal: space.gutter,
+    marginTop: space.xs,
+    padding: space.gutter,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
   },
-  searchHubTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
-  searchHubText: { marginTop: 6, fontSize: 13, lineHeight: 20, color: colors.muted },
-  searchHubGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 },
+  searchHubTitle: { fontSize: typography.section.fontSize, fontWeight: '700', color: colors.text },
+  searchHubText: { marginTop: space.sm, fontSize: typography.caption.fontSize, lineHeight: typography.label.lineHeight, color: colors.muted },
+  searchHubGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.gutter },
   searchHubItem: {
     width: '48%',
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
+    borderRadius: radius.control,
+    paddingVertical: space.gutter,
+    paddingHorizontal: space.md,
     marginRight: '4%',
-    marginBottom: 10,
+    marginBottom: space.md,
   },
-  searchHubItemText: { marginTop: 10, fontSize: 13, fontWeight: '800', color: colors.text },
-  searchHubQuickTitle: { marginHorizontal: 16, marginBottom: 10, fontSize: 13, fontWeight: '800', color: colors.muted },
+  searchHubItemText: { marginTop: space.md, fontSize: typography.caption.fontSize, fontWeight: '800', color: colors.text },
+  searchHubQuickTitle: { marginHorizontal: space.gutter, marginBottom: space.md, fontSize: typography.caption.fontSize, fontWeight: '800', color: colors.muted },
   emptyState: {
-    marginHorizontal: 15,
-    padding: 24,
-    borderRadius: 12,
+    marginHorizontal: space.gutter,
+    padding: space.lg,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
     alignItems: 'center',
   },
-  emptyTitle: { marginTop: 12, fontSize: 18, fontWeight: '800', color: colors.text, textAlign: 'center' },
-  emptyText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: 'center' },
+  emptyTitle: { marginTop: space.md, fontSize: typography.section.fontSize, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  emptyText: { marginTop: space.sm, fontSize: typography.caption.fontSize, lineHeight: typography.label.lineHeight, color: colors.muted, textAlign: 'center' },
   errorCard: {
-    marginHorizontal: 15,
-    marginTop: 20,
-    padding: 20,
-    borderRadius: 12,
+    marginHorizontal: space.gutter,
+    marginTop: space.lg,
+    padding: space.lg,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
   },
-  errorTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
-  errorText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: colors.muted },
+  errorTitle: { fontSize: typography.section.fontSize, fontWeight: '700', color: colors.text },
+  errorText: { marginTop: space.sm, fontSize: typography.caption.fontSize, lineHeight: typography.label.lineHeight, color: colors.muted },
   retryAction: {
     alignSelf: 'flex-start',
-    marginTop: 14,
+    marginTop: space.gutter,
     backgroundColor: colors.accent,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderRadius: radius.round,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
-  retryActionText: { color: colors.onAccent, fontSize: 12, fontWeight: '800' },
+  retryActionText: { color: colors.onAccent, fontSize: typography.caption.fontSize, fontWeight: '800' },
 });

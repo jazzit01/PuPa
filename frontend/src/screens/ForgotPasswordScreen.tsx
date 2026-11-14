@@ -1,3 +1,5 @@
+import { sizes } from '../design/tokens';
+import { space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
@@ -60,10 +62,10 @@ export default function ForgotPasswordScreen({ navigation }: any) {
   </KeyboardAvoidingView></SafeAreaView>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.surface }, content: { flexGrow: 1, justifyContent: 'center', padding: 28 },
-  brand: { fontSize: 26, fontWeight: '700', color: colors.accent, marginBottom: 20 }, title: { fontSize: 24, fontWeight: '700' },
-  help: { fontSize: 15, lineHeight: 22, color: colors.muted, marginVertical: 18 }, label: { fontSize: 14, fontWeight: '600', marginTop: 12 },
-  input: { borderWidth: 1, borderColor: colors.control, borderRadius: 10, padding: 14, marginVertical: 10, fontSize: 16 },
-  button: { backgroundColor: colors.accent, borderRadius: 10, padding: 16, marginVertical: 8 }, buttonText: { color: colors.onAccent, textAlign: 'center', fontWeight: '700' },
-  link: { color: colors.link, textAlign: 'center', fontWeight: '700', padding: 16 },
+  container: { flex: 1, backgroundColor: colors.surface }, content: { flexGrow: 1, justifyContent: 'center', padding: space.xl },
+  brand: { fontSize: typography.brand.fontSize, fontWeight: '700', color: colors.accent, marginBottom: space.lg }, title: { fontSize: typography.brand.fontSize, fontWeight: '700' },
+  help: { fontSize: typography.body.fontSize, lineHeight: typography.body.lineHeight, color: colors.muted, marginVertical: space.gutter }, label: { fontSize: typography.label.fontSize, fontWeight: '600', marginTop: space.md },
+  input: { borderWidth: 1, borderColor: colors.control, borderRadius: radius.control, padding: space.gutter, marginVertical: space.md, fontSize: typography.body.fontSize },
+  button: { minHeight: sizes.submit, backgroundColor: colors.accent, borderRadius: radius.control, padding: space.gutter, marginVertical: space.sm }, buttonText: { color: colors.onAccent, textAlign: 'center', fontWeight: '700' },
+  link: { color: colors.link, textAlign: 'center', fontWeight: '700', padding: space.gutter },
 });

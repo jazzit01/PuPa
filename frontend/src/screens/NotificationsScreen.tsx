@@ -1,3 +1,4 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import { Avatar } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -5,7 +6,7 @@ import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
 import Image from '../components/MediaImage';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -195,9 +196,9 @@ export default function NotificationsScreen({ navigation }: any) {
         activeOpacity={0.88}
       >
         <View style={styles.avatarWrap}>
-          {item.sender_avatar ? <Image source={{ uri: `${API_URL}${item.sender_avatar}` }} style={styles.avatar} /> : <Avatar name={item.sender_username} size={48} />}
+          {item.sender_avatar ? <Image source={{ uri: `${API_URL}${item.sender_avatar}` }} style={styles.avatar} /> : <Avatar name={item.sender_username} size={sizes.avatar.feed} />}
           <View style={[styles.iconBadge, { backgroundColor: accent.bg }]}>
-            <Ionicons name={accent.icon as any} size={13} color={accent.color} />
+            <Ionicons name={accent.icon as any} size={sizes.metadata} color={accent.color} />
           </View>
         </View>
 
@@ -221,7 +222,7 @@ export default function NotificationsScreen({ navigation }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
+          <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Activity</Text>
         <TouchableOpacity onPress={handleMarkAllRead} style={styles.markAllButton}>
@@ -237,7 +238,7 @@ export default function NotificationsScreen({ navigation }: any) {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.topSection}>
-            {error && <View accessibilityRole="alert" style={{ paddingVertical: 12 }}>
+            {error && <View accessibilityRole="alert" style={{ paddingVertical: space.md }}>
               <Text style={styles.emptyText}>{error}</Text>
               <TouchableOpacity accessibilityLabel="Retry" onPress={() => fetchNotifications('refresh')}><Text style={styles.markAllText}>Retry</Text></TouchableOpacity>
             </View>}
@@ -270,7 +271,7 @@ export default function NotificationsScreen({ navigation }: any) {
             </View>
           ) : error ? null : (
             <View style={styles.emptyState}>
-              <Ionicons name="sparkles-outline" size={40} color={colors.muted} />
+              <Ionicons name="sparkles-outline" size={sizes.illustration} color={colors.muted} />
               <Text style={styles.emptyTitle}>No activity here yet.</Text>
               <Text style={styles.emptyText}>
                 {filter === 'all'
@@ -287,40 +288,40 @@ export default function NotificationsScreen({ navigation }: any) {
 
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, paddingHorizontal: 8, borderBottomWidth: 1, borderColor: colors.line },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: sizes.header, paddingHorizontal: space.sm, borderBottomWidth: 1, borderColor: colors.line },
   headerAction: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: typography.heading.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   markAllButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
   },
   markAllText: {
     color: colors.link,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   listContent: {
-    paddingBottom: 28,
+    paddingBottom: space.xl,
   },
-  topSection: { paddingHorizontal: 16, paddingVertical: 8 },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  filterChip: { paddingHorizontal: 12, borderRadius: 12, alignItems: 'center' },
+  topSection: { paddingHorizontal: space.gutter, paddingVertical: space.sm },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  filterChip: { paddingHorizontal: space.md, borderRadius: radius.control, alignItems: 'center' },
   filterChipActive: {
     backgroundColor: colors.raised,
   },
   filterChipText: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.muted,
   },
@@ -328,27 +329,27 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     color: colors.link,
   },
   sectionHeader: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 8,
+    paddingHorizontal: space.gutter,
+    paddingTop: space.gutter,
+    paddingBottom: space.sm,
   },
   sectionHeaderText: {
-    fontSize: 13,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
     color: colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  card: { padding: 16, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  card: { padding: space.gutter, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   cardUnread: { backgroundColor: colors.raised },
   avatarWrap: {
-    marginRight: 12,
+    marginRight: space.md,
     position: 'relative',
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 999,
+    width: sizes.avatar.feed,
+    height: sizes.avatar.feed,
+    borderRadius: radius.round,
     backgroundColor: colors.raised,
   },
   iconBadge: {
@@ -357,7 +358,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     bottom: -1,
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
@@ -367,8 +368,8 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flex: 1,
   },
   bodyText: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: typography.label.fontSize,
+    lineHeight: typography.label.lineHeight,
     color: colors.text,
   },
   username: {
@@ -376,44 +377,44 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     color: colors.text,
   },
   time: {
-    marginTop: 6,
-    fontSize: 12,
+    marginTop: space.sm,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
     fontWeight: '700',
   },
   preview: {
     width: 46,
     height: 46,
-    borderRadius: 12,
-    marginLeft: 10,
+    borderRadius: radius.control,
+    marginLeft: space.md,
   },
   unreadDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
     backgroundColor: colors.accent,
-    marginLeft: 10,
+    marginLeft: space.md,
   },
   center: {
-    paddingTop: 80,
+    paddingTop: space.xl,
     alignItems: 'center',
   },
   emptyState: {
-    paddingHorizontal: 24,
-    paddingTop: 90,
+    paddingHorizontal: space.lg,
+    paddingTop: space.xl,
     alignItems: 'center',
   },
   emptyTitle: {
-    marginTop: 14,
-    fontSize: 22,
+    marginTop: space.gutter,
+    fontSize: typography.title.fontSize,
     fontWeight: '700',
     color: colors.text,
     textAlign: 'center',
   },
   emptyText: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 21,
+    marginTop: space.sm,
+    fontSize: typography.label.fontSize,
+    lineHeight: typography.body.lineHeight,
     color: colors.muted,
     textAlign: 'center',
   },

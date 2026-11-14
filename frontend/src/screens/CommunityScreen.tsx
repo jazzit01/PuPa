@@ -1,3 +1,5 @@
+import { sizes } from '../design/tokens';
+import { space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { KeyboardScreen } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
@@ -89,7 +91,7 @@ export default function CommunityScreen({ navigation, route }: any) {
       <CatalogChoice label="College" items={catalog.filter((item) => item.kind === 'college')} value={formCollege} onChange={setFormCollege} disabled={!!editing} />
       <CatalogChoice label="Category" items={catalog.filter((item) => item.kind === 'category')} value={category} onChange={setCategory} />
       <CatalogChoice label="Place" items={catalog.filter((item) => item.kind === 'place')} value={place} onChange={setPlace} />
-      {formKind === 'review' && <View style={styles.chips}>{[1, 2, 3, 4, 5].map((value) => <TouchableOpacity accessibilityLabel={`${value} stars`} key={value} onPress={() => setRating(value)} style={[styles.chip, rating === value && styles.selected]}><Text style={{ color: rating === value ? colors.onAccent : colors.link }}>{value} ★</Text></TouchableOpacity>)}</View>}
+      {formKind === 'review' && <View style={[styles.chips, { flexWrap: 'wrap' }]}>{[1, 2, 3, 4, 5].map((value) => <TouchableOpacity accessibilityLabel={`${value} stars`} key={value} onPress={() => setRating(value)} style={[styles.chip, rating === value && styles.selected]}><Text style={{ color: rating === value ? colors.onAccent : colors.link }}>{value} ★</Text></TouchableOpacity>)}</View>}
       {formKind === 'event' && <DateField label="Event starts" value={starts} onChange={setStarts} />}
       {['offer', 'opportunity', 'event'].includes(formKind) && <DateField label="Listing expiry (optional)" value={expires} onChange={setExpires} />}
       <TextInput accessibilityLabel="External HTTPS link" placeholder="External link (https://..., optional)" style={styles.input} autoCapitalize="none" keyboardType="url" value={link} onChangeText={setLink} maxLength={1000} />
@@ -105,14 +107,14 @@ export default function CommunityScreen({ navigation, route }: any) {
       <Text numberOfLines={3} style={styles.body}>{item.body}</Text><View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}><AccountCategoryIcon userId={item.author.id} /><Text style={styles.help}>@{item.author.username}{item.author.is_verified_partner ? ' · Verified' : ''} · {item.reply_count} replies{item.is_expired ? ' · Expired' : item.status === 'closed' ? ' · Closed' : ''}</Text></View>
     </TouchableOpacity>}
     ListEmptyComponent={!loading ? <Text style={styles.empty}>No posts here yet. Start a discussion or try another filter.</Text> : null}
-    ListFooterComponent={<View style={{ padding: 24, paddingBottom: 80 }}>{hasMore && entries.length > 0 && <TouchableOpacity disabled={loading} onPress={() => load(true, Math.min(...entries.map((entry) => entry.id)))}><Text style={styles.link}>Load more</Text></TouchableOpacity>}</View>}
+    ListFooterComponent={<View style={{ padding: space.lg, paddingBottom: 80 }}>{hasMore && entries.length > 0 && <TouchableOpacity disabled={loading} onPress={() => load(true, Math.min(...entries.map((entry) => entry.id)))}><Text style={styles.link}>Load more</Text></TouchableOpacity>}</View>}
   /></KeyboardScreen>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface }, header: { padding: 16 }, title: { fontSize: 22, lineHeight: 28, color: colors.text, fontWeight: '700', marginVertical: 12 },
-  help: { color: colors.muted, lineHeight: 22, marginVertical: 10 }, banner: { padding: 16, backgroundColor: colors.raised, borderRadius: 10, color: colors.text, marginVertical: 14 },
-  heading: { fontSize: 20, fontWeight: '700', color: colors.text, marginVertical: 12 }, chips: { flexDirection: 'row', gap: 8, paddingVertical: 12 }, chip: { padding: 12, borderRadius: 12, backgroundColor: colors.raised }, selected: { backgroundColor: colors.accent },
-  link: { color: colors.link, paddingVertical: 12, fontWeight: '700' }, button: { backgroundColor: colors.accent, padding: 16, borderRadius: 12, marginVertical: 12 }, buttonText: { color: colors.onAccent, fontWeight: '700', textAlign: 'center' },
-  editor: { backgroundColor: colors.surface, padding: 16, borderRadius: 16, marginTop: 12 }, input: { padding: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.control, borderRadius: 10, fontSize: 16, marginTop: 12 },
-  card: { padding: 16, borderBottomWidth: 1, borderColor: colors.line }, kind: { color: colors.link, fontSize: 12, fontWeight: '700' }, body: { fontSize: 16, lineHeight: 24, color: colors.text }, empty: { padding: 32, textAlign: 'center', color: colors.muted },
+  screen: { flex: 1, backgroundColor: colors.surface }, header: { padding: space.gutter }, title: { fontSize: typography.title.fontSize, lineHeight: typography.heading.lineHeight, color: colors.text, fontWeight: '700', marginVertical: space.md },
+  help: { color: colors.muted, lineHeight: typography.body.lineHeight, marginVertical: space.md }, banner: { padding: space.gutter, backgroundColor: colors.raised, borderRadius: radius.control, color: colors.text, marginVertical: space.gutter },
+  heading: { fontSize: typography.heading.fontSize, fontWeight: '700', color: colors.text, marginVertical: space.md }, chips: { flexDirection: 'row', gap: space.sm, paddingVertical: space.md }, chip: { padding: space.md, borderRadius: radius.control, backgroundColor: colors.raised }, selected: { backgroundColor: colors.accent },
+  link: { color: colors.link, paddingVertical: space.md, fontWeight: '700' }, button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.control, marginVertical: space.md }, buttonText: { color: colors.onAccent, fontWeight: '700', textAlign: 'center' },
+  editor: { backgroundColor: colors.surface, padding: space.gutter, borderRadius: radius.media, marginTop: space.md }, input: { padding: space.gutter, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.control, borderRadius: radius.control, fontSize: typography.body.fontSize, marginTop: space.md },
+  card: { padding: space.gutter, borderBottomWidth: 1, borderColor: colors.line }, kind: { color: colors.link, fontSize: typography.caption.fontSize, fontWeight: '700' }, body: { fontSize: typography.body.fontSize, lineHeight: typography.body.lineHeight, color: colors.text }, empty: { padding: space.xl, textAlign: 'center', color: colors.muted },
 });

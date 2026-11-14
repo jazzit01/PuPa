@@ -1,3 +1,4 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TextInput, TouchableOpacity, SafeAreaView } from '../design/primitives';
@@ -6,7 +7,7 @@ import Image from '../components/MediaImage';
 import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, View, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Modal, FlatList } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../context/AuthContext';
@@ -144,7 +145,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
                 </View>
               )}
               <View style={styles.editBadge}>
-                <Ionicons name="camera" size={14} color={colors.onAccent} />
+                <Ionicons name="camera" size={sizes.metadata} color={colors.onAccent} />
               </View>
             </TouchableOpacity>
             <Text style={styles.changePhotoText}>Change Profile Photo</Text>
@@ -170,7 +171,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
                 <View style={styles.rowInput}>
                     <Text style={styles.prefix}>@</Text>
                     <TextInput
-                        style={[styles.input, {flex: 1, paddingLeft: 5}]}
+                        style={[styles.input, {flex: 1, paddingLeft: space.xs}]}
                         value={username}
                         onChangeText={setUsername}
                         placeholder="unique_vibes_only"
@@ -178,8 +179,8 @@ export default function EditProfileScreen({ route, navigation }: any) {
                     />
                     {isCheckingUser ? <ActivityIndicator size="small" color={colors.accent} /> : (
                         username !== existingProfile?.username && (
-                            usernameAvailable ? <Ionicons name="checkmark-circle" size={20} color={colors.success} /> :
-                            <Ionicons name="close-circle" size={20} color={colors.danger} />
+                            usernameAvailable ? <Ionicons name="checkmark-circle" size={sizes.icon} color={colors.success} /> :
+                            <Ionicons name="close-circle" size={sizes.icon} color={colors.danger} />
                         )
                     )}
                 </View>
@@ -204,7 +205,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
                 <Text style={styles.label}>Campus</Text>
                 <TouchableOpacity style={styles.dropdown} onPress={() => setModalVisible(true)}>
                     <Text style={[styles.dropdownText, college === 'Select Campus' && {color: colors.muted}]}>{college}</Text>
-                    <Ionicons name="chevron-down" size={20} color={colors.muted} />
+                    <Ionicons name="chevron-down" size={sizes.icon} color={colors.muted} />
                 </TouchableOpacity>
             </View>
 
@@ -237,7 +238,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
                     renderItem={({item}) => (
                         <TouchableOpacity style={styles.modalItem} onPress={() => { setCollege(item); setModalVisible(false); }}>
                             <Text style={styles.modalItemText}>{item}</Text>
-                            {college === item && <Ionicons name="checkmark" size={20} color={colors.accent} />}
+                            {college === item && <Ionicons name="checkmark" size={sizes.icon} color={colors.accent} />}
                         </TouchableOpacity>
                     )}
                 />
@@ -254,38 +255,38 @@ export default function EditProfileScreen({ route, navigation }: any) {
 
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface, paddingTop: 0 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 15, borderBottomWidth: 1, borderBottomColor: colors.line },
-  title: { fontSize: 17, fontWeight: '700' },
-  cancelText: { fontSize: 16, color: colors.text },
-  saveText: { fontSize: 16, color: colors.link, fontWeight: 'bold' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: space.gutter, borderBottomWidth: 1, borderBottomColor: colors.line },
+  title: { fontSize: typography.section.fontSize, fontWeight: '700' },
+  cancelText: { fontSize: typography.body.fontSize, color: colors.text },
+  saveText: { fontSize: typography.body.fontSize, color: colors.link, fontWeight: 'bold' },
 
-  content: { padding: 20 },
+  content: { padding: space.lg },
 
-  avatarSection: { alignItems: 'center', marginBottom: 25 },
+  avatarSection: { alignItems: 'center', marginBottom: space.lg },
   avatarWrapper: { position: 'relative' },
-  avatar: { width: 100, height: 100, borderRadius: 999 },
-  placeholder: { width: 100, height: 100, borderRadius: 50, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
-  placeholderText: { fontSize: 26, color: colors.link, fontWeight: 'bold' },
-  editBadge: { position: 'absolute', bottom: 0, right: 5, backgroundColor: colors.accent, width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: colors.line },
-  changePhotoText: { color: colors.link, marginTop: 10, fontWeight: '600', fontSize: 13 },
+  avatar: { width: sizes.avatar.profile, height: sizes.avatar.profile, borderRadius: radius.round },
+  placeholder: { width: sizes.avatar.profile, height: sizes.avatar.profile, borderRadius: radius.round, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
+  placeholderText: { fontSize: typography.brand.fontSize, color: colors.link, fontWeight: 'bold' },
+  editBadge: { position: 'absolute', bottom: 0, right: 5, backgroundColor: colors.accent, width: 28, height: 28, borderRadius: radius.media, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: colors.line },
+  changePhotoText: { color: colors.link, marginTop: space.md, fontWeight: '600', fontSize: typography.caption.fontSize },
 
-  form: { marginTop: 10 },
-  inputGroup: { marginBottom: 20 },
-  label: { fontSize: 13, color: colors.muted, fontWeight: '600', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
-  input: { borderBottomWidth: 1, borderBottomColor: colors.control, paddingVertical: 8, fontSize: 16, color: colors.text },
+  form: { marginTop: space.md },
+  inputGroup: { marginBottom: space.lg },
+  label: { fontSize: typography.caption.fontSize, color: colors.muted, fontWeight: '600', marginBottom: space.sm, textTransform: 'uppercase', letterSpacing: 0.5 },
+  input: { borderBottomWidth: 1, borderBottomColor: colors.control, paddingVertical: space.sm, fontSize: typography.body.fontSize, color: colors.text },
   rowInput: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.control },
-  prefix: { fontSize: 16, color: colors.muted, fontWeight: 'bold' },
+  prefix: { fontSize: typography.body.fontSize, color: colors.muted, fontWeight: 'bold' },
 
-  bioInput: { textAlignVertical: 'top', minHeight: 60, backgroundColor: colors.surface, borderRadius: 8, padding: 10, borderBottomWidth: 0, marginTop: 5 },
-  charCount: { alignSelf: 'flex-end', marginTop: 5, color: colors.muted, fontSize: 12 },
+  bioInput: { textAlignVertical: 'top', minHeight: 60, backgroundColor: colors.surface, borderRadius: radius.small, padding: space.md, borderBottomWidth: 0, marginTop: space.xs },
+  charCount: { alignSelf: 'flex-end', marginTop: space.xs, color: colors.muted, fontSize: typography.caption.fontSize },
 
-  dropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
-  dropdownText: { fontSize: 16, color: colors.text },
+  dropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: colors.line },
+  dropdownText: { fontSize: typography.body.fontSize, color: colors.text },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: colors.surface, padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '50%' },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, textAlign: 'center' },
-  modalItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: colors.line },
-  modalItemText: { fontSize: 16, color: colors.text },
-  closeBtn: { marginTop: 20, alignItems: 'center', padding: 10 },
+  modalContent: { backgroundColor: colors.surface, padding: space.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '50%' },
+  modalTitle: { fontSize: typography.section.fontSize, fontWeight: 'bold', marginBottom: space.gutter, textAlign: 'center' },
+  modalItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space.gutter, borderBottomWidth: 1, borderBottomColor: colors.line },
+  modalItemText: { fontSize: typography.body.fontSize, color: colors.text },
+  closeBtn: { marginTop: space.lg, alignItems: 'center', padding: space.md },
 });

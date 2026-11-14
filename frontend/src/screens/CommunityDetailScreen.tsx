@@ -1,3 +1,5 @@
+import { sizes } from '../design/tokens';
+import { space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { KeyboardScreen } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
@@ -71,15 +73,15 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
     renderItem={({ item }) => <View style={styles.card}><View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.author}>@{item.author.username}</Text><AccountCategoryIcon userId={item.author.id} /></View><Text style={styles.body}>{item.body}</Text>
       {(String(item.author.id) === String(userData?.user_id) || own) && <TouchableOpacity disabled={busy} onPress={() => perform(() => axios.delete(`${API_URL}/community/replies/${item.id}`, options))}><Text style={styles.danger}>Remove reply</Text></TouchableOpacity>}
     </View>}
-    ListFooterComponent={<View style={{ padding: 24, paddingBottom: 80 }}>{hasMore && replies.length > 0 && <TouchableOpacity disabled={busy} onPress={async () => {
+    ListFooterComponent={<View style={{ padding: space.lg, paddingBottom: 80 }}>{hasMore && replies.length > 0 && <TouchableOpacity disabled={busy} onPress={async () => {
       setBusy(true); try { const result = await axios.get(`${API_URL}/community/entries/${id}/replies?before_id=${Math.min(...replies.map((reply) => reply.id))}`, options); setReplies((current) => [...current, ...result.data]); setHasMore(result.data.length === 50); }
       catch { Alert.alert('Discussion', 'Could not load older replies.'); } finally { setBusy(false); }
     }}><Text style={styles.link}>Older replies</Text></TouchableOpacity>}</View>}
   /></KeyboardScreen>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface }, header: { padding: 16 }, title: { fontSize: 22, lineHeight: 28, color: colors.text, fontWeight: '700', marginVertical: 12 }, kind: { fontSize: 12, color: colors.link, fontWeight: '700', marginTop: 20 },
-  author: { color: colors.link, fontWeight: '700', marginVertical: 8 }, body: { color: colors.text, fontSize: 17, lineHeight: 26, marginVertical: 10 }, help: { color: colors.muted, lineHeight: 24, marginVertical: 8 }, heading: { fontSize: 22, fontWeight: '700', marginTop: 22 },
-  link: { color: colors.link, paddingVertical: 12, fontWeight: '700' }, danger: { color: colors.danger, paddingVertical: 12 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 22 },
-  input: { padding: 14, minHeight: 90, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.control, borderRadius: 10, marginTop: 16, fontSize: 16 }, button: { backgroundColor: colors.accent, padding: 16, borderRadius: 10, marginVertical: 14 }, buttonText: { color: colors.onAccent, textAlign: 'center', fontWeight: '700' }, card: { padding: 16, borderBottomWidth: 1, borderColor: colors.line },
+  screen: { flex: 1, backgroundColor: colors.surface }, header: { padding: space.gutter }, title: { fontSize: typography.title.fontSize, lineHeight: typography.heading.lineHeight, color: colors.text, fontWeight: '700', marginVertical: space.md }, kind: { fontSize: typography.caption.fontSize, color: colors.link, fontWeight: '700', marginTop: space.lg },
+  author: { color: colors.link, fontWeight: '700', marginVertical: space.sm }, body: { color: colors.text, fontSize: typography.section.fontSize, lineHeight: typography.heading.lineHeight, marginVertical: space.md }, help: { color: colors.muted, lineHeight: typography.body.lineHeight, marginVertical: space.sm }, heading: { fontSize: typography.title.fontSize, fontWeight: '700', marginTop: space.lg },
+  link: { color: colors.link, paddingVertical: space.md, fontWeight: '700' }, danger: { color: colors.danger, paddingVertical: space.md }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
+  input: { padding: space.gutter, minHeight: 90, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.control, borderRadius: radius.control, marginTop: space.gutter, fontSize: typography.body.fontSize }, button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.control, marginVertical: space.gutter }, buttonText: { color: colors.onAccent, textAlign: 'center', fontWeight: '700' }, card: { padding: space.gutter, borderBottomWidth: 1, borderColor: colors.line },
 });

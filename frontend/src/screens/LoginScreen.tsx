@@ -1,3 +1,4 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
@@ -84,7 +85,7 @@ export default function LoginScreen({ navigation }: Props) {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={styles.container}
     >
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 24 }}><View style={styles.formContainer}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: space.lg }}><View style={styles.formContainer}>
         <Text style={styles.logo}>WSON</Text>
         <Text style={styles.subtitle}>Your campus. What's on.</Text>
 
@@ -114,7 +115,7 @@ export default function LoginScreen({ navigation }: Props) {
 
         <TouchableOpacity
           onPress={() => navigation.navigate('ForgotPassword')} // Assuming you have this screen, or remove if not
-          style={{ alignSelf: 'flex-end', marginBottom: 20 }}
+          style={{ alignSelf: 'flex-end', marginBottom: space.lg }}
         >
           <Text style={{ color: colors.link, fontWeight: '600' }}>
             Forgot password?
@@ -130,7 +131,7 @@ export default function LoginScreen({ navigation }: Props) {
         </TouchableOpacity>
 
         {/* Fix: Use navigation.navigate instead of onNavigate */}
-        <TouchableOpacity onPress={() => navigation.navigate('Signup')} style={{ marginTop: 20 }}>
+        <TouchableOpacity onPress={() => navigation.navigate('Signup')} style={{ marginTop: space.lg }}>
           <Text style={styles.footerText}>
             New here? <Text style={{color: colors.link, fontWeight: 'bold'}}>Create an account</Text>
           </Text>
@@ -142,14 +143,14 @@ export default function LoginScreen({ navigation }: Props) {
 }
 
 const createStyles = (colors: Palette) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.surface, justifyContent: 'center', padding: 20 },
-  formContainer: { width: '100%', maxWidth: 400, alignSelf: 'center' },
-  logo: { fontSize: 28, fontWeight: '700', color: colors.accent, marginBottom: 8 },
-  subtitle: { fontSize: 18, lineHeight: 26, color: colors.muted, marginBottom: 32 },
-  inputContainer: { marginBottom: 20 },
-  label: { fontSize: 14, color: colors.text, marginBottom: 8, fontWeight: '600' },
-  input: { backgroundColor: colors.surface, borderRadius: 12, padding: 15, fontSize: 16, borderWidth: 1, borderColor: colors.control },
-  button: { backgroundColor: colors.accent, padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 8 },
-  buttonText: { color: colors.onAccent, fontSize: 16, fontWeight: '600' },
-  footerText: { textAlign: 'center', color: colors.muted, fontSize: 16 },
+  container: { flex: 1, backgroundColor: colors.surface, justifyContent: 'center', padding: space.lg },
+  formContainer: { width: '100%', maxWidth: sizes.formWidth, alignSelf: 'center' },
+  logo: { fontSize: typography.initials.fontSize, fontWeight: '700', color: colors.accent, marginBottom: space.sm },
+  subtitle: { fontSize: typography.section.fontSize, lineHeight: typography.heading.lineHeight, color: colors.muted, marginBottom: space.xl },
+  inputContainer: { marginBottom: space.lg },
+  label: { fontSize: typography.label.fontSize, color: colors.text, marginBottom: space.sm, fontWeight: '600' },
+  input: { backgroundColor: colors.surface, borderRadius: radius.control, padding: space.gutter, fontSize: typography.body.fontSize, borderWidth: 1, borderColor: colors.control },
+  button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.control, alignItems: 'center', marginTop: space.sm },
+  buttonText: { color: colors.onAccent, fontSize: typography.body.fontSize, fontWeight: '600' },
+  footerText: { textAlign: 'center', color: colors.muted, fontSize: typography.body.fontSize },
 });

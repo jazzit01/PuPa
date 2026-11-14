@@ -1,10 +1,11 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import { ScreenHeader } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TouchableOpacity, SafeAreaView } from '../design/primitives';
 import React, { useState } from 'react';
 import { StyleSheet, View, ActivityIndicator, Alert, ScrollView, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { API_URL } from '../config';
 
@@ -73,7 +74,7 @@ export default function SelectPlanScreen({ route, navigation }: any) {
         </TouchableOpacity>
 
         <Text style={styles.secureText}>
-          <Ionicons name="lock-closed" size={12} color={colors.muted} /> No payment required
+          <Ionicons name="lock-closed" size={sizes.metadata} color={colors.muted} /> No payment required
         </Text>
 
       </ScrollView>
@@ -83,16 +84,16 @@ export default function SelectPlanScreen({ route, navigation }: any) {
 
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface, paddingTop: 0 },
-  content: { padding: 20 },
+  content: { padding: space.lg },
 
-  heroSection: { alignItems: 'center', marginBottom: 30 },
-  tagline: { fontSize: 12, fontWeight: 'bold', color: colors.danger, backgroundColor: colors.raised, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, overflow: 'hidden', marginBottom: 10 },
-  title: { fontSize: 26, fontWeight: 'bold', color: colors.text, marginBottom: 5 },
-  subtitle: { fontSize: 15, color: colors.muted, textAlign: 'center', lineHeight: 22, paddingHorizontal: 10 },
+  heroSection: { alignItems: 'center', marginBottom: space.xl },
+  tagline: { fontSize: typography.caption.fontSize, fontWeight: 'bold', color: colors.danger, backgroundColor: colors.raised, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.control, overflow: 'hidden', marginBottom: space.md },
+  title: { fontSize: typography.brand.fontSize, fontWeight: 'bold', color: colors.text, marginBottom: space.xs },
+  subtitle: { fontSize: typography.body.fontSize, color: colors.muted, textAlign: 'center', lineHeight: typography.body.lineHeight, paddingHorizontal: space.md },
 
-  button: { backgroundColor: colors.accent, padding: 16, borderRadius: 12, alignItems: 'center' },
-  buttonText: { color: colors.onAccent, fontSize: 18, fontWeight: 'bold' },
-  buttonSubText: { color: 'rgba(255,255,255,0.8)', fontSize: 12, marginTop: 2 },
+  button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.control, alignItems: 'center' },
+  buttonText: { color: colors.onAccent, fontSize: typography.body.fontSize, fontWeight: 'bold' },
+  buttonSubText: { color: 'rgba(255,255,255,0.8)', fontSize: typography.caption.fontSize, marginTop: 2 },
 
-  secureText: { textAlign: 'center', marginTop: 20, color: colors.muted, fontSize: 12 },
+  secureText: { textAlign: 'center', marginTop: space.lg, color: colors.muted, fontSize: typography.caption.fontSize },
 });

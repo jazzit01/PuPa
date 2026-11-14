@@ -1,3 +1,5 @@
+import { sizes } from '../design/tokens';
+import { space, radius, typography } from '../design/tokens';
 import { KeyboardScreen } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -45,10 +47,10 @@ export default function OnboardingScreen() {
   </ScrollView></KeyboardScreen>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface }, content: { flexGrow: 1, justifyContent: 'center', padding: 28, paddingTop: 16 },
-  brand: { fontSize: 26, letterSpacing: 3, color: colors.accent, fontWeight: '700' }, title: { fontSize: 26, lineHeight: 42, fontWeight: '800', color: colors.text, marginVertical: 24 },
-  help: { fontSize: 16, lineHeight: 25, color: colors.muted, marginBottom: 25 }, label: { fontWeight: '700', fontSize: 16, marginVertical: 12 },
-  input: { fontSize: 16, borderWidth: 1, borderColor: colors.control, padding: 16, borderRadius: 12, backgroundColor: colors.surface },
-  topics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: 16 }, chip: { padding: 12, backgroundColor: colors.raised, borderRadius: 12 }, selected: { backgroundColor: colors.accent },
-  button: { padding: 18, backgroundColor: colors.accent, borderRadius: 12, marginTop: 20 }, buttonText: { color: colors.onAccent, fontWeight: '700', fontSize: 17, textAlign: 'center' }, link: { color: colors.link, textAlign: 'center', padding: 16 },
+  screen: { flex: 1, backgroundColor: colors.surface }, content: { flexGrow: 1, justifyContent: 'center', padding: space.xl, paddingTop: space.gutter },
+  brand: { fontSize: typography.brand.fontSize, letterSpacing: 3, color: colors.accent, fontWeight: '700' }, title: { fontSize: typography.brand.fontSize, lineHeight: 42, fontWeight: '800', color: colors.text, marginVertical: space.lg },
+  help: { fontSize: typography.body.fontSize, lineHeight: typography.body.lineHeight, color: colors.muted, marginBottom: space.lg }, label: { fontWeight: '700', fontSize: typography.body.fontSize, marginVertical: space.md },
+  input: { fontSize: typography.body.fontSize, borderWidth: 1, borderColor: colors.control, padding: space.gutter, borderRadius: radius.control, backgroundColor: colors.surface },
+  topics: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginVertical: space.gutter }, chip: { padding: space.md, backgroundColor: colors.raised, borderRadius: radius.control }, selected: { backgroundColor: colors.accent },
+  button: { minHeight: sizes.submit, padding: space.gutter, backgroundColor: colors.accent, borderRadius: radius.control, marginTop: space.lg }, buttonText: { color: colors.onAccent, fontWeight: '700', fontSize: typography.body.fontSize, textAlign: 'center' }, link: { color: colors.link, textAlign: 'center', padding: space.gutter },
 });

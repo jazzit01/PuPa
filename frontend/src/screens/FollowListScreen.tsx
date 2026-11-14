@@ -1,3 +1,4 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -5,7 +6,7 @@ import { Text, TouchableOpacity, SafeAreaView } from '../design/primitives';
 import Image from '../components/MediaImage';
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, FlatList, ActivityIndicator, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
@@ -57,7 +58,7 @@ export default function FollowListScreen({ route, navigation }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
+          <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.title}>
           {type === 'followers' ? 'Followers' : 'Following'}
@@ -87,14 +88,14 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface, paddingTop: 0 },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    padding: 15, borderBottomWidth: 1, borderBottomColor: colors.line
+    padding: space.gutter, borderBottomWidth: 1, borderBottomColor: colors.line
   },
-  title: { fontSize: 18, fontWeight: 'bold', textTransform: 'capitalize' },
+  title: { fontSize: typography.section.fontSize, fontWeight: 'bold', textTransform: 'capitalize' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 50 },
-  userItem: { flexDirection: 'row', alignItems: 'center', padding: 15, borderBottomWidth: 1, borderBottomColor: colors.line },
-  avatar: { width: 50, height: 50, borderRadius: 999, marginRight: 15, backgroundColor: colors.raised },
+  userItem: { flexDirection: 'row', alignItems: 'center', padding: space.gutter, borderBottomWidth: 1, borderBottomColor: colors.line },
+  avatar: { width: sizes.avatar.feed, height: sizes.avatar.feed, borderRadius: radius.round, marginRight: space.gutter, backgroundColor: colors.raised },
   userInfo: { flex: 1 },
-  username: { fontWeight: 'bold', fontSize: 16 },
-  fullName: { color: colors.muted, fontSize: 14 },
-  emptyText: { color: colors.muted, fontSize: 16 }
+  username: { fontWeight: 'bold', fontSize: typography.body.fontSize },
+  fullName: { color: colors.muted, fontSize: typography.label.fontSize },
+  emptyText: { color: colors.muted, fontSize: typography.body.fontSize }
 });

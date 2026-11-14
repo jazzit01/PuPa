@@ -1,3 +1,4 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import { Skeleton } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -192,7 +193,7 @@ export default function HomeScreen() {
           {/* ACTIVITY ICON (DOT BADGE) */}
           <TouchableOpacity accessibilityRole="button" accessibilityLabel="Activity notifications" style={styles.iconBtn} onPress={handleNotificationPress}>
             <View>
-              <Heart size={26} color={colors.text} strokeWidth={2} />
+              <Heart size={sizes.icon} color={colors.text} strokeWidth={2} />
               {unreadNotif > 0 && <View style={styles.dotBadge} />}
             </View>
           </TouchableOpacity>
@@ -200,7 +201,7 @@ export default function HomeScreen() {
           {/* CHAT ICON (NUMBER BADGE) */}
           <TouchableOpacity accessibilityLabel="Messages" style={styles.iconBtn} onPress={handleInboxPress}>
             <View>
-              <MessageCircle size={26} color={colors.text} strokeWidth={2} />
+              <MessageCircle size={sizes.icon} color={colors.text} strokeWidth={2} />
               {unreadChat > 0 && (
                 <View style={styles.numberBadge}>
                   <Text style={styles.badgeText}>
@@ -214,7 +215,7 @@ export default function HomeScreen() {
       </View>
 
       {loading ? (
-        <View accessibilityLabel="Loading feed" style={{ padding: 16 }}><Skeleton style={{ height: 64 }} /><Skeleton style={{ height: 120 }} /><Skeleton style={{ height: 64 }} /></View>
+        <View accessibilityLabel="Loading feed" style={{ padding: space.gutter }}><Skeleton style={{ height: 64 }} /><Skeleton style={{ height: 120 }} /><Skeleton style={{ height: 64 }} /></View>
       ) : (
         <FlatList data={posts} keyExtractor={post => String(post.id)} contentContainerStyle={styles.feed}
           initialNumToRender={8} maxToRenderPerBatch={8} windowSize={7}
@@ -222,7 +223,7 @@ export default function HomeScreen() {
           ListHeaderComponent={<>
           <TouchableOpacity style={styles.composeCard} onPress={openComposer} activeOpacity={0.9}>
             <View style={styles.composeIconWrap}>
-              <PenSquare size={18} color={colors.accent} />
+              <PenSquare size={sizes.icon} color={colors.accent} />
             </View>
             <View style={styles.composeCopy}>
               <Text style={styles.composeTitle}>What's on your mind?</Text>
@@ -233,7 +234,7 @@ export default function HomeScreen() {
 
           {feedError && <TouchableOpacity onPress={fetchPosts}><Text style={styles.emptyText}>Could not load your feed. Tap to retry.</Text></TouchableOpacity>}
           <View style={styles.feedIntro}>
-            <View style={{ flexDirection: 'row', gap: 24 }}>
+            <View style={{ flexDirection: 'row', gap: space.lg }}>
               {(['for_you', 'following'] as const).map(feed => <TouchableOpacity key={feed} accessibilityRole="tab" accessibilityState={{ selected: mode === feed }} onPress={() => { if (mode !== feed) { generation.current += 1; setLoading(true); setMode(feed); } }}>
                 <Text style={[styles.feedTitle, { color: mode === feed ? colors.link : colors.muted }]}>{feed === 'for_you' ? 'For You' : 'Following'}</Text>
               </TouchableOpacity>)}
@@ -243,7 +244,7 @@ export default function HomeScreen() {
 
           {posts.length === 0 && !feedError && (
             <View style={styles.emptyState}>
-              <Sparkles size={28} color={colors.muted} />
+              <Sparkles size={sizes.icon} color={colors.muted} />
               <Text style={styles.emptyTitle}>Your first conversations start here.</Text>
               <Text style={styles.emptyText}>Find students in Explore, browse campus opportunities above, or introduce yourself with a short post.</Text>
               <TouchableOpacity style={styles.emptyButton} onPress={openComposer}>
@@ -316,7 +317,7 @@ export default function HomeScreen() {
               />
             );
           }}
-          ListFooterComponent={<View style={{ padding: 24, paddingBottom: 100 }}>{loadingMore ? <ActivityIndicator color={colors.accent} /> : hasMore && posts.length > 0 ? <TouchableOpacity onPress={loadMore}><Text style={{ textAlign: 'center', color: colors.link, fontWeight: '700' }}>Load more posts</Text></TouchableOpacity> : null}</View>}
+          ListFooterComponent={<View style={{ padding: space.lg, paddingBottom: space.lg }}>{loadingMore ? <ActivityIndicator color={colors.accent} /> : hasMore && posts.length > 0 ? <TouchableOpacity onPress={loadMore}><Text style={{ textAlign: 'center', color: colors.link, fontWeight: '700' }}>Load more posts</Text></TouchableOpacity> : null}</View>}
         />
       )}
     </SafeAreaView>
@@ -325,21 +326,21 @@ export default function HomeScreen() {
 
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface, paddingTop: 0 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, minHeight: 56, borderBottomWidth: 1, borderColor: colors.line, gap: 8 },
-  brandText: { fontSize: 24, fontWeight: '700', color: colors.accent, letterSpacing: -1 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, minHeight: sizes.header, borderBottomWidth: 1, borderColor: colors.line, gap: space.sm },
+  brandText: { fontSize: typography.brand.fontSize, fontWeight: '700', color: colors.accent, letterSpacing: -1 },
   headerIcons: { flexDirection: 'row', marginLeft: 'auto' },
   iconBtn: { alignItems: 'center' },
-  feed: { flexGrow: 1, backgroundColor: colors.surface, paddingBottom: 24 },
-  composeCard: { padding: 16, borderBottomWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  composeIconWrap: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
+  feed: { flexGrow: 1, backgroundColor: colors.surface, paddingBottom: space.lg },
+  composeCard: { padding: space.gutter, borderBottomWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  composeIconWrap: { width: 40, height: 40, borderRadius: radius.round, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
   composeCopy: { flex: 1 },
-  composeTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
-  feedIntro: { paddingHorizontal: 16, paddingTop: 8, borderBottomWidth: 1, borderColor: colors.line },
-  feedTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
-  emptyState: { marginHorizontal: 14, marginTop: 10, padding: 22, alignItems: 'center', borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  emptyTitle: { marginTop: 12, fontSize: 18, fontWeight: '800', color: colors.text, textAlign: 'center' },
-  emptyText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: 'center' },
-  emptyButton: { marginTop: 16, backgroundColor: colors.accent, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999 },
+  composeTitle: { fontSize: typography.body.fontSize, fontWeight: '800', color: colors.text },
+  feedIntro: { paddingHorizontal: space.gutter, paddingTop: space.sm, borderBottomWidth: 1, borderColor: colors.line },
+  feedTitle: { fontSize: typography.section.fontSize, fontWeight: '700', color: colors.text },
+  emptyState: { marginHorizontal: space.gutter, marginTop: space.md, padding: space.lg, alignItems: 'center', borderRadius: radius.control, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  emptyTitle: { marginTop: space.md, fontSize: typography.section.fontSize, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  emptyText: { marginTop: space.sm, fontSize: typography.caption.fontSize, lineHeight: typography.label.lineHeight, color: colors.muted, textAlign: 'center' },
+  emptyButton: { marginTop: space.gutter, backgroundColor: colors.accent, paddingHorizontal: space.gutter, paddingVertical: space.md, borderRadius: radius.round },
   emptyButtonText: { color: colors.onAccent, fontWeight: '700' },
 
   // [PuPa FIX] NEW BADGE STYLES
@@ -359,14 +360,14 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     top: -5,
     right: -6,
     backgroundColor: colors.badge,
-    borderRadius: 10,
+    borderRadius: radius.control,
     minWidth: 18,
     height: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: space.xs,
     borderWidth: 1.5,
     borderColor: colors.line,
   },
-  badgeText: { color: colors.onAccent, fontSize: 12, fontWeight: 'bold' }
+  badgeText: { color: colors.onAccent, fontSize: typography.caption.fontSize, fontWeight: 'bold' }
 });

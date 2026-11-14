@@ -1,3 +1,5 @@
+import { sizes } from '../design/tokens';
+import { space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TouchableOpacity } from '../design/primitives';
@@ -24,6 +26,6 @@ export default function PostVideo({ uri }: { uri: string }) {
   </> : <TouchableOpacity accessibilityRole="button" accessibilityLabel="Play short video" onPress={() => setPlaying(true)} style={styles.placeholder}><Text style={styles.play}>▶</Text><Text style={styles.caption}>Play video · up to 8 seconds</Text></TouchableOpacity>}</View>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({
-  frame: { marginVertical: 10, backgroundColor: colors.raised, borderRadius: 14, overflow: 'hidden' }, video: { width: '100%', height: 300 },
-  placeholder: { alignItems: 'center', justifyContent: 'center', minHeight: 170, padding: 24 }, play: { fontSize: 26, color: colors.muted }, caption: { color: colors.muted, fontWeight: '600', marginTop: 12 }, close: { color: colors.onAccent, padding: 12, textAlign: 'center' },
+  frame: { marginVertical: space.md, backgroundColor: colors.raised, borderRadius: radius.media, overflow: 'hidden' }, video: { width: '100%', height: sizes.videoHeight },
+  placeholder: { alignItems: 'center', justifyContent: 'center', minHeight: 170, padding: space.lg }, play: { fontSize: typography.brand.fontSize, color: colors.muted }, caption: { color: colors.muted, fontWeight: '600', marginTop: space.md }, close: { color: colors.link, padding: space.md, textAlign: 'center' },
 });

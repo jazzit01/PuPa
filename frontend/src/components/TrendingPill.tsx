@@ -1,3 +1,4 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text } from '../design/primitives';
@@ -99,7 +100,7 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
 
         {!compact && (
           <View style={styles.trailingWrap}>
-            <TrendingUp size={16} color={colors.accent} strokeWidth={2.4} />
+            <TrendingUp size={sizes.metadata} color={colors.accent} strokeWidth={2.4} />
             <Text style={styles.trailingText}>Live</Text>
           </View>
         )}
@@ -111,8 +112,8 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: {
     alignItems: 'center',
-    marginTop: 15,
-    marginBottom: 5,
+    marginTop: space.gutter,
+    marginBottom: space.xs,
     zIndex: 10,
   },
   compactContainer: { flex: 1, minWidth: 0, margin: 0 },
@@ -121,9 +122,9 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+    borderRadius: radius.control,
     borderWidth: 1,
     borderColor: colors.line,
     shadowColor: colors.overlay,
@@ -132,21 +133,21 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     shadowRadius: 10,
     elevation: 0,
   },
-  compactPill: { minWidth: 0, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: colors.raised, borderRadius: 8 },
+  compactPill: { minWidth: 0, paddingHorizontal: space.sm, paddingVertical: space.sm, backgroundColor: colors.raised, borderRadius: radius.small },
   iconWrap: {
     width: 36,
     height: 36,
-    borderRadius: 12,
+    borderRadius: radius.control,
     backgroundColor: colors.raised,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
+    marginRight: space.md,
   },
   compactIconWrap: {
     width: 30,
     height: 30,
-    borderRadius: 15,
-    marginRight: 8,
+    borderRadius: radius.media,
+    marginRight: space.sm,
   },
   liveDot: {
     position: 'absolute',
@@ -161,37 +162,37 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flex: 1,
   },
   eyebrow: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   compactEyebrow: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
   },
   title: {
     marginTop: 2,
-    fontSize: 14,
+    fontSize: typography.label.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   compactTitle: {
     marginTop: 1,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
   },
   trailingWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginLeft: 8,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    marginLeft: space.sm,
   },
   trailingText: {
-    marginLeft: 5,
-    fontSize: 12,
+    marginLeft: space.xs,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.link,
   },

@@ -1,3 +1,4 @@
+import { space, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TouchableOpacity } from '../design/primitives';
@@ -54,12 +55,12 @@ export default function CampusHighlights({ compact = false }: { compact?: boolea
   </View>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({
-  card: { paddingHorizontal: 16, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  heading: { fontSize: 14, fontWeight: '600', color: colors.muted },
-  help: { color: colors.muted, lineHeight: 21, marginVertical: 6 },
-  links: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
-  link: { color: colors.link, paddingVertical: 12, fontWeight: '700' },
-  entry: { borderTopColor: colors.line, borderTopWidth: 1, paddingVertical: 10 },
-  label: { color: colors.link, fontSize: 12, fontWeight: '700', marginBottom: 4 },
-  title: { color: colors.text, fontSize: 16, fontWeight: '600' },
+  card: { paddingHorizontal: space.gutter, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  heading: { fontSize: typography.label.fontSize, fontWeight: '600', color: colors.muted },
+  help: { color: colors.muted, lineHeight: typography.body.lineHeight, marginVertical: space.sm },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: space.gutter },
+  link: { color: colors.link, paddingVertical: space.md, fontWeight: '700' },
+  entry: { borderTopColor: colors.line, borderTopWidth: 1, paddingVertical: space.md },
+  label: { color: colors.link, fontSize: typography.caption.fontSize, fontWeight: '700', marginBottom: space.xs },
+  title: { color: colors.text, fontSize: typography.body.fontSize, fontWeight: '600' },
 });

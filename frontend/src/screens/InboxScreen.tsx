@@ -1,3 +1,4 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -5,7 +6,7 @@ import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primi
 import Image from '../components/MediaImage';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -153,14 +154,14 @@ export default function InboxScreen({ navigation }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
+          <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Messages</Text>
         <TouchableOpacity
-          style={styles.iconButton}
+          accessibilityLabel="Start a conversation" style={styles.iconButton}
           onPress={() => navigation.navigate('HomeTabs', { screen: 'Explore' })}
         >
-          <Ionicons name="create-outline" size={21} color={colors.text} />
+          <Ionicons name="create-outline" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
       </View>
 
@@ -175,7 +176,7 @@ export default function InboxScreen({ navigation }: any) {
             {error && <View accessibilityRole="alert"><Text>Could not update messages.</Text><TouchableOpacity onPress={() => fetchInbox('refresh')}><Text style={{ color: colors.link }}>Retry</Text></TouchableOpacity></View>}
 
             <View style={styles.searchWrap}>
-              <Ionicons name="search" size={18} color={colors.muted} style={styles.searchIcon} />
+              <Ionicons name="search" size={sizes.icon} color={colors.muted} style={styles.searchIcon} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search people or messages"
@@ -217,7 +218,7 @@ export default function InboxScreen({ navigation }: any) {
             </View>
           ) : error ? null : (
             <View style={styles.emptyState}>
-              <Ionicons name="chatbubbles-outline" size={42} color={colors.muted} />
+              <Ionicons name="chatbubbles-outline" size={sizes.illustration} color={colors.muted} />
               <Text style={styles.emptyTitle}>
                 {query.trim() ? 'No matching chats.' : 'No messages yet.'}
               </Text>
@@ -244,95 +245,95 @@ export default function InboxScreen({ navigation }: any) {
 
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, paddingHorizontal: 8, borderBottomWidth: 1, borderColor: colors.line },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: sizes.header, paddingHorizontal: space.sm, borderBottomWidth: 1, borderColor: colors.line },
   iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 18,
+    fontSize: typography.heading.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   listContent: {
-    paddingBottom: 28,
+    paddingBottom: space.xl,
   },
-  topSection: { paddingHorizontal: 16, paddingVertical: 8 },
+  topSection: { paddingHorizontal: space.gutter, paddingVertical: space.sm },
   searchWrap: {
-    marginTop: 14,
-    marginBottom: 14,
+    marginTop: space.gutter,
+    marginBottom: space.gutter,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderRadius: radius.control,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
   searchIcon: {
-    marginRight: 8,
+    marginRight: space.sm,
   },
   searchInput: {
     flex: 1,
-    fontSize: 15,
+    fontSize: typography.body.fontSize,
     color: colors.text,
   },
   sectionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: space.sm,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: typography.section.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   sectionMeta: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
     color: colors.muted,
   },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  filterChip: { paddingHorizontal: 12, borderRadius: 12, alignItems: 'center' },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  filterChip: { paddingHorizontal: space.md, borderRadius: radius.control, alignItems: 'center' },
   filterChipActive: {
     backgroundColor: colors.raised,
   },
   filterChipText: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.muted,
   },
   filterChipTextActive: {
     color: colors.link,
   },
-  threadCard: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderColor: colors.line },
+  threadCard: { flexDirection: 'row', alignItems: 'center', padding: space.gutter, borderBottomWidth: 1, borderColor: colors.line },
   threadCardUnread: {
     borderColor: colors.line,
     backgroundColor: colors.surface,
   },
   avatarWrap: {
-    marginRight: 12,
+    marginRight: space.md,
     position: 'relative',
   },
   avatarImage: {
-    width: 54,
-    height: 54,
-    borderRadius: 999,
+    width: sizes.avatar.feed,
+    height: sizes.avatar.feed,
+    borderRadius: radius.round,
   },
   avatarFallback: {
-    width: 54,
-    height: 54,
-    borderRadius: 999,
+    width: sizes.avatar.feed,
+    height: sizes.avatar.feed,
+    borderRadius: radius.round,
     backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarLetter: {
-    fontSize: 20,
+    fontSize: typography.heading.fontSize,
     fontWeight: '700',
     color: colors.link,
   },
@@ -358,12 +359,12 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   threadBottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: space.sm,
   },
   threadName: {
     flex: 1,
-    marginRight: 10,
-    fontSize: 15,
+    marginRight: space.md,
+    fontSize: typography.body.fontSize,
     fontWeight: '800',
     color: colors.text,
   },
@@ -371,7 +372,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     color: colors.text,
   },
   threadTime: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
     fontWeight: '700',
   },
@@ -380,7 +381,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   threadPreview: {
     flex: 1,
-    fontSize: 13,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
   },
   threadPreviewUnread: {
@@ -388,50 +389,50 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     fontWeight: '700',
   },
   unreadPill: {
-    marginLeft: 10,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
+    marginLeft: space.md,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+    borderRadius: radius.round,
     backgroundColor: colors.raised,
   },
   unreadPillText: {
     color: colors.link,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   center: {
-    paddingTop: 80,
+    paddingTop: space.xl,
     alignItems: 'center',
   },
   emptyState: {
-    paddingHorizontal: 24,
-    paddingTop: 90,
+    paddingHorizontal: space.lg,
+    paddingTop: space.xl,
     alignItems: 'center',
   },
   emptyTitle: {
-    marginTop: 14,
-    fontSize: 22,
+    marginTop: space.gutter,
+    fontSize: typography.title.fontSize,
     fontWeight: '700',
     color: colors.text,
     textAlign: 'center',
   },
   emptyText: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 21,
+    marginTop: space.sm,
+    fontSize: typography.label.fontSize,
+    lineHeight: typography.body.lineHeight,
     color: colors.muted,
     textAlign: 'center',
   },
   emptyButton: {
-    marginTop: 18,
-    borderRadius: 999,
+    marginTop: space.gutter,
+    borderRadius: radius.round,
     backgroundColor: colors.accent,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
   emptyButtonText: {
     color: colors.onAccent,
     fontWeight: '800',
-    fontSize: 13,
+    fontSize: typography.caption.fontSize,
   },
 });

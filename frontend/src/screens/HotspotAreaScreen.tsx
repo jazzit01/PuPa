@@ -1,3 +1,4 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
@@ -243,7 +244,7 @@ export default function HotspotAreaScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} accessibilityLabel="Go back">
-          <ArrowLeft size={20} color={colors.text} />
+          <ArrowLeft size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Area Feed</Text>
         <TouchableOpacity style={styles.refreshBadge} onPress={fetchArea}>
@@ -260,7 +261,7 @@ export default function HotspotAreaScreen() {
           <View style={styles.heroTopRow}>
 
             <View style={styles.moodPill}>
-              <Sparkles size={12} color={colors.accent} />
+              <Sparkles size={sizes.metadata} color={colors.accent} />
               <Text style={styles.moodPillText}>{getAreaMood(area.activity_score)}</Text>
             </View>
           </View>
@@ -270,17 +271,17 @@ export default function HotspotAreaScreen() {
 
           <View style={styles.heroStats}>
             <View style={styles.heroStatCard}>
-              <MapPin size={15} color={colors.accent} />
+              <MapPin size={sizes.metadata} color={colors.accent} />
               <Text style={styles.heroStatValue}>{area.post_count}</Text>
               <Text style={styles.heroStatLabel}>Posts</Text>
             </View>
             <View style={styles.heroStatCard}>
-              <TrendingUp size={15} color={colors.accent} />
+              <TrendingUp size={sizes.metadata} color={colors.accent} />
               <Text style={styles.heroStatValue}>{area.activity_score}</Text>
               <Text style={styles.heroStatLabel}>Momentum</Text>
             </View>
             <View style={styles.heroStatCard}>
-              <Flame size={15} color={colors.accent} />
+              <Flame size={sizes.metadata} color={colors.accent} />
               <Text style={styles.heroStatValue}>{topCreator ? `@${topCreator.username}` : '--'}</Text>
               <Text style={styles.heroStatLabel}>Top voice</Text>
             </View>
@@ -325,33 +326,34 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.xs,
+    minHeight: sizes.header,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
   backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
   },
-  headerTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
+  headerTitle: { fontSize: typography.heading.fontSize, fontWeight: '700', color: colors.text },
   refreshBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
     backgroundColor: colors.raised,
   },
   refreshBadgeText: {
     color: colors.link,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
   },
-  scrollContent: { paddingBottom: 30 },
-  heroCard: { padding: 16, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.line },
+  scrollContent: { paddingBottom: space.xl },
+  heroCard: { padding: space.gutter, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.line },
   heroTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -361,59 +363,59 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
   },
   moodPillText: {
-    marginLeft: 6,
-    fontSize: 12,
+    marginLeft: space.sm,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.text,
   },
-  heroTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700', color: colors.text },
-  heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: colors.muted },
-  heroStats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  heroStatCard: { flex: 1, minWidth: 72, paddingVertical: 8 },
-  heroStatValue: { fontSize: 16, color: colors.text, fontWeight: '600' },
+  heroTitle: { fontSize: typography.title.fontSize, lineHeight: typography.heading.lineHeight, fontWeight: '700', color: colors.text },
+  heroSubtitle: { marginTop: space.sm, fontSize: typography.label.fontSize, lineHeight: typography.body.lineHeight, color: colors.muted },
+  heroStats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
+  heroStatCard: { flex: 1, minWidth: 72, paddingVertical: space.sm },
+  heroStatValue: { fontSize: typography.body.fontSize, color: colors.text, fontWeight: '600' },
   heroStatLabel: {
-    marginTop: 4,
-    fontSize: 12,
+    marginTop: space.xs,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
   },
   stateCard: {
-    marginHorizontal: 15,
-    marginTop: 16,
-    padding: 24,
-    borderRadius: 12,
+    marginHorizontal: space.gutter,
+    marginTop: space.gutter,
+    padding: space.lg,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
     alignItems: 'center',
   },
-  stateTitle: { fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  stateText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: colors.muted, textAlign: 'center' },
+  stateTitle: { fontSize: typography.section.fontSize, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  stateText: { marginTop: space.sm, fontSize: typography.caption.fontSize, lineHeight: typography.label.lineHeight, color: colors.muted, textAlign: 'center' },
   retryButton: {
-    marginTop: 14,
+    marginTop: space.gutter,
     backgroundColor: colors.accent,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderRadius: radius.round,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
   retryButtonText: { color: colors.onAccent, fontWeight: '800' },
   feedIntro: {
-    marginHorizontal: 18,
-    marginTop: 16,
-    marginBottom: 8,
+    marginHorizontal: space.gutter,
+    marginTop: space.gutter,
+    marginBottom: space.sm,
   },
   feedTitle: {
-    fontSize: 18,
+    fontSize: typography.section.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   feedSubtitle: {
-    marginTop: 4,
-    fontSize: 13,
+    marginTop: space.xs,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
   },
 });

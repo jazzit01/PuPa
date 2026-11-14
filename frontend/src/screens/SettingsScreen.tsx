@@ -1,10 +1,11 @@
+import { sizes, space, radius, typography } from '../design/tokens';
 import AppearanceControl from '../design/AppearanceControl';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon as Ionicons } from '../design/Icon';
 import { Lock, LogOut, ShieldCheck, Sparkles, UserRound } from 'lucide-react-native';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -159,7 +160,7 @@ export default function SettingsScreen({ navigation, route }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.navBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
+          <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.navTitle}>Settings</Text>
         <View style={styles.navSpacer} />
@@ -176,13 +177,13 @@ export default function SettingsScreen({ navigation, route }: any) {
             onPress={() => navigation.navigate('EditProfile', { existingProfile: profile })}
           >
             <View style={styles.linkRowLeft}>
-              <UserRound size={18} color={colors.text} />
+              <UserRound size={sizes.icon} color={colors.text} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.rowLabel}>Edit Profile</Text>
                 <Text style={styles.rowHint}>Update your photo, bio, handle, and campus details.</Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            <Ionicons name="chevron-forward" size={sizes.icon} color={colors.muted} />
           </TouchableOpacity>
         </View>
 
@@ -199,7 +200,7 @@ export default function SettingsScreen({ navigation, route }: any) {
             <View style={styles.switchWrap}>
               {savingKey === 'is_private' ? <ActivityIndicator size="small" color={colors.accent} /> : null}
               <Switch
-                accessibilityLabel="Private profile" style={{ minHeight: 48, minWidth: 48 }} value={settings.is_private}
+                accessibilityLabel="Private profile" style={{ minHeight: sizes.control, minWidth: 48 }} value={settings.is_private}
                 onValueChange={(value) => updateSetting('is_private', value)}
                 trackColor={{ false: colors.muted, true: colors.accent }}
                 thumbColor={colors.surface}
@@ -217,7 +218,7 @@ export default function SettingsScreen({ navigation, route }: any) {
             <View style={styles.switchWrap}>
               {savingKey === 'show_college_public' ? <ActivityIndicator size="small" color={colors.accent} /> : null}
               <Switch
-                accessibilityLabel="Show college publicly" style={{ minHeight: 48, minWidth: 48 }} value={settings.show_college_public}
+                accessibilityLabel="Show college publicly" style={{ minHeight: sizes.control, minWidth: 48 }} value={settings.show_college_public}
                 onValueChange={(value) => updateSetting('show_college_public', value)}
                 trackColor={{ false: colors.muted, true: colors.accent }}
                 thumbColor={colors.surface}
@@ -235,7 +236,7 @@ export default function SettingsScreen({ navigation, route }: any) {
             <View style={styles.switchWrap}>
               {savingKey === 'allow_message_requests' ? <ActivityIndicator size="small" color={colors.accent} /> : null}
               <Switch
-                accessibilityLabel="Allow message requests" style={{ minHeight: 48, minWidth: 48 }} value={settings.allow_message_requests}
+                accessibilityLabel="Allow message requests" style={{ minHeight: sizes.control, minWidth: 48 }} value={settings.allow_message_requests}
                 onValueChange={(value) => updateSetting('allow_message_requests', value)}
                 trackColor={{ false: colors.muted, true: colors.accent }}
                 thumbColor={colors.surface}
@@ -247,7 +248,7 @@ export default function SettingsScreen({ navigation, route }: any) {
         <Text style={styles.sectionHeader}>Security</Text>
         <View style={styles.card}>
           <View style={styles.securityHeader}>
-            <Lock size={16} color={colors.text} />
+            <Lock size={sizes.metadata} color={colors.text} />
             <Text style={styles.securityTitle}>Change Password</Text>
           </View>
 
@@ -282,20 +283,20 @@ export default function SettingsScreen({ navigation, route }: any) {
         <View style={styles.card}>
           <TouchableOpacity style={styles.linkRow} onPress={logout}>
             <View style={styles.linkRowLeft}>
-              <LogOut size={18} color={colors.text} />
+              <LogOut size={sizes.icon} color={colors.text} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.rowLabel}>Log Out</Text>
                 <Text style={styles.rowHint}>Sign out from this device and return to login.</Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+            <Ionicons name="chevron-forward" size={sizes.icon} color={colors.muted} />
           </TouchableOpacity>
         </View>
 
         <Text style={styles.sectionHeader}>Danger Zone</Text>
         <View style={[styles.card, styles.dangerCard]}>
           <View style={styles.dangerTop}>
-            <Sparkles size={16} color={colors.danger} />
+            <Sparkles size={sizes.metadata} color={colors.danger} />
             <Text style={styles.dangerTitle}>Delete Account</Text>
           </View>
           <Text style={styles.dangerText}>This permanently removes your profile, posts, and all account data.</Text>
@@ -323,36 +324,37 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.xs,
+    minHeight: sizes.header,
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.raised,
   },
   navTitle: {
-    fontSize: 18,
+    fontSize: typography.heading.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   navSpacer: {
-    width: 40,
+    width: sizes.control,
   },
   content: {
-    padding: 16,
+    padding: space.gutter,
     paddingBottom: 40,
   },
   sectionHeader: {
-    marginBottom: 10,
-    marginLeft: 4,
-    fontSize: 12,
+    marginBottom: space.md,
+    marginLeft: space.xs,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
     color: colors.muted,
     letterSpacing: 0.6,
@@ -360,18 +362,18 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: 12,
+    borderRadius: radius.control,
     borderWidth: 1,
     borderColor: colors.line,
-    marginBottom: 18,
+    marginBottom: space.gutter,
     overflow: 'hidden',
   },
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.gutter,
   },
   linkRowLeft: {
     flexDirection: 'row',
@@ -379,16 +381,16 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flex: 1,
   },
   rowLabel: {
-    fontSize: 15,
+    fontSize: typography.body.fontSize,
     fontWeight: '800',
     color: colors.text,
-    marginLeft: 12,
+    marginLeft: space.md,
   },
   rowHint: {
-    marginTop: 4,
-    marginLeft: 12,
-    fontSize: 12,
-    lineHeight: 18,
+    marginTop: space.xs,
+    marginLeft: space.md,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.caption.lineHeight,
     color: colors.muted,
     maxWidth: 240,
   },
@@ -396,12 +398,12 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.gutter,
   },
   settingCopy: {
     flex: 1,
-    paddingRight: 12,
+    paddingRight: space.md,
   },
   switchWrap: {
     flexDirection: 'row',
@@ -410,44 +412,44 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: colors.raised,
-    marginLeft: 16,
+    marginLeft: space.gutter,
   },
   securityHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingHorizontal: space.gutter,
+    paddingTop: space.gutter,
   },
   securityTitle: {
-    marginLeft: 10,
-    fontSize: 15,
+    marginLeft: space.md,
+    fontSize: typography.body.fontSize,
     fontWeight: '800',
     color: colors.text,
   },
   input: {
-    marginHorizontal: 16,
-    marginTop: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    borderRadius: 16,
+    marginHorizontal: space.gutter,
+    marginTop: space.gutter,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+    borderRadius: radius.media,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.control,
-    fontSize: 15,
+    fontSize: typography.body.fontSize,
     color: colors.text,
   },
   primaryButton: {
-    margin: 16,
-    marginTop: 16,
-    minHeight: 48,
-    borderRadius: 16,
+    margin: space.gutter,
+    marginTop: space.gutter,
+    minHeight: sizes.submit,
+    borderRadius: radius.media,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryButtonText: {
     color: colors.onAccent,
-    fontSize: 14,
+    fontSize: typography.label.fontSize,
     fontWeight: '700',
   },
   dangerCard: {
@@ -456,33 +458,33 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   dangerTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingHorizontal: space.gutter,
+    paddingTop: space.gutter,
   },
   dangerTitle: {
-    marginLeft: 8,
-    fontSize: 15,
+    marginLeft: space.sm,
+    fontSize: typography.body.fontSize,
     fontWeight: '700',
     color: colors.danger,
   },
   dangerText: {
-    marginTop: 8,
-    paddingHorizontal: 16,
-    fontSize: 13,
-    lineHeight: 20,
+    marginTop: space.sm,
+    paddingHorizontal: space.gutter,
+    fontSize: typography.caption.fontSize,
+    lineHeight: typography.label.lineHeight,
     color: colors.danger,
   },
   dangerButton: {
-    margin: 16,
-    minHeight: 46,
-    borderRadius: 16,
+    margin: space.gutter,
+    minHeight: sizes.control,
+    borderRadius: radius.media,
     backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dangerButtonText: {
     color: colors.danger,
-    fontSize: 14,
+    fontSize: typography.label.fontSize,
     fontWeight: '700',
   },
 });

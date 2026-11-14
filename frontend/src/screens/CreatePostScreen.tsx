@@ -1,3 +1,5 @@
+import { composerColumns } from '../design/tokens';
+import { sizes, space, radius, typography } from '../design/tokens';
 import ContentImage from '../components/ContentImage';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
@@ -5,8 +7,8 @@ import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primi
 import Image from '../components/MediaImage';
 import PostVideo from '../components/PostVideo';
 import React, { useState } from 'react';
-import { ScrollView, KeyboardAvoidingView, ActivityIndicator, Alert, Keyboard, Modal, Platform, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ScrollView, KeyboardAvoidingView, ActivityIndicator, Alert, Keyboard, Modal, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Icon as Ionicons } from '../design/Icon';
 import { Camera, Image as ImageIcon, MapPin, SmilePlus, Sparkles } from 'lucide-react-native';
 import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
@@ -19,6 +21,7 @@ import { API_URL } from '../config';
 export default function CreatePostScreen({ navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { fontScale } = useWindowDimensions();
 
   const { userToken } = useAuth();
   const MAX_POST_LENGTH = 280;
@@ -194,7 +197,7 @@ export default function CreatePostScreen({ navigation }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.headerIcon} onPress={() => navigation.goBack()} accessibilityLabel="Go back">
-          <Ionicons name="close" size={24} color={colors.text} />
+          <Ionicons name="close" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
@@ -213,7 +216,7 @@ export default function CreatePostScreen({ navigation }: any) {
 
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ flexGrow: 1, paddingBottom: space.lg }}>
       <View style={styles.composerCard}>
         <View style={styles.composerHeader}>
           <Text style={styles.composerTitle}>Your post</Text>
@@ -233,17 +236,17 @@ export default function CreatePostScreen({ navigation }: any) {
           onFocus={() => setIsEmojiOpen(false)}
         />
 
-        {video && <View style={{ padding: 16 }}><PostVideo uri={video.uri} /><TouchableOpacity onPress={() => setVideo(null)}><Text style={{ color: colors.danger, padding: 12 }}>Remove video</Text></TouchableOpacity></View>}
+        {video && <View style={{ padding: space.gutter }}><PostVideo uri={video.uri} /><TouchableOpacity onPress={() => setVideo(null)}><Text style={{ color: colors.danger, padding: space.md }}>Remove video</Text></TouchableOpacity></View>}
       {image && (
           <View style={styles.previewCard}>
             <ContentImage accessible accessibilityLabel="Selected photo preview" source={{ uri: image }} style={styles.previewImage} />
             <View style={styles.previewOverlay}>
               <View style={styles.previewPill}>
-                <Camera size={13} color={colors.onAccent} />
+                <Camera size={sizes.metadata} color={colors.onAccent} />
                 <Text style={styles.previewPillText}>Photo ready</Text>
               </View>
               <TouchableOpacity style={styles.previewClose} onPress={() => setImage(null)} accessibilityLabel="Remove image">
-                <Ionicons name="close-circle" size={24} color={colors.onAccent} />
+                <Ionicons name="close-circle" size={sizes.icon} color={colors.onAccent} />
               </TouchableOpacity>
             </View>
           </View>
@@ -252,41 +255,44 @@ export default function CreatePostScreen({ navigation }: any) {
         {location && (
           <View style={styles.locationCard}>
             <View style={styles.locationLeft}>
-              <MapPin size={15} color={colors.accent} />
+              <MapPin size={sizes.metadata} color={colors.accent} />
               <Text style={styles.locationText}>{location.name}</Text>
             </View>
-            <TouchableOpacity onPress={() => setLocation(null)}>
-              <Ionicons name="close-circle" size={18} color={colors.muted} />
+            <TouchableOpacity accessibilityLabel="Remove location" onPress={() => setLocation(null)}>
+              <Ionicons name="close-circle" size={sizes.icon} color={colors.muted} />
             </TouchableOpacity>
           </View>
         )}
       </View>
 
       <View style={styles.actionDock}>
-        <TouchableOpacity style={styles.actionButton} onPress={pickVideo} accessibilityRole="button"><Text style={{ color: colors.link, fontWeight: '700' }}>Video · 8s max</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.actionButton} onPress={pickImage}>
+        <TouchableOpacity style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]} onPress={pickVideo} accessibilityLabel="Attach video, maximum eight seconds">
+          <View style={[styles.actionIconWrap, video && styles.actionIconWrapActive]}><Ionicons name="videocam-outline" size={sizes.icon} color={video ? colors.accent : colors.muted} /></View>
+          <Text style={styles.actionLabel}>Video · 8s</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]} onPress={pickImage}>
           <View style={[styles.actionIconWrap, image && styles.actionIconWrapActive]}>
-            <ImageIcon size={18} color={image ? colors.accent : colors.muted} />
+            <ImageIcon size={sizes.icon} color={image ? colors.accent : colors.muted} />
           </View>
           <Text style={styles.actionLabel}>Photo</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionButton} onPress={openLocationPicker}>
+        <TouchableOpacity style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]} onPress={openLocationPicker}>
           <View style={[styles.actionIconWrap, location && styles.actionIconWrapActive]}>
-            {isLocLoading ? <ActivityIndicator size="small" color={colors.accent} /> : <MapPin size={18} color={location ? colors.accent : colors.muted} />}
+            {isLocLoading ? <ActivityIndicator size="small" color={colors.accent} /> : <MapPin size={sizes.icon} color={location ? colors.accent : colors.muted} />}
           </View>
           <Text style={styles.actionLabel}>Spot</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.actionButton}
+          style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]}
           onPress={() => {
             Keyboard.dismiss();
             setIsEmojiOpen(!isEmojiOpen);
           }}
         >
           <View style={[styles.actionIconWrap, isEmojiOpen && styles.actionIconWrapActive]}>
-            <SmilePlus size={18} color={isEmojiOpen ? colors.accent : colors.muted} />
+            <SmilePlus size={sizes.icon} color={isEmojiOpen ? colors.accent : colors.muted} />
           </View>
           <Text style={styles.actionLabel}>Emoji</Text>
         </TouchableOpacity>
@@ -315,7 +321,7 @@ export default function CreatePostScreen({ navigation }: any) {
       )}
 
       <Modal visible={showMapPicker} animationType="slide">
-        <View style={styles.mapContainer}>
+        <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.mapContainer}>
           <View style={styles.mapHeader}>
             <TouchableOpacity onPress={() => setShowMapPicker(false)} style={styles.mapGhostButton}>
               <Text style={styles.mapGhostText}>Cancel</Text>
@@ -334,10 +340,10 @@ export default function CreatePostScreen({ navigation }: any) {
               showsUserLocation
             />
             <View style={styles.centerMarker}>
-              <Ionicons name="location" size={40} color={colors.danger} />
+              <Ionicons name="location" size={sizes.illustration} color={colors.danger} />
             </View>
           </View>
-        </View>
+        </SafeAreaView>
       </Modal>
     </SafeAreaView>
   );
@@ -345,11 +351,11 @@ export default function CreatePostScreen({ navigation }: any) {
 
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, minHeight: 56, gap: 8, borderBottomWidth: 1, borderColor: colors.line },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, minHeight: sizes.header, gap: space.sm, borderBottomWidth: 1, borderColor: colors.line },
   headerIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -358,52 +364,52 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   headerCenter: { flex: 1 },
   headerEyebrow: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  headerTitle: { fontSize: 18, fontWeight: '600', color: colors.text },
-  publishButton: { paddingHorizontal: 16, borderRadius: 12, minHeight: 48, backgroundColor: colors.accent, alignItems: 'center' },
+  headerTitle: { fontSize: typography.heading.fontSize, fontWeight: '600', color: colors.text },
+  publishButton: { paddingHorizontal: space.gutter, borderRadius: radius.control, minHeight: sizes.control, backgroundColor: colors.accent, alignItems: 'center' },
   publishButtonDisabled: {
     backgroundColor: colors.raised,
   },
   publishButtonText: {
     color: colors.onAccent,
     fontWeight: '800',
-    fontSize: 13,
+    fontSize: typography.caption.fontSize,
   },
-  composerCard: { padding: 16, flex: 1 },
+  composerCard: { padding: space.gutter, flex: 1 },
   composerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: space.gutter,
   },
   composerTitle: {
-    fontSize: 16,
+    fontSize: typography.body.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   charCount: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.muted,
   },
   charCountWarn: {
     color: colors.danger,
   },
-  input: { minHeight: 180, fontSize: 18, lineHeight: 28, color: colors.text, paddingVertical: 16, textAlignVertical: 'top' },
+  input: { minHeight: 180, fontSize: typography.section.fontSize, lineHeight: typography.heading.lineHeight, color: colors.text, paddingVertical: space.gutter, textAlignVertical: 'top' },
   previewCard: {
-    marginTop: 18,
-    borderRadius: 12,
+    marginTop: space.gutter,
+    borderRadius: radius.control,
     overflow: 'hidden',
   },
   previewImage: { width: '100%', aspectRatio: 1 },
   previewOverlay: {
     ...StyleSheet.absoluteFillObject,
-    padding: 12,
+    padding: space.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
@@ -412,58 +418,59 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(0,0,0,0.45)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
   },
   previewPillText: {
-    marginLeft: 6,
+    marginLeft: space.sm,
     color: colors.onAccent,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
   },
   previewClose: {
     backgroundColor: 'rgba(0,0,0,0.35)',
-    borderRadius: 16,
+    borderRadius: radius.media,
   },
   locationCard: {
-    marginTop: 14,
+    marginTop: space.gutter,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 12,
+    borderRadius: radius.control,
     backgroundColor: colors.raised,
     borderWidth: 1,
     borderColor: colors.line,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
   locationLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    paddingRight: 10,
+    paddingRight: space.md,
   },
   locationText: {
-    marginLeft: 8,
+    marginLeft: space.sm,
     color: colors.text,
-    fontSize: 13,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   actionDock: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 14,
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    paddingHorizontal: space.gutter,
+    paddingBottom: space.gutter,
   },
   actionButton: {
     alignItems: 'center',
   },
   actionIconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
@@ -472,11 +479,12 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   actionIconWrapActive: {
     backgroundColor: colors.raised,
-    borderColor: colors.line,
+    borderColor: colors.accent,
   },
   actionLabel: {
-    marginTop: 8,
-    fontSize: 12,
+    textAlign: 'center',
+    marginTop: space.sm,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
     fontWeight: '800',
   },
@@ -492,30 +500,30 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    paddingTop: 52,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.gutter,
+    paddingTop: space.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
   mapGhostButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 6,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.sm,
   },
   mapGhostText: {
     color: colors.muted,
-    fontSize: 15,
+    fontSize: typography.body.fontSize,
   },
   mapTitle: {
-    fontSize: 16,
+    fontSize: typography.body.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   mapConfirmButton: {
     backgroundColor: colors.accent,
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    borderRadius: radius.round,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
   mapConfirmText: {
     color: colors.onAccent,

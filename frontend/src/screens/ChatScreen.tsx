@@ -1,10 +1,12 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { sizes, space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
-import { ActivityIndicator, AppState, Alert, Clipboard, FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ActivityIndicator, AppState, Alert, Clipboard, FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
+import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -55,6 +57,8 @@ function formatClock(rawDate: string) {
 export default function ChatScreen({ route, navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
 
   const { otherUserId, otherUsername } = route.params;
   const { userToken, userData } = useAuth();
@@ -446,7 +450,7 @@ export default function ChatScreen({ route, navigation }: any) {
             {isMe && item.localStatus !== 'failed' ? (
               <Ionicons
                 name={item.is_read ? 'checkmark-done' : 'checkmark'}
-                size={14}
+                size={sizes.metadata}
                 color={item.is_read ? colors.accent : 'rgba(255,255,255,0.72)'}
                 style={styles.metaTick}
               />
@@ -469,7 +473,7 @@ export default function ChatScreen({ route, navigation }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction} accessibilityLabel="Go back">
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
+          <Ionicons name="chevron-back" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
@@ -493,7 +497,7 @@ export default function ChatScreen({ route, navigation }: any) {
         </View>
 
         <TouchableOpacity style={styles.headerAction} onPress={() => fetchMessages('refresh')} accessibilityLabel="Refresh messages">
-          <Ionicons name="refresh" size={20} color={colors.text} />
+          <Ionicons name="refresh" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
       </View>
 
@@ -511,7 +515,7 @@ export default function ChatScreen({ route, navigation }: any) {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchMessages('refresh')} />}
             contentContainerStyle={styles.listContent}
             onContentSizeChange={() => { if (scrollOnUpdate.current) flatListRef.current?.scrollToEnd({ animated: true }); }}
-            ListHeaderComponent={hasOlder && messages.length > 0 ? <TouchableOpacity disabled={olderLoading} onPress={loadOlder}><Text style={{ textAlign: 'center', padding: 14, color: colors.link }}>{olderLoading ? 'Loading history...' : 'Load older messages'}</Text></TouchableOpacity> : null}
+            ListHeaderComponent={hasOlder && messages.length > 0 ? <TouchableOpacity disabled={olderLoading} onPress={loadOlder}><Text style={{ textAlign: 'center', padding: space.gutter, color: colors.link }}>{olderLoading ? 'Loading history...' : 'Load older messages'}</Text></TouchableOpacity> : null}
             ListEmptyComponent={
               <View style={styles.emptyState}>
                 <Text style={styles.emptyTitle}>Start the thread.</Text>
@@ -538,7 +542,7 @@ export default function ChatScreen({ route, navigation }: any) {
                   </Text>
                 </View>
                 <TouchableOpacity onPress={() => setReplyingTo(null)} accessibilityLabel="Cancel reply">
-                  <Ionicons name="close-circle" size={22} color={colors.muted} />
+                  <Ionicons name="close-circle" size={sizes.icon} color={colors.muted} />
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -558,7 +562,7 @@ export default function ChatScreen({ route, navigation }: any) {
                 style={[styles.sendButton, !draft.trim() && styles.sendButtonDisabled]}
                 disabled={!draft.trim()}
               >
-                <Ionicons name="send" size={18} color={colors.onAccent} />
+                <Ionicons name="send" size={sizes.icon} color={colors.onAccent} />
               </TouchableOpacity>
             </View>
           </View>
@@ -566,8 +570,9 @@ export default function ChatScreen({ route, navigation }: any) {
       )}
 
       <Modal visible={!!selectedMsg} transparent animationType="slide" onRequestClose={() => setSelectedMsg(null)}>
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setSelectedMsg(null)}>
-          <View style={styles.modalContent}>
+        <View style={styles.modalOverlay}>
+          <TouchableOpacity accessibilityLabel="Dismiss message menu" style={StyleSheet.absoluteFillObject} onPress={() => setSelectedMsg(null)} />
+          <ScrollView accessibilityViewIsModal keyboardShouldPersistTaps="handled" style={[styles.modalContent, { flexGrow: 0, maxHeight: height - insets.top - space.lg, paddingBottom: insets.bottom + space.lg }]}>
             <View style={styles.modalHandle} />
 
             {!!selectedMsg && selectedMsg.localStatus !== 'failed' ? (
@@ -584,14 +589,14 @@ export default function ChatScreen({ route, navigation }: any) {
 
             <TouchableOpacity style={styles.optionRow} onPress={handleReply}>
               <View style={[styles.optionIconWrap, { backgroundColor: colors.raised }]}>
-                <Ionicons name="arrow-undo" size={18} color={colors.accent} />
+                <Ionicons name="arrow-undo" size={sizes.icon} color={colors.accent} />
               </View>
               <Text style={styles.optionText}>Reply</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.optionRow} onPress={handleCopy}>
               <View style={[styles.optionIconWrap, { backgroundColor: colors.raised }]}>
-                <Ionicons name="copy-outline" size={18} color={colors.danger} />
+                <Ionicons name="copy-outline" size={sizes.icon} color={colors.danger} />
               </View>
               <Text style={styles.optionText}>Copy text</Text>
             </TouchableOpacity>
@@ -599,7 +604,7 @@ export default function ChatScreen({ route, navigation }: any) {
             {!!selectedMsg && selectedMsg.localStatus === 'failed' ? (
               <TouchableOpacity style={styles.optionRow} onPress={() => handleRetry(selectedMsg)}>
                 <View style={[styles.optionIconWrap, { backgroundColor: colors.raised }]}>
-                  <Ionicons name="refresh" size={18} color={colors.accent} />
+                  <Ionicons name="refresh" size={sizes.icon} color={colors.accent} />
                 </View>
                 <Text style={styles.optionText}>Retry send</Text>
               </TouchableOpacity>
@@ -607,12 +612,12 @@ export default function ChatScreen({ route, navigation }: any) {
 
             <TouchableOpacity style={styles.optionRow} onPress={handleDelete}>
               <View style={[styles.optionIconWrap, { backgroundColor: colors.raised }]}>
-                <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                <Ionicons name="trash-outline" size={sizes.icon} color={colors.danger} />
               </View>
               <Text style={[styles.optionText, styles.optionDanger]}>Delete for me</Text>
             </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
+          </ScrollView>
+        </View>
       </Modal>
     </SafeAreaView>
   );
@@ -636,15 +641,16 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingBottom: 12,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.xs,
+    minHeight: sizes.header,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
   headerAction: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
@@ -653,58 +659,58 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 12,
+    marginHorizontal: space.md,
   },
   headerAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 999,
+    width: sizes.avatar.header,
+    height: sizes.avatar.header,
+    borderRadius: radius.round,
     backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: space.md,
   },
   headerAvatarText: {
     color: colors.link,
     fontWeight: '700',
-    fontSize: 16,
+    fontSize: typography.body.fontSize,
   },
   headerCopy: {
     flex: 1,
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: typography.body.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   headerSubtitle: {
     marginTop: 3,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
     fontWeight: '700',
   },
   listContent: {
-    paddingHorizontal: 12,
-    paddingVertical: 14,
-    paddingBottom: 20,
+    paddingHorizontal: space.md,
+    paddingVertical: space.gutter,
+    paddingBottom: space.lg,
   },
   dayWrap: {
     alignItems: 'center',
-    marginVertical: 10,
+    marginVertical: space.md,
   },
   dayPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.round,
     backgroundColor: colors.raised,
   },
   dayPillText: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.muted,
   },
   messageRow: {
-    marginBottom: 10,
+    marginBottom: space.md,
   },
   messageRowMe: {
     alignItems: 'flex-end',
@@ -717,9 +723,9 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   messageBubble: {
     maxWidth: '80%',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+    borderRadius: radius.control,
     position: 'relative',
   },
   messageBubbleMe: {
@@ -748,8 +754,8 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.raised,
   },
   replyPreview: {
-    marginBottom: 8,
-    paddingLeft: 10,
+    marginBottom: space.sm,
+    paddingLeft: space.md,
     borderLeftWidth: 3,
     borderLeftColor: 'rgba(255,255,255,0.45)',
   },
@@ -757,18 +763,18 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     borderLeftColor: 'rgba(255,255,255,0.6)',
   },
   replyName: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
     color: colors.text,
     marginBottom: 3,
   },
   replyText: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
   },
   messageText: {
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: typography.body.fontSize,
+    lineHeight: typography.body.lineHeight,
   },
   messageTextMe: {
     color: colors.onAccent,
@@ -780,10 +786,10 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    marginTop: 8,
+    marginTop: space.sm,
   },
   metaText: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
     fontWeight: '700',
   },
@@ -791,11 +797,11 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     color: 'rgba(255,255,255,0.76)',
   },
   metaTick: {
-    marginLeft: 4,
+    marginLeft: space.xs,
   },
   failedText: {
-    marginRight: 8,
-    fontSize: 12,
+    marginRight: space.sm,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.danger,
   },
@@ -803,8 +809,8 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     position: 'absolute',
     bottom: -10,
     backgroundColor: colors.surface,
-    borderRadius: 999,
-    paddingHorizontal: 7,
+    borderRadius: radius.round,
+    paddingHorizontal: space.sm,
     paddingVertical: 3,
     borderWidth: 1,
     borderColor: colors.line,
@@ -816,55 +822,55 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     right: -2,
   },
   reactionText: {
-    fontSize: 14,
+    fontSize: typography.label.fontSize,
   },
   seenText: {
-    marginTop: 6,
-    marginRight: 6,
-    fontSize: 12,
+    marginTop: space.sm,
+    marginRight: space.sm,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
     color: colors.muted,
   },
   emptyState: {
     alignItems: 'center',
-    paddingTop: 70,
-    paddingHorizontal: 18,
+    paddingTop: space.xl,
+    paddingHorizontal: space.gutter,
   },
   emptyTitle: {
-    fontSize: 24,
+    fontSize: typography.brand.fontSize,
     fontWeight: '700',
     color: colors.text,
   },
   emptyText: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 21,
+    marginTop: space.sm,
+    fontSize: typography.label.fontSize,
+    lineHeight: typography.body.lineHeight,
     color: colors.muted,
     textAlign: 'center',
   },
   starterRow: {
-    marginTop: 18,
+    marginTop: space.gutter,
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
   },
   starterChip: {
     backgroundColor: colors.raised,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginHorizontal: 4,
-    marginBottom: 8,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    marginHorizontal: space.xs,
+    marginBottom: space.sm,
   },
   starterText: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     color: colors.text,
     fontWeight: '700',
   },
   footer: {
-    paddingHorizontal: 12,
-    paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 18 : 12,
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
     borderTopWidth: 1,
     borderTopColor: colors.line,
     backgroundColor: colors.surface,
@@ -873,56 +879,56 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 10,
+    borderRadius: radius.control,
+    paddingHorizontal: space.md,
+    paddingVertical: space.md,
+    marginBottom: space.md,
   },
   replyBarAccent: {
     width: 3,
     height: 30,
-    borderRadius: 999,
+    borderRadius: radius.round,
     backgroundColor: colors.accent,
-    marginRight: 10,
+    marginRight: space.md,
   },
   replyBarCopy: {
     flex: 1,
   },
   replyBarLabel: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     color: colors.link,
     fontWeight: '700',
   },
   replyBarText: {
-    marginTop: 4,
-    fontSize: 13,
+    marginTop: space.xs,
+    fontSize: typography.caption.fontSize,
     color: colors.muted,
   },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     backgroundColor: colors.raised,
-    borderRadius: 12,
-    paddingLeft: 16,
-    paddingRight: 8,
-    paddingVertical: 8,
+    borderRadius: radius.control,
+    paddingLeft: space.gutter,
+    paddingRight: space.sm,
+    paddingVertical: space.sm,
   },
   input: {
     flex: 1,
-    fontSize: 16,
+    fontSize: typography.body.fontSize,
     color: colors.text,
     maxHeight: 108,
-    paddingTop: 8,
-    paddingBottom: 8,
+    paddingTop: space.sm,
+    paddingBottom: space.sm,
   },
   sendButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 10,
+    marginLeft: space.md,
   },
   sendButtonDisabled: {
     opacity: 0.45,
@@ -936,55 +942,55 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: space.gutter,
+    paddingTop: space.md,
     paddingBottom: 36,
   },
   modalHandle: {
     width: 42,
     height: 4,
-    borderRadius: 999,
+    borderRadius: radius.round,
     backgroundColor: colors.raised,
     alignSelf: 'center',
-    marginBottom: 18,
+    marginBottom: space.gutter,
   },
   emojiRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: space.lg,
   },
   emojiButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 12,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emojiText: {
-    fontSize: 24,
+    fontSize: typography.brand.fontSize,
   },
   modalTitle: {
-    fontSize: 17,
+    fontSize: typography.section.fontSize,
     fontWeight: '700',
     color: colors.text,
-    marginBottom: 14,
+    marginBottom: space.gutter,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: space.gutter,
   },
   optionIconWrap: {
     width: 42,
     height: 42,
-    borderRadius: 12,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
+    marginRight: space.gutter,
   },
   optionText: {
-    fontSize: 15,
+    fontSize: typography.body.fontSize,
     fontWeight: '800',
     color: colors.text,
   },

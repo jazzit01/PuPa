@@ -100,7 +100,7 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     page.get_by_role('button', name='Publish', exact=True).click()
     expect(page.get_by_role('button', name='Activity notifications', exact=True)).to_be_visible()
     assert any(row['content'] == 'A clear first post' for row in request('/posts/feed?mode=for_you&limit=30', recipient))
-    tab('Explore')
+    tab('Search')
     page.set_viewport_size({'width': 320, 'height': 780})
     search = page.get_by_placeholder('People, colleges, places, opportunities', exact=True)
     search.fill('sender')
@@ -176,7 +176,7 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     back()
     # Home is uncluttered; campus/local remains available from Explore.
     expect(page.get_by_role('button', name='Campus and local highlights', exact=True)).to_have_count(0)
-    tab('Explore')
+    tab('Search')
     page.get_by_role('button', name=re.compile('Campus & local')).click()
     expect(page.get_by_placeholder('Search campus and local posts', exact=True)).to_be_visible()
     fits('Community')

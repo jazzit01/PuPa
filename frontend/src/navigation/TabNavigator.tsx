@@ -12,15 +12,15 @@ export default function TabNavigator() {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   return <Tab.Navigator screenOptions={({ route }) => ({ headerShown: false, tabBarHideOnKeyboard: true, tabBarShowLabel: showNavigationLabels(fontScale),
-    tabBarAccessibilityLabel: route.name, tabBarActiveTintColor: colors.link, tabBarInactiveTintColor: colors.muted,
+    tabBarAccessibilityLabel: route.name === 'Explore' ? 'Search' : route.name, tabBarActiveTintColor: colors.link, tabBarInactiveTintColor: colors.muted,
     tabBarLabelStyle: { fontSize: typography.caption.fontSize, fontWeight: '600' },
     tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, elevation: 0, paddingTop: space.sm, minHeight: sizes.navigation },
     tabBarIcon: ({ color }) => <Ionicons name={icons[route.name]} color={color} size={sizes.icon} />,
   })}>
     <Tab.Screen name="Home" component={HomeScreen} />
-    <Tab.Screen name="Explore" getComponent={() => require('../screens/ExploreScreen').default} />
-    <Tab.Screen name="Create" getComponent={() => require('../screens/CreatePostScreen').default} />
     <Tab.Screen name="Hotspot" getComponent={() => require('../screens/HotspotScreen').default} />
+    <Tab.Screen name="Create" getComponent={() => require('../screens/CreatePostScreen').default} />
+    <Tab.Screen name="Explore" options={{ tabBarLabel: 'Search' }} getComponent={() => require('../screens/ExploreScreen').default} />
     <Tab.Screen name="Profile" getComponent={() => require('../screens/ProfileScreen').default} />
   </Tab.Navigator>;
 }

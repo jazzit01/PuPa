@@ -1,5 +1,12 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AccountMetadataProvider } from './src/identity/AccountCategoryIcon';
+import { SafeAreaView, Text, TouchableOpacity } from './src/design/primitives';
+import { Palette, sizes, space, typography } from './src/design/tokens';
+import { ThemeProvider, useTheme, useStyles } from './src/design/Theme';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { ActivityIndicator, SafeAreaView, Text, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 
@@ -13,24 +20,32 @@ import LoginScreen from './src/screens/LoginScreen';
 const Stack = createStackNavigator();
 
 // --- 2. The Main Stack Logic ---
+function ThemedStatusBar() {
+  const { dark } = useTheme();
+  return <StatusBar style={dark ? 'light' : 'dark'} />;
+}
+
 function AppNavigator() {
+  const { colors, dark } = useTheme();
+  const styles = useStyles(createStyles);
+  const insets = useSafeAreaInsets();
   const { userToken, isLoading, onboardingComplete, connectionMessage, connectionError, retryConnection } = useAuth();
 
   if (isLoading || connectionError) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        {isLoading && <ActivityIndicator size="large" color="#008080" />}
+        {isLoading && <ActivityIndicator size="large" color={colors.accent} />}
         <Text style={styles.loadingBrand}>WSON</Text>
         <Text style={styles.loadingText}>{connectionError || connectionMessage || "Restoring your session…"}</Text>
-        {connectionError && <TouchableOpacity accessibilityRole="button" onPress={retryConnection}><Text style={{ color: '#007367', padding: 20, fontWeight: '700' }}>Retry connection</Text></TouchableOpacity>}
+        {connectionError && <TouchableOpacity accessibilityRole="button" onPress={retryConnection}><Text style={{ color: colors.link, padding: 20, fontWeight: '700' }}>Retry connection</Text></TouchableOpacity>}
       </SafeAreaView>
     );
   }
 
   return (
     <>
-    {connectionMessage && <View pointerEvents="none" style={{ position: 'absolute', bottom: 80, left: 16, right: 16, padding: 14, borderRadius: 12, backgroundColor: '#edf7f2', zIndex: 1000 }}><Text accessibilityLiveRegion="polite">{connectionMessage}</Text></View>}
-    <NavigationContainer>
+    {connectionMessage && <View pointerEvents="none" style={{ position: 'absolute', bottom: insets.bottom + sizes.navigation + space.gutter, left: space.gutter, right: space.gutter, padding: space.gutter, borderRadius: 12, backgroundColor: colors.raised, zIndex: 1000 }}><Text accessibilityLiveRegion="polite">{connectionMessage}</Text></View>}
+    <NavigationContainer theme={{ dark, colors: { primary: colors.accent, background: colors.background, card: colors.surface, text: colors.text, border: colors.line, notification: colors.danger }, fonts: { regular: { fontFamily: 'System', fontWeight: '400' }, medium: { fontFamily: 'System', fontWeight: '500' }, bold: { fontFamily: 'System', fontWeight: '700' }, heavy: { fontFamily: 'System', fontWeight: '800' } } }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {userToken == null ? (
           // AUTH STACK
@@ -47,7 +62,7 @@ function AppNavigator() {
           <>
             {/* The Tabs are the main entry point */}
             <Stack.Screen name="HomeTabs" getComponent={() => require('./src/navigation/TabNavigator').default} />
-            
+
             {/* Other Screens pushed on top */}
             <Stack.Screen name="CreatePost" getComponent={() => require('./src/screens/CreatePostScreen').default} />
             <Stack.Screen name="FollowList" getComponent={() => require('./src/screens/FollowListScreen').default} options={{ headerShown: false }} />
@@ -74,32 +89,32 @@ function AppNavigator() {
 // --- 3. Root App Component ---
 export default function App() {
   return (
-    <AuthProvider>
-      <UnreadProvider>
+    <SafeAreaProvider><ThemeProvider><ThemedStatusBar /><AuthProvider>
+      <AccountMetadataProvider><UnreadProvider>
         <AppNavigator />
-      </UnreadProvider>
-    </AuthProvider>
+      </UnreadProvider></AccountMetadataProvider>
+    </AuthProvider></ThemeProvider></SafeAreaProvider>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) => StyleSheet.create({
   loadingContainer: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: space.gutter,
   },
   loadingBrand: {
-    marginTop: 18,
-    fontSize: 28,
+    marginTop: space.gutter,
+    fontSize: typography.brand.fontSize,
     fontWeight: '900',
-    color: '#008080',
+    color: colors.accent,
     letterSpacing: -0.8,
   },
   loadingText: {
     marginTop: 8,
-    fontSize: 14,
-    color: '#667085',
+    fontSize: typography.label.fontSize,
+    color: colors.muted,
   },
 });

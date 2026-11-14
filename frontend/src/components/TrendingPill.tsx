@@ -1,11 +1,18 @@
+import { sizes, space, radius, typography } from '../design/tokens';
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { Text } from '../design/primitives';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
+import { View, StyleSheet, Animated, Easing } from 'react-native';
 import { GraduationCap, TrendingUp } from 'lucide-react-native';
 import axios from 'axios';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 
 export default function TrendingPill({ compact = false }: { compact?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const { userToken } = useAuth();
   const [collegeName, setCollegeName] = useState<string | null>(null);
   const pulseAnim = useRef(new Animated.Value(0)).current;
@@ -65,8 +72,8 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
   return (
     <View style={[styles.container, compact && styles.compactContainer]}>
       <View style={[styles.pill, compact && styles.compactPill]}>
-        <View style={[styles.iconWrap, compact && styles.compactIconWrap]}>
-          <GraduationCap size={compact ? 16 : 18} color="#008080" strokeWidth={2.4} />
+        {!compact && <View style={[styles.iconWrap, compact && styles.compactIconWrap]}>
+          <GraduationCap size={compact ? 16 : 18} color={colors.accent} strokeWidth={2.4} />
           <Animated.View
             style={[
               styles.liveDot,
@@ -80,20 +87,20 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
               },
             ]}
           />
-        </View>
+        </View>}
 
         <View style={styles.copyWrap}>
-          <Text style={[styles.eyebrow, compact && styles.compactEyebrow]} numberOfLines={1}>
+          {!compact && <Text style={styles.eyebrow} numberOfLines={1}>
             {pillText.eyebrow}
-          </Text>
+          </Text>}
           <Text style={[styles.title, compact && styles.compactTitle]} numberOfLines={1}>
-            {pillText.title}
+            {compact ? collegeName || 'College pulse' : pillText.title}
           </Text>
         </View>
 
         {!compact && (
           <View style={styles.trailingWrap}>
-            <TrendingUp size={16} color="#008080" strokeWidth={2.4} />
+            <TrendingUp size={sizes.metadata} color={colors.accent} strokeWidth={2.4} />
             <Text style={styles.trailingText}>Live</Text>
           </View>
         )}
@@ -102,59 +109,45 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette) => StyleSheet.create({
   container: {
     alignItems: 'center',
-    marginTop: 15,
-    marginBottom: 5,
+    marginTop: space.gutter,
+    marginBottom: space.xs,
     zIndex: 10,
   },
-  compactContainer: {
-    marginTop: 0,
-    marginBottom: 0,
-    flex: 1,
-    marginHorizontal: 10,
-  },
+  compactContainer: { flex: 1, minWidth: 0, margin: 0 },
   pill: {
-    minWidth: 220,
+    minWidth: 0, maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 26,
+    backgroundColor: colors.surface,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
+    borderRadius: radius.control,
     borderWidth: 1,
-    borderColor: '#E0F2F1',
-    shadowColor: '#008080',
+    borderColor: colors.line,
+    shadowColor: colors.overlay,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  compactPill: {
-    minWidth: 0,
-    flex: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: '#F0FDFD',
-    borderColor: '#B2DFDB',
     shadowOpacity: 0,
+    shadowRadius: 10,
     elevation: 0,
   },
+  compactPill: { minWidth: 0, paddingHorizontal: space.sm, paddingVertical: space.sm, backgroundColor: colors.raised, borderRadius: radius.small },
   iconWrap: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: '#EAF7F6',
+    borderRadius: radius.control,
+    backgroundColor: colors.raised,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
+    marginRight: space.md,
   },
   compactIconWrap: {
     width: 30,
     height: 30,
-    borderRadius: 15,
-    marginRight: 8,
+    borderRadius: radius.media,
+    marginRight: space.sm,
   },
   liveDot: {
     position: 'absolute',
@@ -163,44 +156,44 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#FF6B57',
+    backgroundColor: colors.danger,
   },
   copyWrap: {
     flex: 1,
   },
   eyebrow: {
-    fontSize: 11,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
-    color: '#5B7471',
+    color: colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   compactEyebrow: {
-    fontSize: 9,
+    fontSize: typography.caption.fontSize,
   },
   title: {
     marginTop: 2,
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#124240',
+    fontSize: typography.label.fontSize,
+    fontWeight: '700',
+    color: colors.text,
   },
   compactTitle: {
     marginTop: 1,
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
   },
   trailingWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F5FBFB',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginLeft: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    marginLeft: space.sm,
   },
   trailingText: {
-    marginLeft: 5,
-    fontSize: 11,
+    marginLeft: space.xs,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
-    color: '#006A64',
+    color: colors.link,
   },
 });

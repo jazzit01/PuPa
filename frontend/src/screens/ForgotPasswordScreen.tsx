@@ -1,9 +1,17 @@
+import { sizes } from '../design/tokens';
+import { space, radius, typography } from '../design/tokens';
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import axios from 'axios';
 import { API_URL } from '../config';
 
 export default function ForgotPasswordScreen({ navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +43,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
       setMessage(typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Could not reset password. Check the code and try again.');
     } finally { setBusy(false); }
   };
-  return <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+  return <SafeAreaView><KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.brand}>WSON</Text><Text style={styles.title}>Recover your account</Text>
       <Text style={styles.help}>We will email a single-use code. It expires in 15 minutes. Never share it.</Text>
@@ -47,17 +55,17 @@ export default function ForgotPasswordScreen({ navigation }: any) {
         <Text style={styles.label}>Confirm password</Text><TextInput accessibilityLabel="Confirm password" style={styles.input} value={confirm} onChangeText={setConfirm} secureTextEntry autoCapitalize="none" />
         <TouchableOpacity accessibilityRole="button" style={styles.button} disabled={busy} onPress={reset}><Text style={styles.buttonText}>Set new password</Text></TouchableOpacity>
       </>}
-      {busy && <ActivityIndicator color="#008080" />}
+      {busy && <ActivityIndicator color={colors.accent} />}
       <Text accessibilityLiveRegion="polite" style={styles.help}>{message}</Text>
       <TouchableOpacity accessibilityRole="button" onPress={() => navigation.goBack()}><Text style={styles.link}>Back to login</Text></TouchableOpacity>
     </ScrollView>
-  </KeyboardAvoidingView>;
+  </KeyboardAvoidingView></SafeAreaView>;
 }
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' }, content: { flexGrow: 1, justifyContent: 'center', padding: 28 },
-  brand: { fontSize: 34, fontWeight: '900', color: '#008080', marginBottom: 20 }, title: { fontSize: 24, fontWeight: '700' },
-  help: { fontSize: 15, lineHeight: 22, color: '#516466', marginVertical: 18 }, label: { fontSize: 14, fontWeight: '600', marginTop: 12 },
-  input: { borderWidth: 1, borderColor: '#c9d9d7', borderRadius: 10, padding: 14, marginVertical: 10, fontSize: 16 },
-  button: { backgroundColor: '#008080', borderRadius: 10, padding: 16, marginVertical: 8 }, buttonText: { color: '#fff', textAlign: 'center', fontWeight: '700' },
-  link: { color: '#008080', textAlign: 'center', fontWeight: '700', padding: 16 },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface }, content: { flexGrow: 1, justifyContent: 'center', padding: space.xl },
+  brand: { fontSize: typography.brand.fontSize, fontWeight: '700', color: colors.accent, marginBottom: space.lg }, title: { fontSize: typography.brand.fontSize, fontWeight: '700' },
+  help: { fontSize: typography.body.fontSize, lineHeight: typography.body.lineHeight, color: colors.muted, marginVertical: space.gutter }, label: { fontSize: typography.label.fontSize, fontWeight: '600', marginTop: space.md },
+  input: { borderWidth: 1, borderColor: colors.control, borderRadius: radius.control, padding: space.gutter, marginVertical: space.md, fontSize: typography.body.fontSize },
+  button: { minHeight: sizes.submit, backgroundColor: colors.accent, borderRadius: radius.control, padding: space.gutter, marginVertical: space.sm }, buttonText: { color: colors.onAccent, textAlign: 'center', fontWeight: '700' },
+  link: { color: colors.link, textAlign: 'center', fontWeight: '700', padding: space.gutter },
 });

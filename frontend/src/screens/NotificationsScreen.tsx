@@ -1,17 +1,12 @@
+import { sizes, space, radius, typography } from '../design/tokens';
+import { Avatar } from '../design/primitives';
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
 import Image from '../components/MediaImage';
-import React, { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Platform,
-  RefreshControl,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -42,54 +37,75 @@ function getSectionLabel(rawDate: string) {
 }
 
 export default function NotificationsScreen({ navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const { userToken } = useAuth();
   const { refreshUnread } = useUnread();
 
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const requestVersion = useRef(0);
+  const currentToken = useRef(userToken);
+  currentToken.current = userToken;
   const [filter, setFilter] = useState<ActivityFilter>('all');
 
   const fetchNotifications = useCallback(async (mode: 'initial' | 'refresh' = 'initial') => {
+    const version = ++requestVersion.current;
+    setError(null);
     if (mode === 'initial') setLoading(true);
     if (mode === 'refresh') setRefreshing(true);
 
     try {
-      const response = await axios.get(`${API_URL}/notifications`, {
+      const response = await axios.get(`${API_URL}/notifications/`, {
         headers: { Authorization: `Bearer ${userToken}` },
+        timeout: 15000,
       });
-      setNotifications(response.data || []);
+      if (version === requestVersion.current && currentToken.current === userToken) {
+        setNotifications(response.data || []);
+        refreshUnread();
+      }
     } catch (error) {
-      console.log('Notifications error');
+      if (version === requestVersion.current && currentToken.current === userToken) {
+        setError('Could not load activity. Please try again.');
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (version === requestVersion.current && currentToken.current === userToken) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [userToken]);
+  }, [userToken, refreshUnread]);
 
   useFocusEffect(
     useCallback(() => {
+      setNotifications([]);
       fetchNotifications('initial');
+      return () => { requestVersion.current += 1; };
     }, [fetchNotifications])
   );
 
   const handleOpenNotification = async (item: any) => {
     if (!item.is_read) {
-      setNotifications((prev) =>
-        prev.map((entry) => (entry.id === item.id ? { ...entry, is_read: true } : entry))
-      );
       try {
         await axios.post(
           `${API_URL}/notifications/${item.id}/read`,
           {},
-          { headers: { Authorization: `Bearer ${userToken}` } }
+          { headers: { Authorization: `Bearer ${userToken}` }, timeout: 15000 }
         );
+        if (currentToken.current === userToken) {
+          setNotifications((prev) => prev.map((entry) =>
+            entry.id === item.id ? { ...entry, is_read: true } : entry));
+          refreshUnread();
+        }
       } catch (error) {
-        console.log('Mark single notification read failed');
+        if (currentToken.current === userToken) setError('Could not mark activity as read. Please try again.');
       }
-      refreshUnread();
     }
 
+    if (currentToken.current !== userToken) return;
     if (item.type === 'follow_request') { navigation.navigate('Safety'); return; }
     if (item.entry_id) { navigation.navigate('CommunityDetail', { entryId: item.entry_id }); return; }
     if (item.post_id) {
@@ -106,12 +122,15 @@ export default function NotificationsScreen({ navigation }: any) {
       await axios.post(
         `${API_URL}/notifications/mark_all_read`,
         {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
+        { headers: { Authorization: `Bearer ${userToken}` }, timeout: 15000 }
       );
-      setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
-      refreshUnread();
+      if (currentToken.current === userToken) {
+        setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
+        setError(null);
+        refreshUnread();
+      }
     } catch (error) {
-      console.log('Mark all read error');
+      if (currentToken.current === userToken) setError('Could not mark activity as read. Please try again.');
     }
   };
 
@@ -145,10 +164,10 @@ export default function NotificationsScreen({ navigation }: any) {
   );
 
   const getAccent = (type: string) => {
-    if (type === 'like') return { bg: '#FFF1F5', icon: 'heart', color: '#E91E63' };
-    if (type === 'comment' || type === 'community_reply') return { bg: '#EAF7F6', icon: 'chatbubble', color: '#008080' };
-    if (type === 'follow' || type === 'follow_request') return { bg: '#EEF4FF', icon: 'person-add', color: '#2477FF' };
-    return { bg: '#F5F7F7', icon: 'notifications', color: '#66787A' };
+    if (type === 'like') return { bg: colors.raised, icon: 'heart', color: colors.reaction };
+    if (type === 'comment' || type === 'community_reply') return { bg: colors.muted, icon: 'chatbubble', color: colors.link };
+    if (type === 'follow' || type === 'follow_request') return { bg: colors.muted, icon: 'person-add', color: colors.link };
+    return { bg: colors.onAccent, icon: 'notifications', color: colors.muted };
   };
 
   const getMessage = (item: any) => {
@@ -177,14 +196,9 @@ export default function NotificationsScreen({ navigation }: any) {
         activeOpacity={0.88}
       >
         <View style={styles.avatarWrap}>
-          <Image
-            source={{
-              uri: item.sender_avatar ? `${API_URL}${item.sender_avatar}` : 'https://via.placeholder.com/50',
-            }}
-            style={styles.avatar}
-          />
+          {item.sender_avatar ? <Image source={{ uri: `${API_URL}${item.sender_avatar}` }} style={styles.avatar} /> : <Avatar name={item.sender_username} size={sizes.avatar.feed} />}
           <View style={[styles.iconBadge, { backgroundColor: accent.bg }]}>
-            <Ionicons name={accent.icon as any} size={13} color={accent.color} />
+            <Ionicons name={accent.icon as any} size={sizes.metadata} color={accent.color} />
           </View>
         </View>
 
@@ -207,8 +221,8 @@ export default function NotificationsScreen({ navigation }: any) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction}>
-          <Ionicons name="arrow-back" size={22} color="#223131" />
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerAction} accessibilityLabel="Go back">
+          <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Activity</Text>
         <TouchableOpacity onPress={handleMarkAllRead} style={styles.markAllButton}>
@@ -224,23 +238,10 @@ export default function NotificationsScreen({ navigation }: any) {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.topSection}>
-            <View style={styles.heroCard}>
-              <View style={styles.heroBadge}>
-                <Text style={styles.heroBadgeText}>Activity</Text>
-              </View>
-              <Text style={styles.heroTitle}>Everything that moved around you.</Text>
-              <Text style={styles.heroSubtitle}>Likes, follows, comments, and the signals worth checking first.</Text>
-              <View style={styles.heroStats}>
-                <View style={styles.heroStatCard}>
-                  <Text style={styles.heroStatValue}>{notifications.length}</Text>
-                  <Text style={styles.heroStatLabel}>Total</Text>
-                </View>
-                <View style={styles.heroStatCard}>
-                  <Text style={styles.heroStatValue}>{unreadCount}</Text>
-                  <Text style={styles.heroStatLabel}>Unread</Text>
-                </View>
-              </View>
-            </View>
+            {error && <View accessibilityRole="alert" style={{ paddingVertical: space.md }}>
+              <Text style={styles.emptyText}>{error}</Text>
+              <TouchableOpacity accessibilityLabel="Retry" onPress={() => fetchNotifications('refresh')}><Text style={styles.markAllText}>Retry</Text></TouchableOpacity>
+            </View>}
 
             <View style={styles.filterRow}>
               {[
@@ -264,13 +265,13 @@ export default function NotificationsScreen({ navigation }: any) {
           </View>
         }
         ListEmptyComponent={
-          loading ? (
+          loading || refreshing ? (
             <View style={styles.center}>
-              <ActivityIndicator size="large" color="#008080" />
+              <ActivityIndicator size="large" color={colors.accent} />
             </View>
-          ) : (
+          ) : error ? null : (
             <View style={styles.emptyState}>
-              <Ionicons name="sparkles-outline" size={40} color="#A7B1B2" />
+              <Ionicons name="sparkles-outline" size={sizes.illustration} color={colors.muted} />
               <Text style={styles.emptyTitle}>No activity here yet.</Text>
               <Text style={styles.emptyText}>
                 {filter === 'all'
@@ -285,166 +286,71 @@ export default function NotificationsScreen({ navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    paddingTop: Platform.OS === 'android' ? 34 : 0,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#EDF0F0',
-  },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: sizes.header, paddingHorizontal: space.sm, borderBottomWidth: 1, borderColor: colors.line },
   headerAction: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F5F8F8',
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#172323',
+    fontSize: typography.heading.fontSize,
+    fontWeight: '700',
+    color: colors.text,
   },
   markAllButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
   },
   markAllText: {
-    color: '#008080',
-    fontSize: 12,
-    fontWeight: '900',
+    color: colors.link,
+    fontSize: typography.caption.fontSize,
+    fontWeight: '700',
   },
   listContent: {
-    paddingBottom: 28,
+    paddingBottom: space.xl,
   },
-  topSection: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-  },
-  heroCard: {
-    padding: 18,
-    borderRadius: 26,
-    backgroundColor: '#FCFCFC',
-    borderWidth: 1,
-    borderColor: '#ECEEEE',
-  },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#F0FBFB',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  heroBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#006A64',
-  },
-  heroTitle: {
-    marginTop: 12,
-    fontSize: 26,
-    lineHeight: 30,
-    fontWeight: '900',
-    color: '#152222',
-  },
-  heroSubtitle: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#677779',
-  },
-  heroStats: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-  },
-  heroStatCard: {
-    flex: 1,
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#EEF1F1',
-  },
-  heroStatValue: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#172323',
-  },
-  heroStatLabel: {
-    marginTop: 4,
-    fontSize: 12,
-    color: '#6F8082',
-  },
-  filterRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginTop: 14,
-    marginBottom: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#F4F7F7',
-    marginRight: 8,
-    marginBottom: 8,
-  },
+  topSection: { paddingHorizontal: space.gutter, paddingVertical: space.sm },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  filterChip: { paddingHorizontal: space.md, borderRadius: radius.control, alignItems: 'center' },
   filterChipActive: {
-    backgroundColor: '#DFF6F2',
+    backgroundColor: colors.raised,
   },
   filterChipText: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
-    color: '#6B7C7D',
+    color: colors.muted,
   },
   filterChipTextActive: {
-    color: '#006A64',
+    color: colors.link,
   },
   sectionHeader: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 8,
+    paddingHorizontal: space.gutter,
+    paddingTop: space.gutter,
+    paddingBottom: space.sm,
   },
   sectionHeaderText: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#6D7C7D',
+    fontSize: typography.caption.fontSize,
+    fontWeight: '700',
+    color: colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  card: {
-    marginHorizontal: 16,
-    marginBottom: 10,
-    padding: 14,
-    borderRadius: 22,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#EEF1F1',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  cardUnread: {
-    backgroundColor: '#FBFEFE',
-    borderColor: '#D4EFEB',
-  },
+  card: { padding: space.gutter, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  cardUnread: { backgroundColor: colors.raised },
   avatarWrap: {
-    marginRight: 12,
+    marginRight: space.md,
     position: 'relative',
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#EEF1F1',
+    width: sizes.avatar.feed,
+    height: sizes.avatar.feed,
+    borderRadius: radius.round,
+    backgroundColor: colors.raised,
   },
   iconBadge: {
     position: 'absolute',
@@ -452,64 +358,64 @@ const styles = StyleSheet.create({
     bottom: -1,
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: colors.line,
   },
   content: {
     flex: 1,
   },
   bodyText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#304445',
+    fontSize: typography.label.fontSize,
+    lineHeight: typography.label.lineHeight,
+    color: colors.text,
   },
   username: {
-    fontWeight: '900',
-    color: '#172323',
+    fontWeight: '700',
+    color: colors.text,
   },
   time: {
-    marginTop: 6,
-    fontSize: 12,
-    color: '#7C8C8E',
+    marginTop: space.sm,
+    fontSize: typography.caption.fontSize,
+    color: colors.muted,
     fontWeight: '700',
   },
   preview: {
     width: 46,
     height: 46,
-    borderRadius: 12,
-    marginLeft: 10,
+    borderRadius: radius.control,
+    marginLeft: space.md,
   },
   unreadDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#008080',
-    marginLeft: 10,
+    backgroundColor: colors.accent,
+    marginLeft: space.md,
   },
   center: {
-    paddingTop: 80,
+    paddingTop: space.xl,
     alignItems: 'center',
   },
   emptyState: {
-    paddingHorizontal: 24,
-    paddingTop: 90,
+    paddingHorizontal: space.lg,
+    paddingTop: space.xl,
     alignItems: 'center',
   },
   emptyTitle: {
-    marginTop: 14,
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#172323',
+    marginTop: space.gutter,
+    fontSize: typography.title.fontSize,
+    fontWeight: '700',
+    color: colors.text,
     textAlign: 'center',
   },
   emptyText: {
-    marginTop: 8,
-    fontSize: 14,
-    lineHeight: 21,
-    color: '#6E7F80',
+    marginTop: space.sm,
+    fontSize: typography.label.fontSize,
+    lineHeight: typography.body.lineHeight,
+    color: colors.muted,
     textAlign: 'center',
   },
 });

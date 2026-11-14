@@ -1,12 +1,20 @@
+import { space, typography } from '../design/tokens';
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { Text, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import axios from 'axios';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { CommunityEntry } from '../types/community';
 type Highlights = { college_name: string | null; discussions: CommunityEntry[]; useful: CommunityEntry[] };
-export default function CampusHighlights() {
+export default function CampusHighlights({ compact = false }: { compact?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
+  const [expanded, setExpanded] = useState(!compact);
   const { userToken } = useAuth();
   const navigation = useNavigation<any>();
   const [data, setData] = useState<Highlights | null>(null);
@@ -29,10 +37,11 @@ export default function CampusHighlights() {
     ['Saved', () => navigation.navigate('Community', { savedOnly: true })],
   ];
   return <View style={styles.card}>
-    <Text style={styles.heading}>{data?.college_name || 'Campus & local'}</Text>
+    <TouchableOpacity accessibilityLabel="Campus and local highlights" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)}><Text style={styles.heading}>{data?.college_name || 'Campus & local'} {expanded ? '−' : '+'}</Text></TouchableOpacity>
+    {expanded && <>
     <Text style={styles.help}>Recent conversations and useful things to explore.</Text>
     <View style={styles.links}>{links.map(([label, onPress]) => <TouchableOpacity key={label} accessibilityRole="button" onPress={onPress}><Text style={styles.link}>{label}</Text></TouchableOpacity>)}</View>
-    {loading ? <ActivityIndicator color="#007367" /> : error ? <TouchableOpacity onPress={() => setRetry(value => value + 1)}><Text style={styles.link}>Could not load highlights · Retry</Text></TouchableOpacity> : <>
+    {loading ? <ActivityIndicator color={colors.accent} /> : error ? <TouchableOpacity onPress={() => setRetry(value => value + 1)}><Text style={styles.link}>Could not load highlights · Retry</Text></TouchableOpacity> : <>
       {!!data?.discussions.length && <Text style={styles.label}>Recent campus conversations</Text>}
       {[...(data?.discussions || []), ...(data?.useful || [])].map(entry => <TouchableOpacity key={entry.id} style={styles.entry} onPress={() => navigation.navigate('CommunityDetail', { entryId: entry.id })}>
         <Text style={styles.label}>{entry.kind.toUpperCase()}{entry.author.is_verified_partner ? ' · Verified organization' : ''}</Text>
@@ -42,15 +51,16 @@ export default function CampusHighlights() {
       {!data?.discussions.length && !data?.useful.length && <Text style={styles.help}>No current highlights yet. Browse your community or start a conversation about something useful.</Text>}
     </>}
     <TouchableOpacity onPress={() => navigation.navigate('Community')}><Text style={styles.link}>Explore your community →</Text></TouchableOpacity>
+    </>}
   </View>;
 }
-const styles = StyleSheet.create({
-  card: { backgroundColor: '#edf7f2', borderRadius: 18, padding: 18, marginBottom: 18 },
-  heading: { fontSize: 21, fontWeight: '800', color: '#193e30' },
-  help: { color: '#526b64', lineHeight: 21, marginVertical: 6 },
-  links: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
-  link: { color: '#007367', paddingVertical: 12, fontWeight: '700' },
-  entry: { borderTopColor: '#cadacf', borderTopWidth: 1, paddingVertical: 10 },
-  label: { color: '#007367', fontSize: 11, fontWeight: '700', marginBottom: 4 },
-  title: { color: '#193e30', fontSize: 16, fontWeight: '600' },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  card: { paddingHorizontal: space.gutter, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  heading: { fontSize: typography.label.fontSize, fontWeight: '600', color: colors.muted },
+  help: { color: colors.muted, lineHeight: typography.body.lineHeight, marginVertical: space.sm },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: space.gutter },
+  link: { color: colors.link, paddingVertical: space.md, fontWeight: '700' },
+  entry: { borderTopColor: colors.line, borderTopWidth: 1, paddingVertical: space.md },
+  label: { color: colors.link, fontSize: typography.caption.fontSize, fontWeight: '700', marginBottom: space.xs },
+  title: { color: colors.text, fontSize: typography.body.fontSize, fontWeight: '600' },
 });

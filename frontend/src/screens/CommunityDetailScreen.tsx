@@ -1,5 +1,12 @@
+import { sizes } from '../design/tokens';
+import { space, radius, typography } from '../design/tokens';
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
+import { KeyboardScreen } from '../design/primitives';
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Linking, RefreshControl, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Linking, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 import { API_URL } from '../config';
@@ -7,6 +14,9 @@ import { useAuth } from '../context/AuthContext';
 import { CommunityEntry } from '../types/community';
 type Reply = { id: number; body: string; created_at: string; author: { id: number; username: string } };
 export default function CommunityDetailScreen({ route, navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const { userToken, userData } = useAuth();
   const id = route.params.entryId;
   const [entry, setEntry] = useState<CommunityEntry | null>(null);
@@ -36,7 +46,7 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
     <TouchableOpacity onPress={() => navigation.goBack()}><Text style={styles.link}>← Back</Text></TouchableOpacity>
     {entry ? <>
       <Text style={styles.kind}>{entry.kind.toUpperCase()} · {entry.college_name || entry.place_name || 'Pune'}</Text>
-      <Text style={styles.title}>{entry.title}</Text><Text style={styles.author}>@{entry.author.username}{entry.author.is_verified_partner ? ' · Verified' : ''}</Text>
+      <Text style={styles.title}>{entry.title}</Text><View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.author}>@{entry.author.username}{entry.author.is_verified_partner ? ' · Verified' : ''}</Text><AccountCategoryIcon userId={entry.author.id} /></View>
       <Text style={styles.body}>{entry.body}</Text>
       {entry.rating != null && <Text style={styles.link}>{'★'.repeat(entry.rating)} · {entry.rating}/5</Text>}
       {entry.starts_at && <Text style={styles.help}>Starts {new Date(entry.starts_at).toLocaleString()}</Text>}
@@ -56,22 +66,22 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
         <TextInput accessibilityLabel="Discussion reply" placeholder="Add a thoughtful reply" multiline maxLength={2000} style={styles.input} value={draft} onChangeText={setDraft} />
         <TouchableOpacity style={styles.button} disabled={busy || !draft.trim()} onPress={() => perform(async () => { await axios.post(`${API_URL}/community/entries/${id}/replies`, { body: draft.trim() }, options); setDraft(''); })}><Text style={styles.buttonText}>Reply</Text></TouchableOpacity>
       </> : <Text style={styles.help}>This discussion is closed or the listing has expired.</Text>}
-    </> : loading ? <ActivityIndicator color="#007367" /> : <Text style={styles.help}>This post is unavailable.</Text>}
+    </> : loading ? <ActivityIndicator color={colors.accent} /> : <Text style={styles.help}>This post is unavailable.</Text>}
   </View>;
-  return <FlatList style={styles.screen} data={replies} keyExtractor={(reply) => String(reply.id)} ListHeaderComponent={header} keyboardShouldPersistTaps="handled"
+  return <KeyboardScreen><FlatList style={styles.screen} data={replies} keyExtractor={(reply) => String(reply.id)} ListHeaderComponent={header} keyboardShouldPersistTaps="handled"
     refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
-    renderItem={({ item }) => <View style={styles.card}><Text style={styles.author}>@{item.author.username}</Text><Text style={styles.body}>{item.body}</Text>
+    renderItem={({ item }) => <View style={styles.card}><View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.author}>@{item.author.username}</Text><AccountCategoryIcon userId={item.author.id} /></View><Text style={styles.body}>{item.body}</Text>
       {(String(item.author.id) === String(userData?.user_id) || own) && <TouchableOpacity disabled={busy} onPress={() => perform(() => axios.delete(`${API_URL}/community/replies/${item.id}`, options))}><Text style={styles.danger}>Remove reply</Text></TouchableOpacity>}
     </View>}
-    ListFooterComponent={<View style={{ padding: 24, paddingBottom: 80 }}>{hasMore && replies.length > 0 && <TouchableOpacity disabled={busy} onPress={async () => {
+    ListFooterComponent={<View style={{ padding: space.lg, paddingBottom: 80 }}>{hasMore && replies.length > 0 && <TouchableOpacity disabled={busy} onPress={async () => {
       setBusy(true); try { const result = await axios.get(`${API_URL}/community/entries/${id}/replies?before_id=${Math.min(...replies.map((reply) => reply.id))}`, options); setReplies((current) => [...current, ...result.data]); setHasMore(result.data.length === 50); }
       catch { Alert.alert('Discussion', 'Could not load older replies.'); } finally { setBusy(false); }
     }}><Text style={styles.link}>Older replies</Text></TouchableOpacity>}</View>}
-  />;
+  /></KeyboardScreen>;
 }
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f4f8f5' }, header: { padding: 24, paddingTop: 55 }, title: { fontSize: 30, fontWeight: '800', color: '#193e30', marginVertical: 18 }, kind: { fontSize: 12, color: '#007367', fontWeight: '700', marginTop: 20 },
-  author: { color: '#007367', fontWeight: '700', marginVertical: 8 }, body: { color: '#304c3e', fontSize: 17, lineHeight: 26, marginVertical: 10 }, help: { color: '#617b6e', lineHeight: 24, marginVertical: 8 }, heading: { fontSize: 22, fontWeight: '700', marginTop: 22 },
-  link: { color: '#007367', paddingVertical: 12, fontWeight: '700' }, danger: { color: '#a13a2d', paddingVertical: 12 }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 22 },
-  input: { padding: 14, minHeight: 90, backgroundColor: '#fff', borderWidth: 1, borderColor: '#cadacf', borderRadius: 10, marginTop: 16, fontSize: 16 }, button: { backgroundColor: '#007367', padding: 16, borderRadius: 10, marginVertical: 14 }, buttonText: { color: '#fff', textAlign: 'center', fontWeight: '700' }, card: { padding: 20, marginHorizontal: 20, marginBottom: 12, backgroundColor: '#fff', borderRadius: 14 },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.surface }, header: { padding: space.gutter }, title: { fontSize: typography.title.fontSize, lineHeight: typography.heading.lineHeight, color: colors.text, fontWeight: '700', marginVertical: space.md }, kind: { fontSize: typography.caption.fontSize, color: colors.link, fontWeight: '700', marginTop: space.lg },
+  author: { color: colors.link, fontWeight: '700', marginVertical: space.sm }, body: { color: colors.text, fontSize: typography.section.fontSize, lineHeight: typography.heading.lineHeight, marginVertical: space.md }, help: { color: colors.muted, lineHeight: typography.body.lineHeight, marginVertical: space.sm }, heading: { fontSize: typography.title.fontSize, fontWeight: '700', marginTop: space.lg },
+  link: { color: colors.link, paddingVertical: space.md, fontWeight: '700' }, danger: { color: colors.danger, paddingVertical: space.md }, actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
+  input: { padding: space.gutter, minHeight: 90, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.control, borderRadius: radius.control, marginTop: space.gutter, fontSize: typography.body.fontSize }, button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.control, marginVertical: space.gutter }, buttonText: { color: colors.onAccent, textAlign: 'center', fontWeight: '700' }, card: { padding: space.gutter, borderBottomWidth: 1, borderColor: colors.line },
 });

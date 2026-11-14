@@ -1,11 +1,13 @@
+import { sizes, space, radius, typography } from '../design/tokens';
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { Text, TextInput, TouchableOpacity, SafeAreaView } from '../design/primitives';
 import { useCatalog } from '../hooks/useCatalog';
 import Image from '../components/MediaImage';
 import React, { useState, useEffect } from 'react';
-import { 
-  StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  SafeAreaView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Modal, FlatList
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  StyleSheet, View, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Modal, FlatList } from 'react-native';
+import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../context/AuthContext';
@@ -14,25 +16,28 @@ import { API_URL } from '../config';
 const COLLEGES = ["MIT Pune", "COEP", "Symbiosis", "Sinhgad", "PICT", "VIIT", "Modern College", "Other"];
 
 export default function EditProfileScreen({ route, navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   // [PuPa FIX] 1. Match the name sent from ProfileScreen ('existingProfile')
-  const { existingProfile } = route.params || {}; 
+  const { existingProfile } = route.params || {};
   const { userToken } = useAuth();
   const colleges = useCatalog('college');
-  
+
   // Use 'existingProfile' for initial state
   const [fullName, setFullName] = useState(existingProfile?.full_name || '');
   const [username, setUsername] = useState(existingProfile?.username || '');
   const [bio, setBio] = useState(existingProfile?.bio || '');
   const [college, setCollege] = useState(existingProfile?.college_name || 'Select Campus'); // Fixed: college_name
-  const [course, setCourse] = useState(existingProfile?.partner_details || ''); 
+  const [course, setCourse] = useState(existingProfile?.partner_details || '');
   const isBusiness = existingProfile?.user_type === 'partner';
   const [contactDetails, setContactDetails] = useState(existingProfile?.contact_details || '');
   const [address, setAddress] = useState(existingProfile?.address || '');
-  
+
   const [image, setImage] = useState<string | null>(
     existingProfile?.profile_image_url ? `${API_URL}${existingProfile.profile_image_url}` : null
   );
-  
+
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
 
@@ -49,10 +54,10 @@ export default function EditProfileScreen({ route, navigation }: any) {
       try {
         const res = await axios.get(`${API_URL}/auth/check/${username}`);
         setUsernameAvailable(res.data.available);
-      } catch (err) { 
+      } catch (err) {
         // [PuPa FIX] If API fails (endpoint missing), assume valid so user isn't stuck
         console.log("Username check skipped");
-        setUsernameAvailable(true); 
+        setUsernameAvailable(true);
       }
       setIsCheckingUser(false);
     }, 500);
@@ -78,13 +83,13 @@ export default function EditProfileScreen({ route, navigation }: any) {
 
     setLoading(true);
     try {
-      let serverImageUrl = existingProfile?.profile_image_url; 
+      let serverImageUrl = existingProfile?.profile_image_url;
 
       if (image && image.startsWith('file')) {
         const formData = new FormData();
         // @ts-ignore
         formData.append('file', { uri: image, name: 'profile.jpg', type: 'image/jpeg' });
-        
+
         // [PuPa Note] Ensure backend has /posts/upload or /users/upload
         const uploadRes = await axios.post(`${API_URL}/posts/upload`, formData, {
           headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${userToken}` }
@@ -122,13 +127,13 @@ export default function EditProfileScreen({ route, navigation }: any) {
         </TouchableOpacity>
         <Text style={styles.title}>Edit Profile</Text>
         <TouchableOpacity onPress={handleSave} disabled={loading || usernameAvailable === false}>
-          {loading ? <ActivityIndicator color="#008080" /> : <Text style={styles.saveText}>Done</Text>}
+          {loading ? <ActivityIndicator color={colors.accent} /> : <Text style={styles.saveText}>Done</Text>}
         </TouchableOpacity>
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{flex: 1}}>
         <ScrollView contentContainerStyle={styles.content}>
-          
+
           {/* AVATAR */}
           <View style={styles.avatarSection}>
             <TouchableOpacity onPress={pickImage} style={styles.avatarWrapper}>
@@ -140,7 +145,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
                 </View>
               )}
               <View style={styles.editBadge}>
-                <Ionicons name="camera" size={14} color="#fff" />
+                <Ionicons name="camera" size={sizes.metadata} color={colors.onAccent} />
               </View>
             </TouchableOpacity>
             <Text style={styles.changePhotoText}>Change Profile Photo</Text>
@@ -148,15 +153,15 @@ export default function EditProfileScreen({ route, navigation }: any) {
 
           {/* FIELDS */}
           <View style={styles.form}>
-            
+
             {/* NAME */}
             <View style={styles.inputGroup}>
                 <Text style={styles.label}>Name</Text>
-                <TextInput 
-                    style={styles.input} 
-                    value={fullName} 
-                    onChangeText={setFullName} 
-                    placeholder="What do friends call you?" 
+                <TextInput
+                    style={styles.input}
+                    value={fullName}
+                    onChangeText={setFullName}
+                    placeholder="What do friends call you?"
                 />
             </View>
 
@@ -165,17 +170,17 @@ export default function EditProfileScreen({ route, navigation }: any) {
                 <Text style={styles.label}>Handle</Text>
                 <View style={styles.rowInput}>
                     <Text style={styles.prefix}>@</Text>
-                    <TextInput 
-                        style={[styles.input, {flex: 1, paddingLeft: 5}]} 
-                        value={username} 
-                        onChangeText={setUsername} 
-                        placeholder="unique_vibes_only" 
+                    <TextInput
+                        style={[styles.input, {flex: 1, paddingLeft: space.xs}]}
+                        value={username}
+                        onChangeText={setUsername}
+                        placeholder="unique_vibes_only"
                         autoCapitalize="none"
                     />
-                    {isCheckingUser ? <ActivityIndicator size="small" color="#008080" /> : (
+                    {isCheckingUser ? <ActivityIndicator size="small" color={colors.accent} /> : (
                         username !== existingProfile?.username && (
-                            usernameAvailable ? <Ionicons name="checkmark-circle" size={20} color="green" /> :
-                            <Ionicons name="close-circle" size={20} color="red" />
+                            usernameAvailable ? <Ionicons name="checkmark-circle" size={sizes.icon} color={colors.success} /> :
+                            <Ionicons name="close-circle" size={sizes.icon} color={colors.danger} />
                         )
                     )}
                 </View>
@@ -184,12 +189,12 @@ export default function EditProfileScreen({ route, navigation }: any) {
             {/* BIO */}
             <View style={styles.inputGroup}>
                 <Text style={styles.label}>Bio</Text>
-                <TextInput 
-                    style={[styles.input, styles.bioInput]} 
-                    value={bio} 
-                    onChangeText={setBio} 
-                    placeholder="Flex your skills or drop a quote... ✨" 
-                    multiline 
+                <TextInput
+                    style={[styles.input, styles.bioInput]}
+                    value={bio}
+                    onChangeText={setBio}
+                    placeholder="Flex your skills or drop a quote... ✨"
+                    multiline
                     maxLength={150}
                 />
                 <Text style={styles.charCount}>{bio.length}/150</Text>
@@ -199,8 +204,8 @@ export default function EditProfileScreen({ route, navigation }: any) {
             <View style={styles.inputGroup}>
                 <Text style={styles.label}>Campus</Text>
                 <TouchableOpacity style={styles.dropdown} onPress={() => setModalVisible(true)}>
-                    <Text style={[styles.dropdownText, college === 'Select Campus' && {color: '#999'}]}>{college}</Text>
-                    <Ionicons name="chevron-down" size={20} color="#666" />
+                    <Text style={[styles.dropdownText, college === 'Select Campus' && {color: colors.muted}]}>{college}</Text>
+                    <Ionicons name="chevron-down" size={sizes.icon} color={colors.muted} />
                 </TouchableOpacity>
             </View>
 
@@ -210,10 +215,10 @@ export default function EditProfileScreen({ route, navigation }: any) {
             {/* STATUS */}
             <View style={styles.inputGroup}>
                 <Text style={styles.label}>{isBusiness ? 'Business / college details' : 'Status / Course'}</Text>
-                <TextInput 
-                    style={styles.input} 
-                    value={course} 
-                    onChangeText={setCourse} 
+                <TextInput
+                    style={styles.input}
+                    value={course}
+                    onChangeText={setCourse}
                     placeholder={isBusiness ? 'Category, opening hours or what you offer' : 'e.g. CS • 3rd Year'}
                 />
             </View>
@@ -233,12 +238,12 @@ export default function EditProfileScreen({ route, navigation }: any) {
                     renderItem={({item}) => (
                         <TouchableOpacity style={styles.modalItem} onPress={() => { setCollege(item); setModalVisible(false); }}>
                             <Text style={styles.modalItemText}>{item}</Text>
-                            {college === item && <Ionicons name="checkmark" size={20} color="#008080" />}
+                            {college === item && <Ionicons name="checkmark" size={sizes.icon} color={colors.accent} />}
                         </TouchableOpacity>
                     )}
                 />
                 <TouchableOpacity style={styles.closeBtn} onPress={() => setModalVisible(false)}>
-                    <Text style={{color: '#666'}}>Cancel</Text>
+                    <Text style={{color: colors.muted}}>Cancel</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -248,40 +253,40 @@ export default function EditProfileScreen({ route, navigation }: any) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 15, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
-  title: { fontSize: 17, fontWeight: '700' },
-  cancelText: { fontSize: 16, color: '#333' },
-  saveText: { fontSize: 16, color: '#008080', fontWeight: 'bold' },
-  
-  content: { padding: 20 },
-  
-  avatarSection: { alignItems: 'center', marginBottom: 25 },
-  avatarWrapper: { position: 'relative' },
-  avatar: { width: 100, height: 100, borderRadius: 50 },
-  placeholder: { width: 100, height: 100, borderRadius: 50, backgroundColor: '#E0F2F1', justifyContent: 'center', alignItems: 'center' },
-  placeholderText: { fontSize: 36, color: '#008080', fontWeight: 'bold' },
-  editBadge: { position: 'absolute', bottom: 0, right: 5, backgroundColor: '#008080', width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#fff' },
-  changePhotoText: { color: '#008080', marginTop: 10, fontWeight: '600', fontSize: 13 },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface, paddingTop: 0 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: space.gutter, borderBottomWidth: 1, borderBottomColor: colors.line },
+  title: { fontSize: typography.section.fontSize, fontWeight: '700' },
+  cancelText: { fontSize: typography.body.fontSize, color: colors.text },
+  saveText: { fontSize: typography.body.fontSize, color: colors.link, fontWeight: 'bold' },
 
-  form: { marginTop: 10 },
-  inputGroup: { marginBottom: 20 },
-  label: { fontSize: 13, color: '#888', fontWeight: '600', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
-  input: { borderBottomWidth: 1, borderBottomColor: '#eee', paddingVertical: 8, fontSize: 16, color: '#333' },
-  rowInput: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#eee' },
-  prefix: { fontSize: 16, color: '#999', fontWeight: 'bold' },
-  
-  bioInput: { textAlignVertical: 'top', minHeight: 60, backgroundColor: '#FAFAFA', borderRadius: 8, padding: 10, borderBottomWidth: 0, marginTop: 5 },
-  charCount: { alignSelf: 'flex-end', marginTop: 5, color: '#ccc', fontSize: 11 },
-  
-  dropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  dropdownText: { fontSize: 16, color: '#333' },
+  content: { padding: space.lg },
+
+  avatarSection: { alignItems: 'center', marginBottom: space.lg },
+  avatarWrapper: { position: 'relative' },
+  avatar: { width: sizes.avatar.profile, height: sizes.avatar.profile, borderRadius: radius.round },
+  placeholder: { width: sizes.avatar.profile, height: sizes.avatar.profile, borderRadius: radius.round, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center' },
+  placeholderText: { fontSize: typography.brand.fontSize, color: colors.link, fontWeight: 'bold' },
+  editBadge: { position: 'absolute', bottom: 0, right: 5, backgroundColor: colors.accent, width: 28, height: 28, borderRadius: radius.media, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: colors.line },
+  changePhotoText: { color: colors.link, marginTop: space.md, fontWeight: '600', fontSize: typography.caption.fontSize },
+
+  form: { marginTop: space.md },
+  inputGroup: { marginBottom: space.lg },
+  label: { fontSize: typography.caption.fontSize, color: colors.muted, fontWeight: '600', marginBottom: space.sm, textTransform: 'uppercase', letterSpacing: 0.5 },
+  input: { borderBottomWidth: 1, borderBottomColor: colors.control, paddingVertical: space.sm, fontSize: typography.body.fontSize, color: colors.text },
+  rowInput: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.control },
+  prefix: { fontSize: typography.body.fontSize, color: colors.muted, fontWeight: 'bold' },
+
+  bioInput: { textAlignVertical: 'top', minHeight: 60, backgroundColor: colors.surface, borderRadius: radius.small, padding: space.md, borderBottomWidth: 0, marginTop: space.xs },
+  charCount: { alignSelf: 'flex-end', marginTop: space.xs, color: colors.muted, fontSize: typography.caption.fontSize },
+
+  dropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: colors.line },
+  dropdownText: { fontSize: typography.body.fontSize, color: colors.text },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#fff', padding: 20, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '50%' },
-  modalTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, textAlign: 'center' },
-  modalItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: '#f9f9f9' },
-  modalItemText: { fontSize: 16, color: '#333' },
-  closeBtn: { marginTop: 20, alignItems: 'center', padding: 10 },
+  modalContent: { backgroundColor: colors.surface, padding: space.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '50%' },
+  modalTitle: { fontSize: typography.section.fontSize, fontWeight: 'bold', marginBottom: space.gutter, textAlign: 'center' },
+  modalItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space.gutter, borderBottomWidth: 1, borderBottomColor: colors.line },
+  modalItemText: { fontSize: typography.body.fontSize, color: colors.text },
+  closeBtn: { marginTop: space.lg, alignItems: 'center', padding: space.md },
 });

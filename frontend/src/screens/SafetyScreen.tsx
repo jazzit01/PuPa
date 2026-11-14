@@ -1,5 +1,11 @@
+import { sizes } from '../design/tokens';
+import { space, radius, typography } from '../design/tokens';
+import { KeyboardScreen } from '../design/primitives';
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 import { API_URL } from '../config';
@@ -7,6 +13,9 @@ import { useAuth } from '../context/AuthContext';
 
 type Person = { id: number; username: string };
 export default function SafetyScreen({ route, navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const { userToken } = useAuth();
   const target = route.params?.target as { type: 'user' | 'post' | 'entry'; id: number; label: string } | undefined;
   const [reason, setReason] = useState('');
@@ -39,7 +48,7 @@ export default function SafetyScreen({ route, navigation }: any) {
       setReason('');
     }, 'Your report was submitted to the moderation queue.');
   };
-  return <ScrollView style={styles.container} contentContainerStyle={{ padding: 24, paddingTop: 60 }} keyboardShouldPersistTaps="handled">
+  return <KeyboardScreen><ScrollView style={styles.container} contentContainerStyle={{ padding: space.lg, paddingTop: space.gutter }} keyboardShouldPersistTaps="handled">
     <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button"><Text style={styles.link}>Back</Text></TouchableOpacity>
     <Text style={styles.title}>Your space, your boundaries.</Text>
     {target && <View style={styles.card}><Text style={styles.heading}>Report {target.label}</Text>
@@ -47,7 +56,7 @@ export default function SafetyScreen({ route, navigation }: any) {
       <TouchableOpacity disabled={busy} style={styles.button} onPress={report}><Text style={styles.buttonText}>Submit report</Text></TouchableOpacity>
       {target.type === 'user' && <TouchableOpacity disabled={busy} onPress={() => Alert.alert('Block account?', 'This removes follows and prevents messages and content access in both directions.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Block', style: 'destructive', onPress: () => perform(() => axios.put(`${API_URL}/safety/blocks/${target.id}`, {}, options), 'Account blocked. You can unblock it below.') }])}><Text style={styles.danger}>Block this account</Text></TouchableOpacity>}
     </View>}
-    {(busy || loading) && <ActivityIndicator color="#008080" />}
+    {(busy || loading) && <ActivityIndicator color={colors.accent} />}
     <Text style={styles.heading}>Follow requests</Text><Text style={styles.help}>Private posts stay hidden until you approve a request.</Text>
     {!requests.length && <Text style={styles.help}>No pending follow requests.</Text>}
     {requests.map((person) => <View key={person.id} style={styles.card}><Text>@{person.username}</Text><View style={styles.row}>
@@ -57,12 +66,12 @@ export default function SafetyScreen({ route, navigation }: any) {
     <Text style={styles.heading}>Blocked accounts</Text>
     {!blocked.length && <Text style={styles.help}>No blocked accounts.</Text>}
     {blocked.map((person) => <View key={person.id} style={styles.card}><Text>@{person.username}</Text><TouchableOpacity disabled={busy} onPress={() => perform(() => axios.delete(`${API_URL}/safety/blocks/${person.id}`, options))}><Text style={styles.link}>Unblock</Text></TouchableOpacity></View>)}
-  </ScrollView>;
+  </ScrollView></KeyboardScreen>;
 }
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f8f7' }, title: { fontSize: 28, fontWeight: '800', marginVertical: 20, color: '#183c3a' },
-  heading: { fontSize: 19, fontWeight: '700', marginVertical: 14 }, help: { color: '#526967', lineHeight: 22 },
-  card: { padding: 18, borderRadius: 16, backgroundColor: '#fff', marginVertical: 10 }, input: { padding: 12, minHeight: 100, borderWidth: 1, borderColor: '#ccd9d7', borderRadius: 8, fontSize: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16 }, button: { backgroundColor: '#007c72', padding: 14, marginVertical: 12, borderRadius: 10 },
-  buttonText: { color: '#fff', fontWeight: '700' }, link: { color: '#007c72', paddingVertical: 14, fontWeight: '700' }, danger: { color: '#a32e29', paddingVertical: 16 },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.raised }, title: { fontSize: typography.brand.fontSize, fontWeight: '800', marginVertical: space.lg, color: colors.text },
+  heading: { fontSize: typography.heading.fontSize, fontWeight: '700', marginVertical: space.gutter }, help: { color: colors.muted, lineHeight: typography.body.lineHeight },
+  card: { padding: space.gutter, borderRadius: radius.media, backgroundColor: colors.surface, marginVertical: space.md }, input: { padding: space.md, minHeight: 100, borderWidth: 1, borderColor: colors.control, borderRadius: radius.small, fontSize: typography.body.fontSize },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.gutter }, button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, marginVertical: space.md, borderRadius: radius.control },
+  buttonText: { color: colors.onAccent, fontWeight: '700' }, link: { color: colors.link, paddingVertical: space.gutter, fontWeight: '700' }, danger: { color: colors.danger, paddingVertical: space.gutter },
 });

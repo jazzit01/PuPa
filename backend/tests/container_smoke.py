@@ -37,19 +37,32 @@ def main():
         else: raise RuntimeError('Disposable PostgreSQL did not become ready')
         docker('run', '--rm', '--network', network, '-e', f'DATABASE_URL={database_url}', '-e', f'SECRET_KEY={signing_key}',
             args.image, 'alembic', '-c', 'alembic.ini', 'upgrade', 'head')
-        docker('run', '--detach', '--rm', '--name', api, '--network', network, '-p', '127.0.0.1::8000',
+        docker('run', '--detach', '--name', api, '--network', network, '-p', '127.0.0.1::8000',
             '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--memory', '1g', '--cpus', '2', '--pids-limit', '128',
             '--tmpfs', '/tmp:rw,noexec,nosuid,size=256m,mode=1777',
             '--tmpfs', '/app/uploads:rw,noexec,nosuid,size=128m,uid=10001,gid=10001,mode=0755',
-            '-e', f'DATABASE_URL={database_url}', '-e', f'SECRET_KEY={signing_key}', args.image)
+            '-e', 'APP_ENV=development', '-e', f'DATABASE_URL={database_url}', '-e', f'SECRET_KEY={signing_key}',
+            # This test migrates wson_test separately and exercises local-media development mode.
+            # The staging smoke exercises the image's default staging_start.py command.
+            args.image, 'python', '-m', 'uvicorn', 'main:app', '--host', '0.0.0.0', '--port', '8000',
+            '--workers', '1', '--no-access-log', '--no-proxy-headers')
+        def api_failure(reason):
+            state = docker('inspect', '--format', '{{json .State}}', api, check=False).stdout.strip()
+            logs = docker('logs', '--tail', '80', api, check=False)
+            detail = f'{reason}\nContainer state: {state}\nStartup logs:\n{logs.stdout}{logs.stderr}'
+            for secret in (database_url, db_password, signing_key, password):
+                detail = detail.replace(secret, '[REDACTED]')
+            return RuntimeError(detail)
         port = docker('port', api, '8000/tcp').stdout.strip().split(':')[-1]
         base = f'http://127.0.0.1:{port}'
         for _ in range(100):
             try:
                 if requests.get(base + '/health/ready', timeout=1).status_code == 200: break
             except requests.RequestException: pass
+            if docker('inspect', '--format', '{{.State.Running}}', api, check=False).stdout.strip() != 'true':
+                raise api_failure('Read-only API container exited before readiness')
             time.sleep(.1)
-        else: raise RuntimeError('Read-only API container did not become ready')
+        else: raise api_failure('Read-only API container did not become ready')
         assert docker('exec', api, 'id', '-u').stdout.strip() == '10001'
         def signup(name, account):
             response = requests.post(base + '/auth/signup', json={'username': name, 'email': name + '@example.com', 'password': password,
@@ -90,7 +103,7 @@ def main():
         assert {'operator.role', 'user.verification'}.issubset({row['action'] for row in logs})
         print('PASS: disposable PostgreSQL migrations, non-root/read-only API, free signup, consent, images/video, admin authorization and audit')
     finally:
-        docker('stop', api, check=False); docker('stop', pg, check=False); docker('network', 'rm', network, check=False)
+        docker('rm', '-f', api, check=False); docker('stop', pg, check=False); docker('network', 'rm', network, check=False)
 
 
 if __name__ == '__main__':

@@ -1,20 +1,14 @@
+import { composerColumns } from '../design/tokens';
+import { sizes, space, radius, typography } from '../design/tokens';
+import ContentImage from '../components/ContentImage';
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import Image from '../components/MediaImage';
 import PostVideo from '../components/PostVideo';
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Keyboard,
-  Modal,
-  Platform,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { ScrollView, KeyboardAvoidingView, ActivityIndicator, Alert, Keyboard, Modal, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Icon as Ionicons } from '../design/Icon';
 import { Camera, Image as ImageIcon, MapPin, SmilePlus, Sparkles } from 'lucide-react-native';
 import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
@@ -25,6 +19,10 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
 export default function CreatePostScreen({ navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+  const { fontScale } = useWindowDimensions();
+
   const { userToken } = useAuth();
   const MAX_POST_LENGTH = 280;
 
@@ -44,8 +42,7 @@ export default function CreatePostScreen({ navigation }: any) {
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [4, 3],
+      allowsEditing: false,
       quality: 0.65,
     });
 
@@ -199,82 +196,57 @@ export default function CreatePostScreen({ navigation }: any) {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.headerIcon} onPress={() => navigation.goBack()}>
-          <Ionicons name="close" size={24} color="#233131" />
+        <TouchableOpacity style={styles.headerIcon} onPress={() => navigation.goBack()} accessibilityLabel="Go back">
+          <Ionicons name="close" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.headerEyebrow}>New Drop</Text>
-          <Text style={styles.headerTitle}>Create</Text>
+
+          <Text style={styles.headerTitle}>New post</Text>
         </View>
 
         <TouchableOpacity
           onPress={handlePost}
-          disabled={loading}
-          style={[styles.publishButton, (!content.trim() && !image) && styles.publishButtonDisabled]}
+          disabled={loading || (!content.trim() && !image && !video)}
+          style={[styles.publishButton, (!content.trim() && !image && !video) && styles.publishButtonDisabled]}
         >
-          {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.publishButtonText}>Publish</Text>}
+          {loading ? <ActivityIndicator color={colors.onAccent} size="small" /> : <Text style={styles.publishButtonText}>Publish</Text>}
         </TouchableOpacity>
       </View>
 
-      <View style={styles.heroCard}>
-        <View style={styles.heroBadge}>
-          <Sparkles size={14} color="#008080" />
-          <Text style={styles.heroBadgeText}>Drop Builder</Text>
-        </View>
-        <Text style={styles.heroTitle}>Say less. Post better.</Text>
-        <Text style={styles.heroSubtitle}>Text, image, and place all in one sharp flow.</Text>
 
-        <View style={styles.modeRow}>
-          {activeModes.map((mode) => (
-            <View key={mode.key} style={[styles.modeChip, mode.active && styles.modeChipActive]}>
-              <Text style={[styles.modeChipText, mode.active && styles.modeChipTextActive]}>{mode.label}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ flexGrow: 1, paddingBottom: space.lg }}>
       <View style={styles.composerCard}>
         <View style={styles.composerHeader}>
-          <Text style={styles.composerTitle}>Your drop</Text>
+          <Text style={styles.composerTitle}>Your post</Text>
           <Text style={[styles.charCount, content.length > MAX_POST_LENGTH - 30 && styles.charCountWarn]}>
             {content.length}/{MAX_POST_LENGTH}
           </Text>
         </View>
 
-        <View style={styles.promptRow}>
-          {starterPrompts.map((prompt) => (
-            <TouchableOpacity
-              key={prompt}
-              style={styles.promptChip}
-              onPress={() => setContent((prev) => (prev ? prev : `${prompt}...`))}
-            >
-              <Text style={styles.promptChipText}>{prompt}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
 
         <TextInput
           style={styles.input}
-          placeholder="Drop a line people will feel."
-          placeholderTextColor="#98A2A7"
+          placeholder="What's on?"
+          placeholderTextColor={colors.muted}
           multiline
           value={content}
           onChangeText={(text) => setContent(text.slice(0, MAX_POST_LENGTH))}
           onFocus={() => setIsEmojiOpen(false)}
         />
 
-        {video && <View style={{ padding: 16 }}><PostVideo uri={video.uri} /><TouchableOpacity onPress={() => setVideo(null)}><Text style={{ color: '#a32e29', padding: 12 }}>Remove video</Text></TouchableOpacity></View>}
+        {video && <View style={{ padding: space.gutter }}><PostVideo uri={video.uri} /><TouchableOpacity onPress={() => setVideo(null)}><Text style={{ color: colors.danger, padding: space.md }}>Remove video</Text></TouchableOpacity></View>}
       {image && (
           <View style={styles.previewCard}>
-            <Image source={{ uri: image }} style={styles.previewImage} />
+            <ContentImage accessible accessibilityLabel="Selected photo preview" source={{ uri: image }} style={styles.previewImage} />
             <View style={styles.previewOverlay}>
               <View style={styles.previewPill}>
-                <Camera size={13} color="#fff" />
+                <Camera size={sizes.metadata} color={colors.onAccent} />
                 <Text style={styles.previewPillText}>Photo ready</Text>
               </View>
-              <TouchableOpacity style={styles.previewClose} onPress={() => setImage(null)}>
-                <Ionicons name="close-circle" size={24} color="#fff" />
+              <TouchableOpacity style={styles.previewClose} onPress={() => setImage(null)} accessibilityLabel="Remove image">
+                <Ionicons name="close-circle" size={sizes.icon} color={colors.onAccent} />
               </TouchableOpacity>
             </View>
           </View>
@@ -283,46 +255,50 @@ export default function CreatePostScreen({ navigation }: any) {
         {location && (
           <View style={styles.locationCard}>
             <View style={styles.locationLeft}>
-              <MapPin size={15} color="#008080" />
+              <MapPin size={sizes.metadata} color={colors.accent} />
               <Text style={styles.locationText}>{location.name}</Text>
             </View>
-            <TouchableOpacity onPress={() => setLocation(null)}>
-              <Ionicons name="close-circle" size={18} color="#7B8A8E" />
+            <TouchableOpacity accessibilityLabel="Remove location" onPress={() => setLocation(null)}>
+              <Ionicons name="close-circle" size={sizes.icon} color={colors.muted} />
             </TouchableOpacity>
           </View>
         )}
       </View>
 
       <View style={styles.actionDock}>
-        <TouchableOpacity style={styles.actionButton} onPress={pickVideo} accessibilityRole="button"><Text style={{ color: '#008080', fontWeight: '700' }}>Video · 8s max</Text></TouchableOpacity>
-        <TouchableOpacity style={styles.actionButton} onPress={pickImage}>
+        <TouchableOpacity style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]} onPress={pickVideo} accessibilityLabel="Attach video, maximum eight seconds">
+          <View style={[styles.actionIconWrap, video && styles.actionIconWrapActive]}><Ionicons name="videocam-outline" size={sizes.icon} color={video ? colors.accent : colors.muted} /></View>
+          <Text style={styles.actionLabel}>Video · 8s</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]} onPress={pickImage}>
           <View style={[styles.actionIconWrap, image && styles.actionIconWrapActive]}>
-            <ImageIcon size={18} color={image ? '#008080' : '#607274'} />
+            <ImageIcon size={sizes.icon} color={image ? colors.accent : colors.muted} />
           </View>
           <Text style={styles.actionLabel}>Photo</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionButton} onPress={openLocationPicker}>
+        <TouchableOpacity style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]} onPress={openLocationPicker}>
           <View style={[styles.actionIconWrap, location && styles.actionIconWrapActive]}>
-            {isLocLoading ? <ActivityIndicator size="small" color="#008080" /> : <MapPin size={18} color={location ? '#008080' : '#607274'} />}
+            {isLocLoading ? <ActivityIndicator size="small" color={colors.accent} /> : <MapPin size={sizes.icon} color={location ? colors.accent : colors.muted} />}
           </View>
           <Text style={styles.actionLabel}>Spot</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.actionButton}
+          style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]}
           onPress={() => {
             Keyboard.dismiss();
             setIsEmojiOpen(!isEmojiOpen);
           }}
         >
           <View style={[styles.actionIconWrap, isEmojiOpen && styles.actionIconWrapActive]}>
-            <SmilePlus size={18} color={isEmojiOpen ? '#008080' : '#607274'} />
+            <SmilePlus size={sizes.icon} color={isEmojiOpen ? colors.accent : colors.muted} />
           </View>
           <Text style={styles.actionLabel}>Emoji</Text>
         </TouchableOpacity>
       </View>
 
+      </ScrollView></KeyboardAvoidingView>
       {isEmojiOpen && (
         <View style={styles.emojiWrap}>
           <EmojiKeyboard
@@ -331,13 +307,13 @@ export default function CreatePostScreen({ navigation }: any) {
             enableRecentlyUsed
             enableSearchBar
             theme={{
-              container: '#ffffff',
-              header: '#ffffff',
+              container: colors.surface,
+              header: colors.surface,
               search: {
-                background: '#F3F5F5',
-                text: '#233131',
-                placeholder: '#99A1A8',
-                icon: '#99A1A8',
+                background: colors.raised,
+                text: colors.text,
+                placeholder: colors.muted,
+                icon: colors.muted,
               },
             }}
           />
@@ -345,7 +321,7 @@ export default function CreatePostScreen({ navigation }: any) {
       )}
 
       <Modal visible={showMapPicker} animationType="slide">
-        <View style={styles.mapContainer}>
+        <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.mapContainer}>
           <View style={styles.mapHeader}>
             <TouchableOpacity onPress={() => setShowMapPicker(false)} style={styles.mapGhostButton}>
               <Text style={styles.mapGhostText}>Cancel</Text>
@@ -364,197 +340,76 @@ export default function CreatePostScreen({ navigation }: any) {
               showsUserLocation
             />
             <View style={styles.centerMarker}>
-              <Ionicons name="location" size={40} color="#E91E63" />
+              <Ionicons name="location" size={sizes.illustration} color={colors.danger} />
             </View>
           </View>
-        </View>
+        </SafeAreaView>
       </Modal>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F6F8F8',
-    paddingTop: Platform.OS === 'android' ? 40 : 0,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingBottom: 12,
-  },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, minHeight: sizes.header, gap: space.sm, borderBottomWidth: 1, borderColor: colors.line },
   headerIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#fff',
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E8ECEC',
+    borderColor: colors.line,
   },
-  headerCenter: {
-    alignItems: 'center',
-  },
+  headerCenter: { flex: 1 },
   headerEyebrow: {
-    fontSize: 11,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
-    color: '#7B8A8E',
+    color: colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  headerTitle: {
-    marginTop: 2,
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#1E2929',
-  },
-  publishButton: {
-    backgroundColor: '#008080',
-    borderRadius: 999,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    minWidth: 90,
-    alignItems: 'center',
-  },
+  headerTitle: { fontSize: typography.heading.fontSize, fontWeight: '600', color: colors.text },
+  publishButton: { paddingHorizontal: space.gutter, borderRadius: radius.control, minHeight: sizes.control, backgroundColor: colors.accent, alignItems: 'center' },
   publishButtonDisabled: {
-    backgroundColor: '#B4C0C0',
+    backgroundColor: colors.raised,
   },
   publishButtonText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontWeight: '800',
-    fontSize: 13,
+    fontSize: typography.caption.fontSize,
   },
-  heroCard: {
-    marginHorizontal: 16,
-    padding: 18,
-    borderRadius: 28,
-    backgroundColor: '#FCFCFC',
-    borderWidth: 1,
-    borderColor: '#E8ECEC',
-  },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0FDFD',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  heroBadgeText: {
-    marginLeft: 6,
-    color: '#006863',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  heroTitle: {
-    marginTop: 14,
-    fontSize: 28,
-    lineHeight: 32,
-    fontWeight: '900',
-    color: '#1B2525',
-  },
-  heroSubtitle: {
-    marginTop: 6,
-    fontSize: 14,
-    color: '#667085',
-  },
-  modeRow: {
-    flexDirection: 'row',
-    marginTop: 16,
-  },
-  modeChip: {
-    marginRight: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: '#EFF3F3',
-  },
-  modeChipActive: {
-    backgroundColor: '#DDF4F3',
-  },
-  modeChipText: {
-    color: '#667085',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  modeChipTextActive: {
-    color: '#006863',
-  },
-  composerCard: {
-    flex: 1,
-    marginHorizontal: 16,
-    marginTop: 14,
-    marginBottom: 12,
-    borderRadius: 28,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#E8ECEC',
-    padding: 18,
-  },
+  composerCard: { padding: space.gutter, flex: 1 },
   composerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: space.gutter,
   },
   composerTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#1E2929',
+    fontSize: typography.body.fontSize,
+    fontWeight: '700',
+    color: colors.text,
   },
   charCount: {
-    fontSize: 12,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
-    color: '#95A1A7',
+    color: colors.muted,
   },
   charCountWarn: {
-    color: '#D97706',
+    color: colors.danger,
   },
-  promptRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: 12,
-  },
-  promptChip: {
-    marginRight: 8,
-    marginBottom: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#F6F8F8',
-    borderWidth: 1,
-    borderColor: '#E9EEEE',
-  },
-  promptChipText: {
-    color: '#516364',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  input: {
-    minHeight: 150,
-    fontSize: 20,
-    lineHeight: 30,
-    color: '#1E2929',
-    textAlignVertical: 'top',
-  },
+  input: { minHeight: 180, fontSize: typography.section.fontSize, lineHeight: typography.heading.lineHeight, color: colors.text, paddingVertical: space.gutter, textAlignVertical: 'top' },
   previewCard: {
-    marginTop: 18,
-    borderRadius: 24,
+    marginTop: space.gutter,
+    borderRadius: radius.control,
     overflow: 'hidden',
   },
-  previewImage: {
-    width: '100%',
-    height: 260,
-    backgroundColor: '#EEF2F2',
-  },
+  previewImage: { width: '100%', aspectRatio: 1 },
   previewOverlay: {
     ...StyleSheet.absoluteFillObject,
-    padding: 12,
+    padding: space.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
@@ -563,113 +418,115 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(0,0,0,0.45)',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderRadius: radius.round,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
   },
   previewPillText: {
-    marginLeft: 6,
-    color: '#fff',
-    fontSize: 12,
+    marginLeft: space.sm,
+    color: colors.onAccent,
+    fontSize: typography.caption.fontSize,
     fontWeight: '800',
   },
   previewClose: {
     backgroundColor: 'rgba(0,0,0,0.35)',
-    borderRadius: 16,
+    borderRadius: radius.media,
   },
   locationCard: {
-    marginTop: 14,
+    marginTop: space.gutter,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 18,
-    backgroundColor: '#F4FBFB',
+    borderRadius: radius.control,
+    backgroundColor: colors.raised,
     borderWidth: 1,
-    borderColor: '#D7ECEA',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderColor: colors.line,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
   locationLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    paddingRight: 10,
+    paddingRight: space.md,
   },
   locationText: {
-    marginLeft: 8,
-    color: '#1E2929',
-    fontSize: 13,
+    marginLeft: space.sm,
+    color: colors.text,
+    fontSize: typography.caption.fontSize,
     fontWeight: '700',
   },
   actionDock: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 14,
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    flexWrap: 'wrap',
+    paddingHorizontal: space.gutter,
+    paddingBottom: space.gutter,
   },
   actionButton: {
     alignItems: 'center',
   },
   actionIconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    backgroundColor: '#fff',
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#E7ECEC',
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
   actionIconWrapActive: {
-    backgroundColor: '#ECFAF9',
-    borderColor: '#CDE9E7',
+    backgroundColor: colors.raised,
+    borderColor: colors.accent,
   },
   actionLabel: {
-    marginTop: 8,
-    fontSize: 12,
-    color: '#607274',
+    textAlign: 'center',
+    marginTop: space.sm,
+    fontSize: typography.caption.fontSize,
+    color: colors.muted,
     fontWeight: '800',
   },
   emojiWrap: {
     height: 300,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   mapContainer: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   mapHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    paddingTop: 52,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.gutter,
+    paddingTop: space.sm,
     borderBottomWidth: 1,
-    borderBottomColor: '#EEF1F1',
+    borderBottomColor: colors.line,
   },
   mapGhostButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 6,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.sm,
   },
   mapGhostText: {
-    color: '#667085',
-    fontSize: 15,
+    color: colors.muted,
+    fontSize: typography.body.fontSize,
   },
   mapTitle: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#1E2929',
+    fontSize: typography.body.fontSize,
+    fontWeight: '700',
+    color: colors.text,
   },
   mapConfirmButton: {
-    backgroundColor: '#008080',
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    backgroundColor: colors.accent,
+    borderRadius: radius.round,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
   mapConfirmText: {
-    color: '#fff',
+    color: colors.onAccent,
     fontWeight: '800',
   },
   mapStage: {

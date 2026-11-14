@@ -1,17 +1,11 @@
+import { sizes, space, radius, typography } from '../design/tokens';
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
 import { usePostReaction } from '../hooks/usePostReaction';
 import React, { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  ActivityIndicator, Alert, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
 import { ArrowLeft, Hash, Sparkles } from 'lucide-react-native';
@@ -21,6 +15,9 @@ import PostCard from '../components/PostCard';
 import { timeAgo } from '../utils/timeAgo';
 
 export default function TopicFeedScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { userToken, userData } = useAuth();
@@ -206,7 +203,7 @@ export default function TopicFeedScreen() {
         username={post.owner.username}
         fullName={post.owner.full_name}
         ownerImage={post.owner.profile_image_url}
-        userType={post.owner.user_type}
+        ownerId={post.owner.id} userType={post.owner.user_type}
         collegeName={post.owner.college_name}
         isVerified={!!post.owner.is_verified_partner}
         highlightReason={buildHighlightReason(post)}
@@ -244,11 +241,11 @@ export default function TopicFeedScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ArrowLeft size={20} color="#203030" />
+        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} accessibilityLabel="Go back">
+          <ArrowLeft size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Topic Feed</Text>
-        <View style={{ width: 42 }} />
+        <View style={{ width: sizes.control }} />
       </View>
 
       <ScrollView
@@ -257,10 +254,7 @@ export default function TopicFeedScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.heroCard}>
-          <View style={styles.heroBadge}>
-            <Hash size={14} color="#008080" />
-            <Text style={styles.heroBadgeText}>Topic Discovery</Text>
-          </View>
+
           <Text style={styles.heroTitle}>{topic.topic}</Text>
           <Text style={styles.heroSubtitle}>
             A focused feed for this topic, with posts ranked by freshness, momentum, and your relationship to the creator.
@@ -268,7 +262,7 @@ export default function TopicFeedScreen() {
 
           <View style={styles.heroRow}>
             <View style={styles.heroStatCard}>
-              <Sparkles size={15} color="#008080" />
+              <Sparkles size={sizes.metadata} color={colors.accent} />
               <Text style={styles.heroStatValue}>{topic.posts.length}</Text>
               <Text style={styles.heroStatLabel}>Posts found</Text>
             </View>
@@ -286,7 +280,7 @@ export default function TopicFeedScreen() {
 
         {loading ? (
           <View style={styles.stateCard}>
-            <ActivityIndicator size="large" color="#008080" />
+            <ActivityIndicator size="large" color={colors.accent} />
             <Text style={styles.stateText}>Loading topic posts...</Text>
           </View>
         ) : error ? (
@@ -312,90 +306,65 @@ export default function TopicFeedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.xs,
+    minHeight: sizes.header,
     borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
+    borderBottomColor: colors.line,
   },
   backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: sizes.control,
+    height: sizes.control,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F6F7F7',
+    backgroundColor: colors.surface,
   },
-  headerTitle: { fontSize: 17, fontWeight: '900', color: '#202828' },
-  scrollContent: { paddingBottom: 30 },
-  heroCard: {
-    marginHorizontal: 15,
-    marginTop: 16,
-    padding: 18,
-    borderRadius: 24,
-    backgroundColor: '#FCFCFC',
-    borderWidth: 1,
-    borderColor: '#ECEEEE',
-  },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0FDFD',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginBottom: 12,
-  },
-  heroBadgeText: { marginLeft: 6, fontSize: 12, fontWeight: '800', color: '#006A64' },
-  heroTitle: { fontSize: 28, fontWeight: '900', color: '#1F2929' },
-  heroSubtitle: { marginTop: 8, fontSize: 14, lineHeight: 21, color: '#667085' },
-  heroRow: { marginTop: 16, flexDirection: 'row', alignItems: 'center' },
-  heroStatCard: {
-    flex: 1,
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#EEF0F0',
-  },
-  heroStatValue: { marginTop: 8, fontSize: 22, fontWeight: '900', color: '#1C2424' },
-  heroStatLabel: { marginTop: 4, fontSize: 12, color: '#667085' },
+  headerTitle: { fontSize: typography.heading.fontSize, fontWeight: '700', color: colors.text },
+  scrollContent: { paddingBottom: space.xl },
+  heroCard: { padding: space.gutter, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.line },
+  heroTitle: { fontSize: typography.title.fontSize, lineHeight: typography.heading.lineHeight, fontWeight: '700', color: colors.text },
+  heroSubtitle: { marginTop: space.sm, fontSize: typography.label.fontSize, lineHeight: typography.body.lineHeight, color: colors.muted },
+  heroRow: { marginTop: space.gutter, flexDirection: 'row', alignItems: 'center' },
+  heroStatCard: { flex: 1, minWidth: 72, paddingVertical: space.sm },
+  heroStatValue: { fontSize: typography.body.fontSize, color: colors.text, fontWeight: '600' },
+  heroStatLabel: { marginTop: space.xs, fontSize: typography.caption.fontSize, color: colors.muted },
   followButton: {
-    marginLeft: 12,
-    backgroundColor: '#EAF7F6',
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    marginLeft: space.md,
+    backgroundColor: colors.raised,
+    borderRadius: radius.round,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
   followButtonActive: {
-    backgroundColor: '#008080',
+    backgroundColor: colors.accent,
   },
-  followButtonText: { color: '#006A64', fontSize: 12, fontWeight: '800' },
-  followButtonTextActive: { color: '#fff' },
+  followButtonText: { color: colors.link, fontSize: typography.caption.fontSize, fontWeight: '800' },
+  followButtonTextActive: { color: colors.onAccent },
   stateCard: {
-    marginHorizontal: 15,
-    marginTop: 16,
-    padding: 24,
-    borderRadius: 22,
-    backgroundColor: '#FCFCFC',
+    marginHorizontal: space.gutter,
+    marginTop: space.gutter,
+    padding: space.lg,
+    borderRadius: radius.control,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ECEEEE',
+    borderColor: colors.line,
     alignItems: 'center',
   },
-  stateTitle: { fontSize: 18, fontWeight: '900', color: '#202828', textAlign: 'center' },
-  stateText: { marginTop: 8, fontSize: 13, lineHeight: 20, color: '#667085', textAlign: 'center' },
+  stateTitle: { fontSize: typography.section.fontSize, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  stateText: { marginTop: space.sm, fontSize: typography.caption.fontSize, lineHeight: typography.label.lineHeight, color: colors.muted, textAlign: 'center' },
   retryButton: {
-    marginTop: 14,
-    backgroundColor: '#008080',
-    borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    marginTop: space.gutter,
+    backgroundColor: colors.accent,
+    borderRadius: radius.round,
+    paddingHorizontal: space.gutter,
+    paddingVertical: space.md,
   },
-  retryButtonText: { color: '#fff', fontWeight: '800' },
+  retryButtonText: { color: colors.onAccent, fontWeight: '800' },
 });

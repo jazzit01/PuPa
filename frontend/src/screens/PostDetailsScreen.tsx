@@ -1,10 +1,13 @@
+import { sizes, space, radius, typography } from '../design/tokens';
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
+import { useTheme, useStyles } from '../design/Theme';
+import { Palette } from '../design/tokens';
+import { Text, TextInput, TouchableOpacity, SafeAreaView } from '../design/primitives';
 import { usePostReaction } from '../hooks/usePostReaction';
 import React, { useState, useEffect } from 'react';
-import { 
-  StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  SafeAreaView, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, Keyboard, Share 
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  StyleSheet, View, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, Keyboard, Share } from 'react-native';
+import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
@@ -12,8 +15,11 @@ import { timeAgo } from '../utils/timeAgo';
 import { API_URL } from '../config';
 
 export default function PostDetailsScreen({ route, navigation }: any) {
+  const { colors } = useTheme();
+  const styles = useStyles(createStyles);
+
   const { userToken, userData } = useAuth();
-  
+
   // Handle both scenarios: Passed Object OR Passed ID
   const initialPost = route.params?.post;
   const postId = route.params?.postId || initialPost?.id;
@@ -24,7 +30,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
 
   const [replyToCommentId, setReplyToCommentId] = useState<number | null>(null);
   const [replyToUsername, setReplyToUsername] = useState<string | null>(null);
-  
+
   const [loading, setLoading] = useState(true); // Load if no data yet
   const [sending, setSending] = useState(false);
 
@@ -67,7 +73,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     if (!newComment.trim()) return;
     setSending(true);
     try {
-      await axios.post(`${API_URL}/posts/${postId}/comment`, 
+      await axios.post(`${API_URL}/posts/${postId}/comment`,
         { content: newComment, parent_id: replyToCommentId },
         { headers: { Authorization: `Bearer ${userToken}` } }
       );
@@ -85,7 +91,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
 
   const handleSave = async () => {
     if (!post) return;
-    
+
     const newStatus = !post.is_saved;
     setPost((prev: any) => ({ ...prev, is_saved: newStatus }));
 
@@ -149,7 +155,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     const isOwner = String(userData?.user_id) === String(post.owner?.id);
     if (isOwner) {
       Alert.alert("Options", "", [
-        { 
+        {
           text: "Delete",
           style: "destructive",
           onPress: () => {
@@ -188,7 +194,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     if (!post) return;
     try {
       await Share.share({
-        message: `Check out this post by @${post.owner?.username}: ${post.content} - via PuPa`,
+        message: `Check out this post by @${post.owner?.username}: ${post.content} - via WSON`,
       });
     } catch (error) {
       console.log(error);
@@ -197,7 +203,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
 
   const renderHeader = () => {
       if (!post) return null;
-      
+
       let formattedOriginal = null;
       if (post.original_post) {
           formattedOriginal = {
@@ -207,13 +213,13 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       }
 
       return (
-        <View style={{ marginBottom: 20 }}>
-          <PostCard 
+        <View style={{ marginBottom: space.lg }}>
+          <PostCard
             id={post.id}
             username={post.owner?.username || "User"}
             fullName={post.owner?.full_name}
             ownerImage={post.owner?.profile_image_url}
-            userType={post.owner?.user_type}
+            ownerId={post.owner?.id} userType={post.owner?.user_type}
             collegeName={post.owner?.college_name}
             isVerified={!!post.owner?.is_verified_partner}
             highlightReason={
@@ -239,10 +245,10 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
             hasLocation={!!post.location_lat}
             locationName={post.location_name}
-            
+
             // Interaction Handlers (Simplified for Detail View)
-            onComment={() => {}} 
-            onPraise={handlePraise} 
+            onComment={() => {}}
+            onPraise={handlePraise}
             onShoutout={handleShoutout}
             onShare={handleShare}
             onOptions={handleOptions}
@@ -256,17 +262,17 @@ export default function PostDetailsScreen({ route, navigation }: any) {
   };
 
   if (loading) {
-      return <View style={styles.center}><ActivityIndicator size="large" color="#008080" /></View>;
+      return <View style={styles.center}><ActivityIndicator size="large" color={colors.accent} /></View>;
   }
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.navBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color="#333" />
+        <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Go back">
+          <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.navTitle}>Post</Text>
-        <View style={{width: 24}} /> 
+        <View style={{ width: sizes.control }} />
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
@@ -287,10 +293,10 @@ export default function PostDetailsScreen({ route, navigation }: any) {
               <View style={styles.commentBubble}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: 'center' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={styles.commentUser}>@{item.username}</Text>
+                    <Text style={styles.commentUser}>@{item.username}</Text><AccountCategoryIcon userId={item.user_id} />
                     {isOwner && (
-                      <View style={{ backgroundColor: '#E0F2F1', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, marginLeft: 6 }}>
-                        <Text style={{ fontSize: 10, color: '#008080', fontWeight: 'bold' }}>Author</Text>
+                      <View style={{ backgroundColor: colors.raised, borderRadius: 4, paddingHorizontal: space.sm, paddingVertical: 2, marginLeft: space.sm }}>
+                        <Text style={{ fontSize: typography.caption.fontSize, color: colors.link, fontWeight: 'bold' }}>Author</Text>
                       </View>
                     )}
                   </View>
@@ -324,8 +330,8 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                       }
                     }}
                   >
-                    <Ionicons name={item.is_liked ? "heart" : "heart-outline"} size={14} color={item.is_liked ? "#E91E63" : "#666"} />
-                    <Text style={[styles.commentActionText, { marginLeft: 4, color: item.is_liked ? "#E91E63" : "#444" }]}>{item.likes_count || 0}</Text>
+                    <Ionicons name={item.is_liked ? "heart" : "heart-outline"} size={sizes.metadata} color={item.is_liked ? colors.danger : colors.muted} />
+                    <Text style={[styles.commentActionText, { marginLeft: space.xs, color: item.is_liked ? colors.danger : colors.text }]}>{item.likes_count || 0}</Text>
                   </TouchableOpacity>
 
                   {/* 💬 REPLY */}
@@ -353,7 +359,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                       }
                     }}
                   >
-                    <Text style={[styles.commentActionText, { color: "red" }]}>
+                    <Text style={[styles.commentActionText, { color: colors.danger }]}>
                       Remove
                     </Text>
                   </TouchableOpacity>
@@ -363,68 +369,67 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             );
           }}
           ListEmptyComponent={<Text style={styles.emptyText}>No comments yet.</Text>}
-          contentContainerStyle={{ paddingBottom: 100 }}
+          contentContainerStyle={{ paddingBottom: space.gutter }}
         />
 
-        <View style={styles.inputBar}>
+        <View>
           {replyToUsername && (
             <View style={styles.replyBanner}>
               <Text style={styles.replyBannerText}>Replying to @{replyToUsername}</Text>
-              <TouchableOpacity onPress={() => { setReplyToCommentId(null); setReplyToUsername(null); }}>
-                <Ionicons name="close" size={16} color="#666" />
+              <TouchableOpacity accessibilityLabel="Cancel reply" onPress={() => { setReplyToCommentId(null); setReplyToUsername(null); }}>
+                <Ionicons name="close" size={sizes.metadata} color={colors.muted} />
               </TouchableOpacity>
             </View>
           )}
-          <TextInput 
-            style={styles.input} 
-            placeholder={replyToUsername ? `Reply to @${replyToUsername}...` : "Add a comment..."} 
+          <View style={styles.inputBar}><TextInput
+            style={styles.input}
+            placeholder={replyToUsername ? `Reply to @${replyToUsername}...` : "Add a comment..."}
             value={newComment}
             onChangeText={setNewComment}
             multiline
           />
-          <TouchableOpacity onPress={handleSendComment} disabled={sending}>
-            {sending ? <ActivityIndicator color="#008080" /> : <Ionicons name="send" size={24} color="#008080" />}
+          <TouchableOpacity onPress={handleSendComment} disabled={sending} accessibilityLabel="Send comment">
+            {sending ? <ActivityIndicator color={colors.accent} /> : <Ionicons name="send" size={sizes.icon} color={colors.accent} />}
           </TouchableOpacity>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', paddingTop: Platform.OS === 'android' ? 40 : 0 },
+const createStyles = (colors: Palette) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.surface, paddingTop: 0 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  navBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 15, borderBottomWidth: 1, borderBottomColor: '#f0f0f0' },
-  navTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-  divider: { paddingHorizontal: 15, marginBottom: 10 },
-  sectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#666' },
-  commentItem: { flexDirection: 'row', paddingHorizontal: 15, marginBottom: 15 },
-  avatarSmall: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#e0f2f1', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
-  avatarTextSmall: { fontSize: 12, fontWeight: 'bold', color: '#008080' },
-  commentBubble: { backgroundColor: '#f0f2f5', padding: 12, borderRadius: 15, flex: 1, borderTopLeftRadius: 2 },
-  commentUser: { fontWeight: 'bold', fontSize: 13, marginBottom: 2, color: '#333' },
-  commentTime: { fontSize: 10, color: '#999' },
-  commentText: { fontSize: 14, color: '#444', lineHeight: 20 },
-  emptyText: { textAlign: 'center', color: '#999', marginTop: 20 },
-  inputBar: { flexDirection: 'row', alignItems: 'center', padding: 10, borderTopWidth: 1, borderTopColor: '#f0f0f0', backgroundColor: '#fff' },
-  input: { flex: 1, backgroundColor: '#f0f2f5', borderRadius: 20, paddingHorizontal: 15, paddingVertical: 10, marginRight: 10, maxHeight: 100 },
+  navBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.gutter, paddingVertical: space.xs, minHeight: sizes.header, borderBottomWidth: 1, borderBottomColor: colors.line },
+  navTitle: { fontSize: typography.heading.fontSize, fontWeight: 'bold', color: colors.text },
+  divider: { paddingHorizontal: space.gutter, marginBottom: space.md },
+  sectionTitle: { fontSize: typography.body.fontSize, fontWeight: 'bold', color: colors.muted },
+  commentItem: { flexDirection: 'row', paddingHorizontal: space.gutter, marginBottom: space.gutter },
+  avatarSmall: { width: sizes.avatar.feed, height: sizes.avatar.feed, borderRadius: radius.round, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center', marginRight: space.md },
+  avatarTextSmall: { fontSize: typography.caption.fontSize, fontWeight: 'bold', color: colors.link },
+  commentBubble: { backgroundColor: colors.raised, padding: space.md, borderRadius: radius.media, flex: 1, borderTopLeftRadius: 2 },
+  commentUser: { fontWeight: 'bold', fontSize: typography.caption.fontSize, marginBottom: 2, color: colors.text },
+  commentTime: { fontSize: typography.caption.fontSize, color: colors.muted },
+  commentText: { fontSize: typography.label.fontSize, color: colors.text, lineHeight: typography.label.lineHeight },
+  emptyText: { textAlign: 'center', color: colors.muted, marginTop: space.lg },
+  inputBar: { flexDirection: 'row', alignItems: 'center', padding: space.md, borderTopWidth: 1, borderTopColor: colors.control, backgroundColor: colors.surface },
+  input: { flex: 1, backgroundColor: colors.raised, borderRadius: radius.control, paddingHorizontal: space.gutter, paddingVertical: space.md, marginRight: space.md, maxHeight: 100 },
   replyBanner: {
-    position: 'absolute',
-    top: -38,
-    left: 12,
-    right: 12,
+    marginHorizontal: space.gutter,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#f7f7f7',
+    flexWrap: 'wrap',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: '#ececec',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderColor: colors.line,
+    borderRadius: radius.media,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
   },
-  replyBannerText: { color: '#444', fontSize: 12, fontWeight: '600' },
-  commentActionsRow: {  flexDirection: "row", marginTop: 8,  alignItems: "center",},
-  commentActionBtn: {  paddingVertical: 4, marginRight: 16 },
-  commentActionText: {  fontSize: 13,  color: "#444",  fontWeight: "600",},
+  replyBannerText: { color: colors.text, fontSize: typography.caption.fontSize, fontWeight: '600' },
+  commentActionsRow: {  flexDirection: "row", marginTop: space.sm,  alignItems: "center",},
+  commentActionBtn: {  paddingVertical: space.xs, marginRight: space.gutter },
+  commentActionText: {  fontSize: typography.caption.fontSize,  color: colors.text,  fontWeight: "600",},
 });

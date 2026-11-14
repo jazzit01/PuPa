@@ -227,3 +227,53 @@ Validation:
 - Blueprint passes Render's official JSON Schema, plus explicit Free-only/no-database/no-disk checks; workflow YAML parses. Original artwork, app identity and signing source are unchanged.
 
 No Render/Neon deployment was activated, no paid resources created/approved, and no live standalone APK is claimed. Required live bindings (`DATABASE_URL`/Neon URL, Render access/hook and real staging HTTPS origin) are not configured here. The owner can complete setup entirely through existing Render/Neon/GitHub browser accounts. Product payments and production deployment remain disabled.
+
+### Post-PR #3 quick audit (13 November 2026)
+
+PR #3 merged feature/wson-foundation into main at `99208cf`; the staging branch remained at `2e9bb38` and its tracked tree matched main before this audit's small CSS fix. Existing workflow branch conditions still target staging explicitly; merging main did not launch staging deployment/APK jobs. Earlier failed runs predate the merge.
+
+Confirmed failures: the latest WSON checks failed only the mobile-width admin-layout assertion (mobile/client job passed); staging deploy/APK runs stopped with staging activation absent; free-account initialization lacked DATABASE_URL; initial signing enrollment lacked its signing password. Older SDK-manager/package-list failures were followed by successful legacy Android builds and require no repeat fix. Current secret/variable name-list APIs return HTTP 403, so current configuration is unverified; historical missing bindings are not proof of their current state. The encrypted staging signing file is absent on both merged trees. Account/APK readiness therefore remains blocked on owner configuration/enrollment and actual HTTPS/Neon readiness.
+
+Safe correction: metric cards now shrink/wrap long numeric/text values at mobile widths. The existing isolated Chromium admin smoke passed after the change. Commit uses skip-CI/skip-Render markers to avoid deployment; hosted verification of this fix remains pending. No merge, deployment, live account initialization, database reset or signing operation was performed.
+
+### Android staging Activity delivery fix (13 November 2026)
+
+Reproduced the red-dot/empty-Activity mismatch in an isolated API test: likes (legacy praise and typed reactions) and comments persist recipient notifications and increment `/notifications/unread_count`, but the app requested `/notifications` while the list route only accepted `/notifications/`. Behind Render HTTPS termination and the existing `--no-proxy-headers` startup, FastAPI returned a 307 with an **HTTP** Location. Android release cleartext policy blocks that redirect; the Activity screen swallowed the failure and displayed a false empty state. No missing notification rows or recipient-policy bypass was needed to reproduce it.
+
+- Both list URL forms now return the same authenticated, recipient/visibility-filtered response directly, supporting installed APKs without relaxing TLS or proxy trust. New clients request the canonical slash URL.
+- Activity shows load/read failures and Retry, uses bounded request timeouts, ignores superseded/account-stale loads, and updates local read state/badge only after successful writes. Likes/comments retain their event type when grouped and filtered. Self-notification exclusions and creation transactions are preserved.
+- Added API regressions for creation/persistence, no HTTPS downgrade redirect, recipient isolation, self-exclusion, reaction-update deduplication, idempotent single-read and recipient-scoped read-all/counts. Added an actual Expo web/Chromium Activity regression against a temporary local API/database, and wired it into WSON checks. The bell now has an accessible label for users and the browser test.
+
+Validation: 86 backend tests passed on isolated SQLite (two PostgreSQL-only tests skipped); all 22 notification/community tests passed on isolated local PostgreSQL. All 18 client/build tests and TypeScript passed. Actual Activity browser checks passed for like/comment rendering, filters, failed-load Retry, failed read-all preserving unread rows, and successful read-all persistence. Android Hermes JavaScript/assets export passed. These checks do not claim physical Android or live Render/Neon acceptance. No live database access/reset, secret/signing changes, production deployment or main merge was performed.
+
+### Backend container-check startup fix (13 November 2026)
+
+Confirmed GitHub run `43407521680` failed only the generic container smoke step after the image built; preceding backend/API/migration/browser checks passed. Reproducing the image's default startup locally produced exit code 1 and `RuntimeError: This launcher only starts staging`. The image intentionally defaults to `python staging_start.py` for Render Free, but the generic smoke provisions development-mode `wson_test`, migrates separately and tests filesystem media. Its implicit reliance on the old Uvicorn default caused the process to exit before serving readiness; this was not a slow-start or read-only filesystem failure.
+
+- The generic smoke explicitly launches the development API with Uvicorn and preserves its read-only/non-root/resource restrictions. The readiness timeout is unchanged.
+- Failed startup now fails promptly with container state and bounded, credential-redacted logs. The stopped test container is retained only until diagnostic capture, then removed in cleanup.
+- The dedicated staging smoke now invokes the image's default command directly, guarding Render's actual startup path rather than overriding it with the same command. Staging-only database/TLS/migration/media safeguards are unchanged.
+
+Validation: rebuilt `wson-api:ci`; the generic PostgreSQL/read-only container smoke passed including auth, free signup, privacy, image/video upload and admin audit. The TLS PostgreSQL staging container smoke passed including default startup/migrations, 512 MiB non-root/read-only operation, and durable accounts/tokens/posts/media across container replacement. Full isolated SQLite backend suite: 86 passed, two PostgreSQL-only checks skipped; PostgreSQL paths were exercised by both container smokes. All resources used were disposable/local; no Neon access/reset, hosted secret/signing changes or main merge.
+
+### WSON Android UI redesign (14 November 2026)
+
+Audited all 22 screen implementations plus the profile alias and documented route/feature inventory in `WSON_UI_REDESIGN.md`. Implemented reusable semantic light/dark tokens, theme/appearance persistence, safe areas, accessible controls/states, compact navigation and text-first post layouts. Migrated every screen, retaining feature handlers/API contracts, free business registration and approved artwork. Composer is scrollable/keyboard-safe; forced 4:3 selection editing is removed and original media previews are contained with loaded dimensions. Added navigable other-user profiles, compact Activity/Inbox/discovery, wrapped narrow controls and clear errors. One official SDK-compatible `expo-system-ui` module enables Android system appearance.
+
+The existing notification redirect fix (`1c6aa75`) was verified, not reimplemented: recipient creation/persistence/filtering/counts/read behavior and self-exclusion tests still pass, including actual Activity rendering/retry/read interactions.
+
+Validation: 86 SQLite tests passed (two PG-only skips), 88 PostgreSQL tests passed, admin Chromium passed, 21 client/build/contrast/media tests and TypeScript passed; Android Hermes export/native appearance introspection and narrow light/dark UI flows passed. CI retains fixture previews for three days; committed examples and exact acceptance limits are in the UI redesign document. No API/schema, Neon data, Render configuration, secret, signing credential, APK workflow or main-branch change. Physical Android/TalkBack/IME/native-map and standalone APK acceptance remain pending.
+
+### Physical Android Home corrections — original brand and category icons
+
+Recovered original colors from pre-redesign `58ce761`: primary #008080, action #007367, deep #006D68, tint #E0F2F1, soft tint #EAF7F6, liked #E91E63 and unread #FF3B30. Removed the incorrect violet substitution; frozen brand tokens, regression assertions, `WSON_BRAND.md` and frontend `AGENTS.md` prohibit future unrequested palette substitutions. Retained light/dark layout/typography; dark small-action text uses the original teal tint for contrast.
+
+Removed CampusHighlights and its fetch/space from Home. Header/college pill/composer/feed tabs/posts remain; Explore/Community still provides campus/local flows. Replaced Business/Student category text chips with one 16px outline-icon component across posts/reposts, profile headers, comments, search/discovery and other identity rows. Uses actual normal/partner types, existing signup/catalog labels and staging persona categories; custom/hidden categories fall back neutrally with accessible names. Missing metadata uses existing authenticated profile reads, session-scoped coalescing/expiry and denial fallback; no API/schema change. Verification remains independently server-controlled.
+
+Validation: TypeScript, 26 client/build/brand/category/cache/contrast tests, four notification API regressions, Android Hermes/assets export and expanded 320px light/dark browser flows passed. Browser checks confirm the absent Home panel, partner category resolution in feed/profile, preserved campus access, posting/reactions/comments/messages and notification read states. Review fixtures updated. No physical-device retest is claimed; no Neon reset, backend API/signing changes or main merge.
+
+### Mobile UI precision corrections — 14 November 2026
+
+Audited and corrected shared dimensions, icon baselines, action targets, screen gutters, typography, avatars, profile statistics/grid, composer controls, reply layout, scrollable menus and safe areas across existing screens. Original teal brand, account-category icons, navigation, API contracts and deployment/signing configuration preserved. Added five responsive-layout/token regressions and expanded actual Expo/API browser geometry and interaction checks. See `WSON_UI_PRECISION_AUDIT.md` for inventory, findings and manual acceptance limits.
+
+Validation: TypeScript; 31 client tests; 86 backend tests (two PostgreSQL-only skips); expanded narrow light/dark browser/social/Activity flows; Android Hermes/assets export passed. Physical-device font scaling, TalkBack, keyboard and native media/map acceptance remain pending.

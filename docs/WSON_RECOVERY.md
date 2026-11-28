@@ -10,7 +10,7 @@ Recovery inspection: 12 November 2026.
 - `develop`: `daecb4c162839c721fccb54b3cee70280da2c2d4` (Add project handover guide, 20 April 2026).
 - Fast-forwarded `work` to `develop`, preserving its complete committed history. No reset, checkout replacement, deletion, or push was performed.
 - No local changes, stashes, or unreachable commits were present before recovery. No additional pull-request head refs were advertised.
-- Read `PROJECT_HANDOVER_GUIDE.md`, `PROJECT_CONTEXT.md`, and `USER_JOURNEY_AUDIT.md`. The handover is the latest baseline; the context and audit contain stale descriptions.
+- Read `docs/history/PUPA_HANDOVER_GUIDE.md`, `docs/history/PUPA_PROJECT_CONTEXT.md`, and `docs/history/PUPA_USER_JOURNEY_AUDIT.md`. The handover is the latest baseline; the context and audit contain stale descriptions.
 - Searched available history and filenames for WSON, specifications, tracking, and admin work. No WSON master specification, implementation tracker, or admin panel implementation was found.
 
 The exact WSON stopping point cannot be established from these materials. The last recoverable committed point is the PuPa handover above. Work committed only in the unavailable machine, or its uncommitted files, cannot be recovered from this checkout. Their contents and extent remain unknown; do not assume they were empty or rebuild a guessed replacement.

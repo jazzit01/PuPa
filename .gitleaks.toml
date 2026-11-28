@@ -1,0 +1,19 @@
+# Secret scanning for the current tree (CI runs gitleaks with --no-git).
+# Historical credentials in Git history must be rotated at their providers; scanning cannot revoke them.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Clearly labelled test-only fixtures and generated lockfiles"
+paths = [
+  '''backend/tests/''',
+  '''frontend/tests/''',
+  '''frontend/package-lock\.json''',
+  '''backend/\.env\.example''',
+]
+regexes = [
+  '''ci-test-only''',
+  '''ci-signing-key-not-for-production''',
+  '''test-only-signing-key-not-for-deployment''',
+  '''replace-[a-z-]+''',
+]

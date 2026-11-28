@@ -117,3 +117,43 @@ def test_plan_and_verification_do_not_purchase_feed_prominence(api):
         verified_score = decorate_posts([post], db, viewer)[0].feed_score
         assert abs(free_score - ordinary_score) < 0.01
         assert abs(verified_score - ordinary_score) < 0.01
+
+
+def test_login_failures_are_limited_per_account_across_addresses(api):
+    client, _ = api
+    assert signup(client).status_code == 200
+    for _ in range(10):
+        assert login(client, password='WrongPass123').status_code == 401
+    # The correct password is refused while the account is cooling down, even with a new identity casing.
+    blocked = login(client, 'ALICE')
+    assert blocked.status_code == 429
+    assert blocked.headers['Retry-After'] == '900'
+    # Other accounts are unaffected.
+    assert signup(client, username='bob', email='bob@example.com').status_code == 200
+    assert login(client, 'bob').status_code == 200
+
+
+def test_username_availability_is_case_insensitive(api):
+    client, _ = api
+    assert signup(client).status_code == 200
+    assert client.get('/auth/check/Alice').json() == {'available': False}
+    assert client.get('/auth/check/someone_else').json() == {'available': True}
+
+
+def test_forwarded_header_is_ignored_unless_proxy_hops_are_configured(monkeypatch):
+    from starlette.requests import Request
+    from services import security
+
+    def request(forwarded):
+        headers = [(b'x-forwarded-for', forwarded.encode())] if forwarded else []
+        return Request({'type': 'http', 'headers': headers, 'client': ('10.0.0.9', 1234)})
+
+    monkeypatch.setattr(security, 'TRUSTED_PROXY_HOPS', 0)
+    assert security.client_ip(request('1.2.3.4')) == '10.0.0.9'
+    monkeypatch.setattr(security, 'TRUSTED_PROXY_HOPS', 1)
+    # A spoofed left-most entry is ignored; the proxy-appended right-most entry is used.
+    assert security.client_ip(request('6.6.6.6, 203.0.113.7')) == '203.0.113.7'
+    assert security.client_ip(request('not-an-ip')) == '10.0.0.9'
+    assert security.client_ip(request('')) == '10.0.0.9'
+    monkeypatch.setattr(security, 'TRUSTED_PROXY_HOPS', 2)
+    assert security.client_ip(request('6.6.6.6, 198.51.100.4, 10.1.1.1')) == '198.51.100.4'

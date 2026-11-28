@@ -9,11 +9,12 @@ Development branch: `feature/wson-foundation`, based on verified `develop` commi
 - [Architecture](docs/WSON_ARCHITECTURE.md)
 - [Security checklist](docs/WSON_SECURITY_CHECKLIST.md)
 - [Release checklist](docs/WSON_RELEASE_CHECKLIST.md)
+- [Items deferred to launch](docs/WSON_LAUNCH_DEFERRED.md)
 - [Development, migrations, admin bootstrap and container instructions](deployment/README.md)
 
 ## Cloud testing
 
-The current phone-testing path is [free Render + Neon staging with a standalone APK](deployment/STAGING.md): no local development setup, Metro or USB. Render Free, a separate Neon Free database and secure GitHub settings are required; no paid hosting is needed. The free API sleeps and the app handles waking it. Staging has not been deployed yet. The older local debug workflow remains available separately.
+The current phone-testing path is [free Render + Neon staging with a standalone APK](deployment/STAGING.md): no local development setup, Metro or USB. Render Free, a separate Neon Free database and secure GitHub settings are required; no paid hosting is needed. The free API sleeps and the app handles waking it. Staging deploys automatically from `feature/wson-foundation` once its GitHub/Render/Neon bindings are configured, and standalone staging APKs are built by GitHub Actions. The older local debug workflow remains available separately.
 
 ## Development
 
@@ -39,4 +40,4 @@ npm test
 npm audit --omit=dev --audit-level=high
 ```
 
-A passing build is not production acceptance. Real email delivery, rotation of historically exposed credentials, native device testing, backups, dependency follow-up and explicit public-release approval remain release gates. Nothing in this branch publicly deploys the app or activates payments. Older PuPa handover documents are retained as historical context; the WSON documents track current work.
+A passing build is not production acceptance. Real email delivery, rotation of historically exposed credentials, native device testing, backups, dependency follow-up and explicit public-release approval remain release gates. Nothing in this branch publicly deploys the app or activates payments. Older PuPa documents are archived in [docs/history](docs/history/README.md); the WSON documents track current work.

@@ -17,7 +17,10 @@ from database import get_db
 from config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
 from models import User, PasswordReset
 from schemas.auth_schema import UserSignup, TokenResponse, ForgotPasswordReset, RecoveryRequest
-from services.security import throttle, client_ip
+from services.security import throttle, throttle_exceeded, client_ip
+
+LOGIN_FAILURE_LIMIT = 10
+LOGIN_FAILURE_WINDOW_SECONDS = 900
 from services.mail import send_recovery_email
 
 # Ensure this matches the route prefix below
@@ -110,10 +113,15 @@ async def signup(user: UserSignup, request: Request, db: Session = Depends(get_d
 async def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     throttle(db, "login", client_ip(request), 30, 900)
     identity = form_data.username.strip().lower()
+    # Per-account failure limit stops password guessing that rotates across many addresses.
+    if throttle_exceeded(db, "login-failure", identity, LOGIN_FAILURE_LIMIT, LOGIN_FAILURE_WINDOW_SECONDS):
+        raise HTTPException(429, "Too many attempts. Please try again later.",
+                            headers={"Retry-After": str(LOGIN_FAILURE_WINDOW_SECONDS)})
     user = db.query(User).filter(
         or_(func.lower(User.username) == identity, func.lower(User.email) == identity)
     ).first()
     if not user or not user.is_active or not verify_password(form_data.password, user.password_hash):
+        throttle(db, "login-failure", identity, LOGIN_FAILURE_LIMIT, LOGIN_FAILURE_WINDOW_SECONDS)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
@@ -135,8 +143,10 @@ async def login_for_access_token(request: Request, form_data: OAuth2PasswordRequ
     }
 
 @router.get("/check/{username}")
-async def check_username(username: str, db: Session = Depends(get_db)):
-    exists = db.query(User).filter(User.username == username).first()
+async def check_username(username: str, request: Request, db: Session = Depends(get_db)):
+    throttle(db, "username-check", client_ip(request), 120, 300)
+    # Signup rejects case variants, so availability must be case-insensitive too.
+    exists = db.query(User.id).filter(func.lower(User.username) == username.strip().lower()).first()
     return {"available": not exists}
 
 

@@ -8,7 +8,7 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, View, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, Keyboard, Share } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import axios from 'axios';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
 import { timeAgo } from '../utils/timeAgo';
@@ -39,16 +39,12 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     try {
       // Recheck server privacy even if navigation supplied a cached post.
       {
-          const postRes = await axios.get(`${API_URL}/posts/${postId}`, {
-              headers: { Authorization: `Bearer ${userToken}` }
-          });
+          const postRes = await api.get(`/posts/${postId}`);
           setPost(postRes.data);
       }
 
       // Always fetch comments
-      const commentsRes = await axios.get(`${API_URL}/posts/${postId}/comments`, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
+      const commentsRes = await api.get(`/posts/${postId}/comments`);
       setComments(commentsRes.data);
     } catch (error) {
       console.log("Error loading post");
@@ -73,10 +69,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     if (!newComment.trim()) return;
     setSending(true);
     try {
-      await axios.post(`${API_URL}/posts/${postId}/comment`,
-        { content: newComment, parent_id: replyToCommentId },
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/posts/${postId}/comment`, { content: newComment, parent_id: replyToCommentId });
       setReplyToCommentId(null);
       setReplyToUsername(null);
       setNewComment('');
@@ -96,9 +89,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     setPost((prev: any) => ({ ...prev, is_saved: newStatus }));
 
     try {
-      await axios.post(`${API_URL}/posts/${post.id}/save`, {}, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
+      await api.post(`/posts/${post.id}/save`, {});
     } catch (e) {
       setPost((prev: any) => ({ ...prev, is_saved: !newStatus }));
       Alert.alert("Error", "Could not save post.");
@@ -116,9 +107,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     }) : prev);
 
     try {
-      await axios.post(`${API_URL}/posts/${post.id}/praise`, {}, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
+      await api.post(`/posts/${post.id}/praise`, {});
     } catch (error) {
       setPost((prev: any) => prev ? ({
         ...prev,
@@ -138,9 +127,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
         text: "Yes",
         onPress: async () => {
           try {
-            await axios.post(`${API_URL}/posts/${post.id}/shoutout`, {}, {
-              headers: { Authorization: `Bearer ${userToken}` }
-            });
+            await api.post(`/posts/${post.id}/shoutout`, {});
             setPost((prev: any) => prev ? ({ ...prev, shoutouts_count: prev.shoutouts_count + 1 }) : prev);
           } catch (error) {
             Alert.alert("Error", "Could not create shoutout.");
@@ -166,9 +153,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                 style: "destructive",
                 onPress: async () => {
                   try {
-                    await axios.delete(`${API_URL}/posts/${post.id}`, {
-                      headers: { Authorization: `Bearer ${userToken}` }
-                    });
+                    await api.delete(`/posts/${post.id}`);
                     navigation.goBack();
                   } catch (error: any) {
                     Alert.alert("Error", error.response?.data?.detail || "Could not delete post.");
@@ -313,16 +298,9 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                     onPress={async () => {
                       try {
                         if (item.is_liked) {
-                          await axios.delete(
-                            `${API_URL}/posts/comments/${item.id}/praise`,
-                            { headers: { Authorization: `Bearer ${userToken}` } }
-                          );
+                          await api.delete(`/posts/comments/${item.id}/praise`);
                         } else {
-                          await axios.post(
-                            `${API_URL}/posts/comments/${item.id}/praise`,
-                            {},
-                            { headers: { Authorization: `Bearer ${userToken}` } }
-                          );
+                          await api.post(`/posts/comments/${item.id}/praise`, {});
                         }
                         fetchData();
                       } catch {
@@ -350,9 +328,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                     style={styles.commentActionBtn}
                     onPress={async () => {
                       try {
-                        await axios.delete(`${API_URL}/posts/comments/${item.id}`, {
-                          headers: { Authorization: `Bearer ${userToken}` },
-                        });
+                        await api.delete(`/posts/comments/${item.id}`);
                         fetchData();
                       } catch {
                         Alert.alert("Not allowed", "You can’t remove this comment");

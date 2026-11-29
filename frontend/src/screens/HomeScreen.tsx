@@ -9,7 +9,7 @@ import {
   StyleSheet, View, FlatList, Platform, Alert, RefreshControl, ActivityIndicator, Share } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { Heart, MessageCircle, PenSquare, Image as ImageIcon, Sparkles } from 'lucide-react-native';
-import axios from 'axios';
+import { api } from '../api/client';
 import PostCard from '../components/PostCard';
 import TrendingPill from '../components/TrendingPill';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -41,9 +41,7 @@ export default function HomeScreen() {
     const request = ++generation.current;
     setFeedError(false);
     try {
-      const response = await axios.get(`${API_URL}/posts/feed?mode=${mode}&limit=30`, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
+      const response = await api.get(`/posts/feed?mode=${mode}&limit=30`);
       if (request !== generation.current) return;
       setPosts(response.data);
       setHasMore(response.data.length === 30);
@@ -65,7 +63,7 @@ export default function HomeScreen() {
     const request = generation.current;
     pendingMore.current = true; setLoadingMore(true);
     try {
-      const result = await axios.get(`${API_URL}/posts/feed?mode=${mode}&limit=30&before_id=${Math.min(...posts.map(post => post.id))}`, { headers: { Authorization: `Bearer ${userToken}` } });
+      const result = await api.get(`/posts/feed?mode=${mode}&limit=30&before_id=${Math.min(...posts.map(post => post.id))}`);
       if (request !== generation.current) return;
       setPosts(previous => [...previous, ...result.data.filter((post: any) => !previous.some(item => item.id === post.id))]);
       setHasMore(result.data.length === 30);
@@ -87,9 +85,7 @@ export default function HomeScreen() {
           p.id === postId ? { ...p, is_liked: !wasLiked, likes_count: wasLiked ? previousLikesCount - 1 : previousLikesCount + 1 } : p
         )
       );
-      await axios.post(`${API_URL}/posts/${postId}/praise`, {}, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
+      await api.post(`/posts/${postId}/praise`, {});
     } catch (e) {
       setPosts(currentPosts =>
         currentPosts.map(p =>
@@ -106,9 +102,7 @@ export default function HomeScreen() {
       {
         text: "Yes", onPress: async () => {
           try {
-            await axios.post(`${API_URL}/posts/${postId}/shoutout`, {}, {
-              headers: { Authorization: `Bearer ${userToken}` }
-            });
+            await api.post(`/posts/${postId}/shoutout`, {});
             onRefresh();
           } catch (e) { Alert.alert("Error", "Failed"); }
         }
@@ -119,9 +113,7 @@ export default function HomeScreen() {
   const handleDelete = async (postId: number) => {
     try {
       setPosts(prev => prev.filter(p => p.id !== postId));
-      await axios.delete(`${API_URL}/posts/${postId}`, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
+      await api.delete(`/posts/${postId}`);
     } catch (e) { onRefresh(); }
   };
 
@@ -132,9 +124,7 @@ export default function HomeScreen() {
     ));
 
     try {
-      await axios.post(`${API_URL}/posts/${postId}/save`, {}, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
+      await api.post(`/posts/${postId}/save`, {});
     } catch (e) {
       // Revert on failure
       setPosts(current => current.map(p =>

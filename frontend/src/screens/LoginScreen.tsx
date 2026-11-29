@@ -4,9 +4,8 @@ import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View, KeyboardAvoidingView, Platform, Alert, ActivityIndicator } from 'react-native';
-import axios from 'axios';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { API_URL } from '../config';
 
 // Fix: Remove onNavigate, only accept navigation
 interface Props {
@@ -44,9 +43,7 @@ export default function LoginScreen({ navigation }: Props) {
       formData.append('username', cleanIdentifier);
       formData.append('password', password);
 
-      const response = await axios.post(`${API_URL}/auth/token`, formData.toString(), {
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-      });
+      const response = await api.post('/auth/token', formData.toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
 
       setLoading(false);
       await login(response.data.access_token, response.data.user);

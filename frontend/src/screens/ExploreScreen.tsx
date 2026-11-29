@@ -22,7 +22,7 @@ import {
   Flame,
   Clock3,
 } from 'lucide-react-native';
-import axios from 'axios';
+import { api } from '../api/client';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
@@ -81,12 +81,8 @@ export default function ExploreScreen() {
     setLoadError('');
     try {
       const [overviewRes, postsRes] = await Promise.all([
-        axios.get(`${API_URL}/users/discovery/overview`, {
-          headers: { Authorization: `Bearer ${userToken}` },
-        }),
-        axios.get(`${API_URL}/posts/explore/discovery`, {
-          headers: { Authorization: `Bearer ${userToken}` },
-        }),
+        api.get('/users/discovery/overview'),
+        api.get('/posts/explore/discovery'),
       ]);
 
       setOverview(overviewRes.data);
@@ -124,9 +120,7 @@ export default function ExploreScreen() {
 
     setSearching(true);
     try {
-      const response = await axios.get(`${API_URL}/users/discovery/search/${encodeURIComponent(trimmed)}`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
+      const response = await api.get(`/users/discovery/search/${encodeURIComponent(trimmed)}`);
       if (version !== searchVersion.current) return;
       setSearchResults(response.data || { people: [], topics: [], colleges: [], businesses: [] });
     } catch (error) {
@@ -173,11 +167,7 @@ export default function ExploreScreen() {
     syncOverviewList(key, (items) => items.filter((item) => item.id !== userId));
 
     try {
-      await axios.post(
-        `${API_URL}/users/${userId}/follow`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/users/${userId}/follow`, {});
     } catch (error) {
       setOverview((prev) => ({
         ...prev,
@@ -201,11 +191,7 @@ export default function ExploreScreen() {
     );
 
     try {
-      await axios.post(
-        `${API_URL}/users/topics/${encodeURIComponent(normalized)}/follow`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/users/topics/${encodeURIComponent(normalized)}/follow`, {});
     } catch (error) {
       setOverview((prev) => ({
         ...prev,
@@ -232,11 +218,7 @@ export default function ExploreScreen() {
     );
 
     try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/praise`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/posts/${postId}/praise`, {});
     } catch (error) {
       syncPosts((posts) =>
         posts.map((post) =>
@@ -253,11 +235,7 @@ export default function ExploreScreen() {
     );
 
     try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/save`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/posts/${postId}/save`, {});
     } catch (error) {
       syncPosts((posts) =>
         posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post))
@@ -269,9 +247,7 @@ export default function ExploreScreen() {
   const handleDelete = async (postId: number) => {
     syncPosts((posts) => posts.filter((post) => post.id !== postId));
     try {
-      await axios.delete(`${API_URL}/posts/${postId}`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
+      await api.delete(`/posts/${postId}`);
     } catch (error) {
       fetchExplore();
     }
@@ -284,11 +260,7 @@ export default function ExploreScreen() {
         text: 'Yes',
         onPress: async () => {
           try {
-            await axios.post(
-              `${API_URL}/posts/${postId}/shoutout`,
-              {},
-              { headers: { Authorization: `Bearer ${userToken}` } }
-            );
+            await api.post(`/posts/${postId}/shoutout`, {});
             fetchExplore();
           } catch (error) {
             Alert.alert('Error', 'Could not repost this.');

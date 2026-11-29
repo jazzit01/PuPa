@@ -8,8 +8,7 @@ import { Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Linking, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import axios from 'axios';
-import { API_URL } from '../config';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { CommunityEntry } from '../types/community';
 type Reply = { id: number; body: string; created_at: string; author: { id: number; username: string } };
@@ -25,11 +24,10 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const options = { headers: { Authorization: `Bearer ${userToken}` } };
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [a, b] = await Promise.all([axios.get(`${API_URL}/community/entries/${id}`, { headers: { Authorization: `Bearer ${userToken}` } }), axios.get(`${API_URL}/community/entries/${id}/replies`, { headers: { Authorization: `Bearer ${userToken}` } })]);
+      const [a, b] = await Promise.all([api.get(`/community/entries/${id}`), api.get(`/community/entries/${id}/replies`)]);
       setEntry(a.data); setReplies(b.data); setHasMore(b.data.length === 50);
     } catch { setEntry(null); setReplies([]); Alert.alert('Community post', 'This post is unavailable or access has changed.'); }
     finally { setLoading(false); }
@@ -52,11 +50,11 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
       {entry.starts_at && <Text style={styles.help}>Starts {new Date(entry.starts_at).toLocaleString()}</Text>}
       {entry.expires_at && <Text style={styles.help}>{entry.is_expired ? 'Expired' : 'Expires'} {new Date(entry.expires_at).toLocaleString()}</Text>}
       {entry.external_url && <TouchableOpacity onPress={() => Alert.alert('Open external website?', entry.external_url || '', [{ text: 'Cancel', style: 'cancel' }, { text: 'Open', onPress: () => Linking.openURL(entry.external_url!).catch(() => Alert.alert('Link', 'Could not open this website.')) }])}><Text style={styles.link}>Open external link ↗</Text></TouchableOpacity>}
-      <TouchableOpacity disabled={busy} accessibilityRole="button" onPress={() => perform(() => entry.is_saved ? axios.delete(`${API_URL}/community/entries/${id}/save`, options) : axios.put(`${API_URL}/community/entries/${id}/save`, {}, options))}><Text style={styles.link}>{entry.is_saved ? 'Saved · Remove from saved' : 'Save for later'}</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy} accessibilityRole="button" onPress={() => perform(() => entry.is_saved ? api.delete(`/community/entries/${id}/save`) : api.put(`/community/entries/${id}/save`, {}))}><Text style={styles.link}>{entry.is_saved ? 'Saved · Remove from saved' : 'Save for later'}</Text></TouchableOpacity>
       <View style={styles.actions}>{own ? <>
         <TouchableOpacity onPress={() => navigation.push('Community', { editEntry: entry })}><Text style={styles.link}>Edit</Text></TouchableOpacity>
-        <TouchableOpacity disabled={busy} onPress={() => perform(() => axios.put(`${API_URL}/community/entries/${id}`, { ...entry, status: entry.status === 'open' ? 'closed' : 'open' }, options))}><Text style={styles.link}>{entry.status === 'open' ? 'Close discussion' : 'Reopen'}</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => Alert.alert('Remove post?', 'This removes it from community discovery.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: async () => { try { await axios.delete(`${API_URL}/community/entries/${id}`, options); navigation.goBack(); } catch { Alert.alert('Community', 'Could not remove post.'); } } }])}><Text style={styles.danger}>Remove</Text></TouchableOpacity>
+        <TouchableOpacity disabled={busy} onPress={() => perform(() => api.put(`/community/entries/${id}`, { ...entry, status: entry.status === 'open' ? 'closed' : 'open' }))}><Text style={styles.link}>{entry.status === 'open' ? 'Close discussion' : 'Reopen'}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => Alert.alert('Remove post?', 'This removes it from community discovery.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: async () => { try { await api.delete(`/community/entries/${id}`); navigation.goBack(); } catch { Alert.alert('Community', 'Could not remove post.'); } } }])}><Text style={styles.danger}>Remove</Text></TouchableOpacity>
       </> : <>
         <TouchableOpacity onPress={() => navigation.navigate('Chat', { otherUserId: entry.author.id, otherUsername: entry.author.username })}><Text style={styles.link}>Message author</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => navigation.navigate('Safety', { target: { type: 'entry', id: entry.id, label: entry.title } })}><Text style={styles.danger}>Report</Text></TouchableOpacity>
@@ -64,17 +62,17 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
       <Text style={styles.heading}>Discussion</Text>
       {entry.status === 'open' && !entry.is_expired ? <>
         <TextInput accessibilityLabel="Discussion reply" placeholder="Add a thoughtful reply" multiline maxLength={2000} style={styles.input} value={draft} onChangeText={setDraft} />
-        <TouchableOpacity style={styles.button} disabled={busy || !draft.trim()} onPress={() => perform(async () => { await axios.post(`${API_URL}/community/entries/${id}/replies`, { body: draft.trim() }, options); setDraft(''); })}><Text style={styles.buttonText}>Reply</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.button} disabled={busy || !draft.trim()} onPress={() => perform(async () => { await api.post(`/community/entries/${id}/replies`, { body: draft.trim() }); setDraft(''); })}><Text style={styles.buttonText}>Reply</Text></TouchableOpacity>
       </> : <Text style={styles.help}>This discussion is closed or the listing has expired.</Text>}
     </> : loading ? <ActivityIndicator color={colors.accent} /> : <Text style={styles.help}>This post is unavailable.</Text>}
   </View>;
   return <KeyboardScreen><FlatList style={styles.screen} data={replies} keyExtractor={(reply) => String(reply.id)} ListHeaderComponent={header} keyboardShouldPersistTaps="handled"
     refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
     renderItem={({ item }) => <View style={styles.card}><View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.author}>@{item.author.username}</Text><AccountCategoryIcon userId={item.author.id} /></View><Text style={styles.body}>{item.body}</Text>
-      {(String(item.author.id) === String(userData?.user_id) || own) && <TouchableOpacity disabled={busy} onPress={() => perform(() => axios.delete(`${API_URL}/community/replies/${item.id}`, options))}><Text style={styles.danger}>Remove reply</Text></TouchableOpacity>}
+      {(String(item.author.id) === String(userData?.user_id) || own) && <TouchableOpacity disabled={busy} onPress={() => perform(() => api.delete(`/community/replies/${item.id}`))}><Text style={styles.danger}>Remove reply</Text></TouchableOpacity>}
     </View>}
     ListFooterComponent={<View style={{ padding: space.lg, paddingBottom: 80 }}>{hasMore && replies.length > 0 && <TouchableOpacity disabled={busy} onPress={async () => {
-      setBusy(true); try { const result = await axios.get(`${API_URL}/community/entries/${id}/replies?before_id=${Math.min(...replies.map((reply) => reply.id))}`, options); setReplies((current) => [...current, ...result.data]); setHasMore(result.data.length === 50); }
+      setBusy(true); try { const result = await api.get(`/community/entries/${id}/replies?before_id=${Math.min(...replies.map((reply) => reply.id))}`); setReplies((current) => [...current, ...result.data]); setHasMore(result.data.length === 50); }
       catch { Alert.alert('Discussion', 'Could not load older replies.'); } finally { setBusy(false); }
     }}><Text style={styles.link}>Older replies</Text></TouchableOpacity>}</View>}
   /></KeyboardScreen>;

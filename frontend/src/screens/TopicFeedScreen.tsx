@@ -7,7 +7,7 @@ import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator, Alert, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
-import axios from 'axios';
+import { api } from '../api/client';
 import { ArrowLeft, Hash, Sparkles } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
@@ -35,10 +35,7 @@ export default function TopicFeedScreen() {
   const fetchTopic = useCallback(async () => {
     setError('');
     try {
-      const response = await axios.get(
-        `${API_URL}/posts/topics/${encodeURIComponent(topicName.replace('#', ''))}`,
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      const response = await api.get(`/posts/topics/${encodeURIComponent(topicName.replace('#', ''))}`);
       setTopic(response.data);
     } catch (fetchError) {
       console.log('Topic feed error', fetchError);
@@ -67,11 +64,7 @@ export default function TopicFeedScreen() {
     setTopic((prev) => ({ ...prev, is_following: !prev.is_following }));
 
     try {
-      await axios.post(
-        `${API_URL}/users/topics/${encodeURIComponent(topic.topic.replace('#', ''))}/follow`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/users/topics/${encodeURIComponent(topic.topic.replace('#', ''))}/follow`, {});
     } catch (toggleError) {
       setTopic((prev) => ({ ...prev, is_following: previousValue }));
       Alert.alert('Error', `Could not ${previousValue ? 'unfollow' : 'follow'} ${topic.topic}.`);
@@ -94,11 +87,7 @@ export default function TopicFeedScreen() {
     );
 
     try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/praise`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/posts/${postId}/praise`, {});
     } catch {
       syncPosts((posts) =>
         posts.map((post) =>
@@ -112,11 +101,7 @@ export default function TopicFeedScreen() {
   const handleSave = async (postId: number) => {
     syncPosts((posts) => posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post)));
     try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/save`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/posts/${postId}/save`, {});
     } catch {
       syncPosts((posts) => posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post)));
       Alert.alert('Error', 'Could not save post.');
@@ -127,9 +112,7 @@ export default function TopicFeedScreen() {
     const previousPosts = topic.posts;
     syncPosts((posts) => posts.filter((post) => post.id !== postId));
     try {
-      await axios.delete(`${API_URL}/posts/${postId}`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
+      await api.delete(`/posts/${postId}`);
     } catch {
       setTopic((prev) => ({ ...prev, posts: previousPosts }));
     }
@@ -142,11 +125,7 @@ export default function TopicFeedScreen() {
         text: 'Yes',
         onPress: async () => {
           try {
-            await axios.post(
-              `${API_URL}/posts/${postId}/shoutout`,
-              {},
-              { headers: { Authorization: `Bearer ${userToken}` } }
-            );
+            await api.post(`/posts/${postId}/shoutout`, {});
             fetchTopic();
           } catch {
             Alert.alert('Error', 'Could not repost this.');

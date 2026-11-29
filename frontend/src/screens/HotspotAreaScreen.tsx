@@ -7,7 +7,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator, Alert, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
-import axios from 'axios';
+import { api } from '../api/client';
 import { ArrowLeft, Flame, MapPin, Sparkles, TrendingUp } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
@@ -43,10 +43,7 @@ export default function HotspotAreaScreen() {
   const fetchArea = useCallback(async () => {
     setError('');
     try {
-      const response = await axios.get(
-        `${API_URL}/posts/hotspots/${encodeURIComponent(locationName)}`,
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      const response = await api.get(`/posts/hotspots/${encodeURIComponent(locationName)}`);
       setArea(response.data);
     } catch (fetchError) {
       console.log('Hotspot area error', fetchError);
@@ -97,11 +94,7 @@ export default function HotspotAreaScreen() {
     );
 
     try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/praise`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/posts/${postId}/praise`, {});
     } catch {
       syncPosts((posts) =>
         posts.map((post) =>
@@ -115,11 +108,7 @@ export default function HotspotAreaScreen() {
   const handleSave = async (postId: number) => {
     syncPosts((posts) => posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post)));
     try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/save`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/posts/${postId}/save`, {});
     } catch {
       syncPosts((posts) => posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post)));
       Alert.alert('Error', 'Could not save post.');
@@ -130,9 +119,7 @@ export default function HotspotAreaScreen() {
     const previousPosts = area.posts;
     syncPosts((posts) => posts.filter((post) => post.id !== postId));
     try {
-      await axios.delete(`${API_URL}/posts/${postId}`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
+      await api.delete(`/posts/${postId}`);
     } catch {
       setArea((prev) => ({ ...prev, posts: previousPosts }));
     }
@@ -145,11 +132,7 @@ export default function HotspotAreaScreen() {
         text: 'Yes',
         onPress: async () => {
           try {
-            await axios.post(
-              `${API_URL}/posts/${postId}/shoutout`,
-              {},
-              { headers: { Authorization: `Bearer ${userToken}` } }
-            );
+            await api.post(`/posts/${postId}/shoutout`, {});
             fetchArea();
           } catch {
             Alert.alert('Error', 'Could not repost this.');

@@ -7,8 +7,7 @@ import { Text, TextInput, TouchableOpacity } from '../design/primitives';
 import { useCatalog } from '../hooks/useCatalog';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
-import axios from 'axios';
-import { API_URL } from '../config';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 export default function OnboardingScreen() {
   const { colors } = useTheme();
@@ -21,14 +20,14 @@ export default function OnboardingScreen() {
   const [available, setAvailable] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    axios.get(`${API_URL}/users/me/onboarding`, { headers: { Authorization: `Bearer ${userToken}` } }).then(({ data }) => {
+    api.get('/users/me/onboarding').then(({ data }) => {
       setCollege(data.college_name || ''); setTopics(data.topics || []); setAvailable(data.available_topics);
     }).catch(() => Alert.alert('Welcome', 'Could not load topics. You can continue and update them later.'));
   }, [userToken]);
   const finish = async (skip: boolean) => {
     if (busy) return; setBusy(true);
     try {
-      await axios.put(`${API_URL}/users/me/onboarding`, { college_name: skip ? undefined : college, topics: skip ? [] : topics }, { headers: { Authorization: `Bearer ${userToken}` } });
+      await api.put('/users/me/onboarding', { college_name: skip ? undefined : college, topics: skip ? [] : topics });
       await refreshOnboarding();
     } catch { Alert.alert('Welcome', 'Could not save your preferences. Please try again.'); }
     finally { setBusy(false); }

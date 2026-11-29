@@ -7,11 +7,10 @@ import { useCatalog } from '../hooks/useCatalog';
 import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, View, KeyboardAvoidingView, Platform, Alert, ScrollView, ActivityIndicator, Modal, FlatList } from 'react-native';
-import axios from 'axios';
+import { api } from '../api/client';
 import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Icon as Ionicons } from '../design/Icon';
-import { API_URL } from '../config';
 
 // Fix: Remove onNavigate
 interface Props {
@@ -69,7 +68,7 @@ export default function SignupScreen({ navigation }: Props) {
       if (username.length < 3) return;
       setIsCheckingUser(true);
       try {
-        const res = await axios.get(`${API_URL}/auth/check/${username}`);
+        const res = await api.get(`/auth/check/${username}`);
         setUsernameAvailable(res.data.available);
       } catch (err) {
         console.log(err);
@@ -165,7 +164,7 @@ export default function SignupScreen({ navigation }: Props) {
   const createAccountDirectly = async (payload: any) => {
     setLoading(true);
     try {
-        await axios.post(`${API_URL}/auth/signup`, payload);
+        await api.post('/auth/signup', payload);
         setLoading(false);
         Alert.alert("Welcome! 🎉", "Account created successfully.");
         // Fix: Use navigation.navigate

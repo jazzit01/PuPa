@@ -2,8 +2,8 @@ import React, { createContext, useState, useEffect, useContext, useRef } from 'r
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import axios from 'axios';
-import { API_URL, IS_STAGING } from '../config';
+import { api, configureApiSession } from '../api/client';
+import { IS_STAGING } from '../config';
 import { ensureApiReady, subscribeAvailability } from '../utils/apiAvailability';
 
 interface UserData { user_id: string; username: string; }
@@ -49,7 +49,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         await AsyncStorage.multiRemove(['userToken', 'userData']);
         const token = nativeStorage ? await SecureStore.getItemAsync(tokenKey) : null;
         if (token) {
-          const response = await axios.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
+          const response = await api.get('/users/me', { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
           if (active) {
             setOnboardingComplete(!!response.data.onboarding_complete);
             tokenRef.current = token; setUserToken(token);
@@ -63,35 +63,25 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } finally { if (active) setIsLoading(false); }
     };
     const unsubscribe = subscribeAvailability(setConnectionMessage);
-    const requestInterceptor = axios.interceptors.request.use(async request => {
-      if (request.url?.startsWith(`${API_URL}/`) && request.url !== `${API_URL}/auth/logout`) await ensureApiReady();
-      return request;
-    });
-    const interceptor = axios.interceptors.response.use((response) => response, async (error) => {
-      const requestUrl = error.config?.url || '';
-      const auth = error.config?.headers?.Authorization;
-      if (error.response?.status === 401 && requestUrl.startsWith(`${API_URL}/`) && tokenRef.current && auth === `Bearer ${tokenRef.current}`) {
-        await clearSession();
-      }
-      return Promise.reject(error);
-    });
+    // The shared API client attaches the active token and clears the session on its 401.
+    const releaseSession = configureApiSession(() => tokenRef.current, clearSession);
     restore();
-    return () => { active = false; unsubscribe(); axios.interceptors.request.eject(requestInterceptor); axios.interceptors.response.eject(interceptor); };
+    return () => { active = false; unsubscribe(); releaseSession(); };
   }, [connectionAttempt]);
 
   const login = async (token: string, data: UserData) => {
-    const profile = await axios.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
+    const profile = await api.get('/users/me', { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
     setOnboardingComplete(!!profile.data.onboarding_complete);
     if (nativeStorage) await SecureStore.setItemAsync(tokenKey, token, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
     tokenRef.current = token; setUserToken(token); setUserData({ ...data, user_id: String(data.user_id) });
   };
   const refreshOnboarding = async () => {
-    const result = await axios.get(`${API_URL}/users/me/onboarding`, { headers: { Authorization: `Bearer ${tokenRef.current}` } });
+    const result = await api.get('/users/me/onboarding');
     setOnboardingComplete(!!result.data.complete);
   };
   const logout = async () => {
     try {
-      if (tokenRef.current) await axios.post(`${API_URL}/auth/logout`, {}, { headers: { Authorization: `Bearer ${tokenRef.current}` }, timeout: 5000 });
+      if (tokenRef.current) await api.post('/auth/logout', {}, { timeout: 5000 });
     } catch { /* Local signout remains available offline. */ }
     finally { await clearSession(); }
   };

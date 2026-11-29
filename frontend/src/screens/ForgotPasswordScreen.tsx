@@ -5,8 +5,7 @@ import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
-import axios from 'axios';
-import { API_URL } from '../config';
+import { api } from '../api/client';
 
 export default function ForgotPasswordScreen({ navigation }: any) {
   const { colors } = useTheme();
@@ -23,7 +22,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
     if (busy || !email.trim()) return;
     setBusy(true); setMessage('');
     try {
-      const result = await axios.post(`${API_URL}/auth/forgot-password`, { email: email.trim() });
+      const result = await api.post('/auth/forgot-password', { email: email.trim() });
       setMessage(result.data.message); setRequested(true);
     } catch (error: any) {
       setMessage(typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Could not request recovery. Please try again later.');
@@ -36,7 +35,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
     }
     setBusy(true); setMessage('');
     try {
-      await axios.post(`${API_URL}/auth/reset-password`, { token: code.trim(), new_password: password });
+      await api.post('/auth/reset-password', { token: code.trim(), new_password: password });
       setCode(''); setPassword(''); setConfirm('');
       Alert.alert('Password updated', 'All existing sessions have been signed out. Log in with your new password.', [{ text: 'Log in', onPress: () => navigation.goBack() }]);
     } catch (error: any) {

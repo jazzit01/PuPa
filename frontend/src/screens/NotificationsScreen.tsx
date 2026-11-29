@@ -7,7 +7,7 @@ import Image from '../components/MediaImage';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import axios from 'axios';
+import { api } from '../api/client';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { useUnread } from '../context/UnreadContext';
@@ -59,10 +59,7 @@ export default function NotificationsScreen({ navigation }: any) {
     if (mode === 'refresh') setRefreshing(true);
 
     try {
-      const response = await axios.get(`${API_URL}/notifications/`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-        timeout: 15000,
-      });
+      const response = await api.get('/notifications/', { timeout: 15000 });
       if (version === requestVersion.current && currentToken.current === userToken) {
         setNotifications(response.data || []);
         refreshUnread();
@@ -90,11 +87,7 @@ export default function NotificationsScreen({ navigation }: any) {
   const handleOpenNotification = async (item: any) => {
     if (!item.is_read) {
       try {
-        await axios.post(
-          `${API_URL}/notifications/${item.id}/read`,
-          {},
-          { headers: { Authorization: `Bearer ${userToken}` }, timeout: 15000 }
-        );
+        await api.post(`/notifications/${item.id}/read`, {}, { timeout: 15000 });
         if (currentToken.current === userToken) {
           setNotifications((prev) => prev.map((entry) =>
             entry.id === item.id ? { ...entry, is_read: true } : entry));
@@ -119,11 +112,7 @@ export default function NotificationsScreen({ navigation }: any) {
 
   const handleMarkAllRead = async () => {
     try {
-      await axios.post(
-        `${API_URL}/notifications/mark_all_read`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` }, timeout: 15000 }
-      );
+      await api.post('/notifications/mark_all_read', {}, { timeout: 15000 });
       if (currentToken.current === userToken) {
         setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
         setError(null);

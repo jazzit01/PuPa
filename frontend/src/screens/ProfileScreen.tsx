@@ -23,7 +23,7 @@ import {
   Settings,
   Sparkles,
 } from 'lucide-react-native';
-import axios from 'axios';
+import { api } from '../api/client';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
@@ -61,10 +61,7 @@ export default function ProfileScreen({ route }: any) {
 
   const fetchProfile = useCallback(async () => {
     try {
-      const endpoint = isMe ? `${API_URL}/users/me` : `${API_URL}/users/${targetUserId}`;
-      const response = await axios.get(endpoint, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
+      const response = await api.get(isMe ? '/users/me' : `/users/${targetUserId}`);
       setProfile(response.data);
       setLoadError(false);
     } catch (error) {
@@ -78,9 +75,7 @@ export default function ProfileScreen({ route }: any) {
   const fetchSavedPosts = useCallback(async () => {
     if (!isMe) return;
     try {
-      const response = await axios.get(`${API_URL}/posts/saved`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
+      const response = await api.get('/posts/saved');
       setSavedPosts(response.data);
     } catch (error) {
       console.log('Saved posts error');
@@ -138,7 +133,7 @@ export default function ProfileScreen({ route }: any) {
     if (!profile || !userData) return;
 
     try {
-      await axios.post(`${API_URL}/users/${targetUserId}/follow`, {}, { headers: { Authorization: `Bearer ${userToken}` } });
+      await api.post(`/users/${targetUserId}/follow`, {});
       await fetchProfile();
     } catch { Alert.alert('Follow', 'Could not update follow status.'); }
   };

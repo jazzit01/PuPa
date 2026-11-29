@@ -6,7 +6,7 @@ import Image from '../components/MediaImage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions, ActivityIndicator, FlatList, Platform, ScrollView } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, NativeMapHandle } from '../components/NativeMap';
-import axios from 'axios';
+import { api } from '../api/client';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import * as Location from 'expo-location';
@@ -88,9 +88,7 @@ export default function HotspotScreen() {
     setLoading(true);
     setLoadError('');
     try {
-      const response = await axios.get(`${API_URL}/posts/hotspots`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
+      const response = await api.get('/posts/hotspots');
       const nextHotspots = response.data || [];
       setHotspots(nextHotspots);
       setSelectedIndex(0);

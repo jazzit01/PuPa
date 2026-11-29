@@ -8,7 +8,7 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, View, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Modal, FlatList } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import axios from 'axios';
+import { api, UPLOAD_TIMEOUT_MS } from '../api/client';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
@@ -52,7 +52,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
     const delayDebounceFn = setTimeout(async () => {
       setIsCheckingUser(true);
       try {
-        const res = await axios.get(`${API_URL}/auth/check/${username}`);
+        const res = await api.get(`/auth/check/${username}`);
         setUsernameAvailable(res.data.available);
       } catch (err) {
         // [PuPa FIX] If API fails (endpoint missing), assume valid so user isn't stuck
@@ -91,14 +91,12 @@ export default function EditProfileScreen({ route, navigation }: any) {
         formData.append('file', { uri: image, name: 'profile.jpg', type: 'image/jpeg' });
 
         // [PuPa Note] Ensure backend has /posts/upload or /users/upload
-        const uploadRes = await axios.post(`${API_URL}/posts/upload`, formData, {
-          headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${userToken}` }
-        });
+        const uploadRes = await api.post('/posts/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: UPLOAD_TIMEOUT_MS });
         serverImageUrl = uploadRes.data.url;
       }
 
       // [PuPa FIX] Use PUT /users/me to update
-      await axios.put(`${API_URL}/users/me`, {
+      await api.put('/users/me', {
         full_name: fullName,
         username: username,
         bio: bio,
@@ -106,7 +104,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
         partner_details: course,
         ...(isBusiness ? { address, contact_details: contactDetails } : {}),
         profile_image_url: serverImageUrl
-      }, { headers: { Authorization: `Bearer ${userToken}` } });
+      });
 
       Alert.alert("Glow Up ✨", "Profile updated successfully!");
       navigation.goBack();

@@ -3,10 +3,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import React, { createContext, useContext, useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import axios from 'axios';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../design/Theme';
-import { API_URL } from '../config';
 import { AccountMetadata, AccountMetadataCache, accountCategory } from './categories';
 const Context = createContext<AccountMetadataCache | null>(null);
 export function AccountMetadataProvider({ children }: { children: React.ReactNode }) {
@@ -14,7 +13,7 @@ export function AccountMetadataProvider({ children }: { children: React.ReactNod
   // New session => new cache. Never reuse another viewer's private profile response.
   const cache = useMemo(() => new AccountMetadataCache(async id => {
     if (!userToken) throw new Error('No session');
-    const { data } = await axios.get(`${API_URL}/users/${id}`, { headers: { Authorization: `Bearer ${userToken}` }, timeout: 10000 });
+    const { data } = await api.get(`/users/${id}`, { timeout: 10000 });
     return { user_type: data.user_type, partner_details: data.partner_details };
   }), [userToken]);
   return <Context.Provider value={cache}>{children}</Context.Provider>;

@@ -7,7 +7,7 @@ import Image from '../components/MediaImage';
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, FlatList, ActivityIndicator, Platform } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import axios from 'axios';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
@@ -27,9 +27,7 @@ export default function FollowListScreen({ route, navigation }: any) {
   const fetchUsers = async () => {
     try {
       const endpoint = type === 'followers' ? 'followers' : 'following';
-      const res = await axios.get(`${API_URL}/users/${userId}/${endpoint}`, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
+      const res = await api.get(`/users/${userId}/${endpoint}`);
       setUsers(res.data);
     } catch (error) {
       console.log("Error fetching users");

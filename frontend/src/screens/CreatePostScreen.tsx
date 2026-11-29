@@ -10,13 +10,12 @@ import React, { useState } from 'react';
 import { ScrollView, KeyboardAvoidingView, ActivityIndicator, Alert, Keyboard, Modal, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import { Camera, Image as ImageIcon, MapPin, SmilePlus, Sparkles } from 'lucide-react-native';
-import axios from 'axios';
+import { api, UPLOAD_TIMEOUT_MS } from '../api/client';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import MapView, { MAP_SELECTION_AVAILABLE } from '../components/NativeMap';
 import { EmojiKeyboard } from 'rn-emoji-keyboard';
 import { useAuth } from '../context/AuthContext';
-import { API_URL } from '../config';
 
 export default function CreatePostScreen({ navigation }: any) {
   const { colors } = useTheme();
@@ -143,12 +142,7 @@ export default function CreatePostScreen({ navigation }: any) {
         // @ts-ignore
         formData.append('file', { uri: image, name: 'photo.jpg', type: 'image/jpeg' });
 
-        const uploadRes = await axios.post(`${API_URL}/posts/upload`, formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-            Authorization: `Bearer ${userToken}`,
-          },
-        });
+        const uploadRes = await api.post('/posts/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: UPLOAD_TIMEOUT_MS });
         serverImageUrl = uploadRes.data.url;
       }
 
@@ -156,22 +150,18 @@ export default function CreatePostScreen({ navigation }: any) {
         const form = new FormData();
         // React Native multipart file source.
         form.append('file', { uri: video.uri, name: 'clip.mp4', type: video.mimeType || 'video/mp4' } as any);
-        const result = await axios.post(`${API_URL}/posts/upload-video`, form, { headers: { Authorization: `Bearer ${userToken}`, 'Content-Type': 'multipart/form-data' }, timeout: 60000 });
+        const result = await api.post('/posts/upload-video', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: UPLOAD_TIMEOUT_MS });
         serverVideoUrl = result.data.url;
       }
 
-      await axios.post(
-        `${API_URL}/posts/`,
-        {
+      await api.post('/posts/', {
           content,
           image_url: serverImageUrl,
           video_url: serverVideoUrl,
           latitude: location ? location.lat : null,
           longitude: location ? location.long : null,
           location_name: location ? location.name : null,
-        },
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+        });
 
       setLoading(false);
       Alert.alert('Posted', 'Your post is live.');

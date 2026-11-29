@@ -7,10 +7,10 @@ import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primi
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { ActivityIndicator, AppState, Alert, Clipboard, FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import axios from 'axios';
+import { api } from '../api/client';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
-import { API_URL, WS_URL } from '../config';
+import { WS_URL } from '../config';
 import { useUnread } from '../context/UnreadContext';
 import { mergeMessages } from '../utils/chatSync';
 
@@ -93,9 +93,7 @@ export default function ChatScreen({ route, navigation }: any) {
       if (mode === 'silent') setSyncing(true);
 
       try {
-        const response = await axios.get(`${API_URL}/chat/${otherUserId}`, {
-          headers: { Authorization: `Bearer ${userToken}` },
-        });
+        const response = await api.get(`/chat/${otherUserId}`);
         setMessages((prev) => mergeMessages(response.data || [], prev, 'snapshot', historyBoundary.current));
         setLastSyncedAt(new Date());
         refreshUnread();
@@ -223,11 +221,7 @@ export default function ChatScreen({ route, navigation }: any) {
       });
 
       try {
-        const response = await axios.post(
-          `${API_URL}/chat/${otherUserId}`,
-          { content: cleanContent, reply_to_id: replyToId || null, client_id: optimisticId },
-          { headers: { Authorization: `Bearer ${userToken}` } }
-        );
+        const response = await api.post(`/chat/${otherUserId}`, { content: cleanContent, reply_to_id: replyToId || null, client_id: optimisticId });
 
         setMessages((prev) =>
           mergeMessages([response.data], prev.filter((message) => message.id !== optimisticId))
@@ -253,7 +247,7 @@ export default function ChatScreen({ route, navigation }: any) {
     if (historyBoundary.current === undefined) historyBoundary.current = Math.min(...ids);
     setOlderLoading(true); scrollOnUpdate.current = false;
     try {
-      const result = await axios.get(`${API_URL}/chat/${otherUserId}?before_id=${Math.min(...ids)}&limit=100`, { headers: { Authorization: `Bearer ${userToken}` } });
+      const result = await api.get(`/chat/${otherUserId}?before_id=${Math.min(...ids)}&limit=100`);
       setMessages((prev) => mergeMessages(result.data, prev)); setHasOlder(result.data.length === 100);
     } catch { Alert.alert('Chat', 'Could not load older messages.'); }
     finally { setOlderLoading(false); }
@@ -287,11 +281,7 @@ export default function ChatScreen({ route, navigation }: any) {
     setSelectedMsg(null);
 
     try {
-      await axios.post(
-        `${API_URL}/chat/message/${messageId}/react`,
-        { reaction: nextReaction },
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/chat/message/${messageId}/react`, { reaction: nextReaction });
     } catch (error) {
       console.log('Reaction error');
       fetchMessages('silent');
@@ -320,9 +310,7 @@ export default function ChatScreen({ route, navigation }: any) {
     setMessages((prev) => prev.filter((message) => message.id !== messageId));
 
     try {
-      await axios.delete(`${API_URL}/chat/message/${messageId}`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
+      await api.delete(`/chat/message/${messageId}`);
     } catch (error) {
       setMessages(previousMessages);
       Alert.alert('Error', 'Could not delete this message.');

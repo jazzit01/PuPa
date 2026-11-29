@@ -1,8 +1,7 @@
 import React, { createContext, useState, useContext, useEffect, useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
-import axios from 'axios';
+import { api } from '../api/client';
 import { useAuth } from './AuthContext';
-import { API_URL } from '../config';
 interface UnreadContextData { unreadChat: number; unreadNotif: number; refreshUnread: () => void; }
 const UnreadContext = createContext<UnreadContextData>({} as UnreadContextData);
 export const UnreadProvider = ({ children }: { children: React.ReactNode }) => {
@@ -16,15 +15,16 @@ export const UnreadProvider = ({ children }: { children: React.ReactNode }) => {
     if (!userToken || pending.current || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
     pending.current = true;
     try {
-      const options = { headers: { Authorization: `Bearer ${userToken}` }, timeout: 10000 };
+      // Background badge polling: short timeout, no automatic retries (the next poll is the retry).
+      const options = { headers: { Authorization: `Bearer ${userToken}` }, timeout: 10000, retry: false };
       const day = new Date().toISOString().slice(0, 10);
       if (activityDay.current !== day) {
         try {
-          await axios.post(`${API_URL}/users/me/activity`, {}, options);
+          await api.post('/users/me/activity', {}, options);
           if (currentToken.current === userToken) activityDay.current = day;
         } catch { /* Metrics must never prevent notification or message badge refresh. */ }
       }
-      const [chat, notifications] = await Promise.all([axios.get(`${API_URL}/chat/unread_count`, options), axios.get(`${API_URL}/notifications/unread_count`, options)]);
+      const [chat, notifications] = await Promise.all([api.get('/chat/unread_count', options), api.get('/notifications/unread_count', options)]);
       if (currentToken.current === userToken) { setUnreadChat(chat.data.count); setUnreadNotif(notifications.data.count); }
     } catch { /* A badge refresh must not interrupt the active screen. */ }
     finally { pending.current = false; }

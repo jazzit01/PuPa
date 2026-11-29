@@ -60,6 +60,11 @@ CORS_ORIGINS = [
     for origin in os.getenv("CORS_ORIGINS", os.getenv("RENDER_EXTERNAL_URL", "") if APP_ENV == "staging" else "http://localhost:8081").split(",")
     if origin.strip()
 ]
+# Number of reverse proxies that append to X-Forwarded-For in front of the API (0 = ignore the header).
+TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "0"))
+if not 0 <= TRUSTED_PROXY_HOPS <= 3:
+    raise RuntimeError("TRUSTED_PROXY_HOPS must be between 0 and 3")
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads"))).resolve()
 
 SMTP_HOST = os.getenv("SMTP_HOST", "")

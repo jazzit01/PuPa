@@ -18,3 +18,11 @@ ios/Pods
 .wson-test/
 artifacts/
 *.apk
+
+# Expo local state
+.expo/
+frontend/.expo/
+
+# User-uploaded media is runtime data, never source
+backend/uploads/*
+!backend/uploads/default.jpg

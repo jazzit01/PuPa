@@ -6,6 +6,14 @@ on:
 permissions:
   contents: read
 jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan current tree for committed secrets
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.18.4 \
+            detect --source=/repo --no-git --config=/repo/.gitleaks.toml --redact --no-banner --exit-code=1
   backend:
     runs-on: ubuntu-latest
     services:

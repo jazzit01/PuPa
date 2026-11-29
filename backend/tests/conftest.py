@@ -13,7 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
-from database import Base, get_db
+from database import Base, get_db, use_utc_sessions
 from main import app
 
 
@@ -25,7 +25,7 @@ def api():
         from uuid import uuid4
         from sqlalchemy import text
         schema = 'wson_test_' + uuid4().hex
-        base_engine = create_engine(postgres_url)
+        base_engine = use_utc_sessions(create_engine(postgres_url))
         with base_engine.begin() as connection:
             connection.execute(text(f'CREATE SCHEMA {schema}'))
         engine = base_engine.execution_options(schema_translate_map={None: schema})

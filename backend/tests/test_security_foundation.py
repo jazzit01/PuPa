@@ -82,9 +82,10 @@ def test_password_change_revokes_current_session(api):
 
 def test_login_rate_limit_ignores_spoofed_forwarded_headers(api):
     client, _ = api
+    # Rotate usernames so the per-account failure limit stays out of the way: this checks the per-IP limit.
     for i in range(30):
-        assert client.post('/auth/token', data={'username': 'missing', 'password': 'wrong'}, headers={'X-Forwarded-For': str(i)}).status_code == 401
-    result = client.post('/auth/token', data={'username': 'missing', 'password': 'wrong'})
+        assert client.post('/auth/token', data={'username': f'missing{i}', 'password': 'wrong'}, headers={'X-Forwarded-For': str(i)}).status_code == 401
+    result = client.post('/auth/token', data={'username': 'missing-final', 'password': 'wrong'})
     assert result.status_code == 429
     assert 'Retry-After' in result.headers
 

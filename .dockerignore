@@ -8,3 +8,6 @@
 **/venv
 **/uploads/*
 !**/uploads/default.jpg
+.wson-test
+**/.student-verification
+artifacts

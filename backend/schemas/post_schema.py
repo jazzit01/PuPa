@@ -1,6 +1,7 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional, Literal
 from datetime import datetime
+from services.geo import GeoFields
 
 # 1. User Info inside a Post
 class UserOut(BaseModel):
@@ -45,21 +46,40 @@ class CommentResponse(BaseModel):
         from_attributes = True
 
 # 3. Posts
-class PostCreate(BaseModel):
+class PostCreate(GeoFields):
+    category: Literal['general', 'collab'] = 'general'
+    roles_needed: list[str] = Field(default_factory=list, max_length=8)
+    campus_only: bool = False
+
+    @field_validator('roles_needed')
+    @classmethod
+    def clean_roles(cls, values):
+        roles = [value.strip().lower() for value in values]
+        if any(not role or len(role) > 24 or not all(c.isalnum() or c in ' -_' for c in role) for role in roles):
+            raise ValueError('Use short role names')
+        return list(dict.fromkeys(roles))
+
     content: Optional[str] = Field(default=None, max_length=5000)
     image_url: Optional[str] = None
     video_url: Optional[str] = None
-    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
-    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
     location_name: Optional[str] = None
     repost_of_id: Optional[int] = None
+    media_key: str | None = Field(default=None, max_length=512)
 
 class PostResponse(BaseModel):
+    category: Literal['general', 'collab'] = 'general'
+    roles_needed: list[str] = Field(default_factory=list)
+    campus_only: bool = False
     id: int
     content: Optional[str] = None
     image_url: Optional[str] = None
     video_url: Optional[str] = None
     created_at: datetime
+    media_key: str | None = None
+    city_id: str | None = None
+    campus_id: int | None = None
+    latitude: float | None = None
+    longitude: float | None = None
     owner: UserOut  
     
     location_name: Optional[str] = None

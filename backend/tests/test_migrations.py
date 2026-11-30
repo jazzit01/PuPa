@@ -35,10 +35,13 @@ def test_migrations_preserve_legacy_data_and_are_repeatable(tmp_path, backend):
             connection.execute(text("INSERT INTO users (id,email,username,password_hash,full_name,dob,gender,user_type,is_active) VALUES (1,'legacy@example.com','legacy','placeholder','Legacy','2000-01-01','Other','normal',true), (2,'follower@example.com','follower','placeholder','Follower','2000-01-01','Other','normal',true)"))
             connection.execute(text('INSERT INTO user_settings (user_id,is_private,show_college_public,allow_message_requests) VALUES (1,true,true,true)'))
             connection.execute(text('INSERT INTO follows (follower_id,followed_id) VALUES (2,1)'))
+            connection.execute(text('INSERT INTO posts (user_id, location_lat, location_long) VALUES (1, 18.5, 73.9)'))
         migrate('upgrade', 'head'); migrate('upgrade', 'head'); migrate('check')
         with engine.connect() as connection:
             user = connection.execute(text('SELECT username,role,session_version,onboarding_complete FROM users WHERE id=1')).one()
             assert tuple(user) == ('legacy', 'user', 0, False)
+            assert bool(connection.execute(text("SELECT is_active FROM cities WHERE id='pune'")).scalar())
+            assert tuple(connection.execute(text('SELECT city_id,latitude,longitude FROM posts')).one()) == ('pune', 18.5, 73.9)
             assert connection.execute(text('SELECT private_access_granted FROM follows')).scalar() == False
             assert connection.execute(text('SELECT COUNT(*) FROM follow_requests WHERE requester_id=2 AND target_id=1')).scalar() == 1
         assert 'audit_logs' in inspect(engine).get_table_names()

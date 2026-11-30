@@ -1,4 +1,4 @@
-# FREE staging only. PostgreSQL and media persist in the owner's separate Neon free project.
+# FREE staging only. PostgreSQL uses Neon. Durable new media requires a private R2 bucket.
 services:
   - type: web
     name: wson-staging-api
@@ -21,11 +21,7 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: UPLOAD_DIR
-        value: /tmp/wson/uploads # Temporary transcoding only; never durable storage.
-      - key: MEDIA_STORAGE
-        value: database
-      - key: MEDIA_DATABASE_LIMIT_MB
-        value: '100'
+        value: /tmp/wson/uploads # Local fallback is ephemeral on Render.
       - key: STAGING_SIGNUP_ENABLED
         value: 'false'
       - key: WEB_CONCURRENCY

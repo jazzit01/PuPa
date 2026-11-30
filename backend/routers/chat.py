@@ -1,11 +1,14 @@
 import asyncio
 from datetime import timezone
 from typing import List
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, HTTPException, Depends, WebSocket, WebSocketDisconnect, Query
-from sqlalchemy import or_, and_
+from sqlalchemy import or_, and_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from database import get_db
+from database import get_db, SessionLocal
+from config import REDIS_URL, SECRET_KEY
+from services.chat_broker import ChatBroker
 from models import Message, User, MessageReaction, Follow, UserSettings
 from schemas.chat_schema import MessageCreate, MessageResponse, InboxItem, MessageReactionUpdate
 from routers.auth import get_current_user, get_user_from_token
@@ -45,6 +48,7 @@ class ChatConnectionManager:
 
 
 manager = ChatConnectionManager()
+broker = ChatBroker(REDIS_URL, manager.send_event, SessionLocal, namespace_key=SECRET_KEY)
 
 
 def serialize_message(message, sender_username, reaction=None):
@@ -155,9 +159,19 @@ async def send(receiver_id: int, msg: MessageCreate, db: Session = Depends(get_d
         return serialize_message(existing, current_user.username)
     db.refresh(message)
     payload = serialize_message(message, current_user.username)
-    await manager.send_event(db, receiver_id, {'event': 'message.new', 'conversation_user_id': current_user.id, 'message': payload})
-    await manager.send_event(db, current_user.id, {'event': 'message.new', 'conversation_user_id': receiver_id, 'message': payload})
+    await broker.publish(db, receiver_id, {'event': 'message.new', 'conversation_user_id': current_user.id, 'message': payload})
+    await broker.publish(db, current_user.id, {'event': 'message.new', 'conversation_user_id': receiver_id, 'message': payload})
     return payload
+
+
+@router.get('/squads')
+def squad_inbox(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from models import Post, SquadMember
+    from services.policy import visible_posts
+
+    posts = visible_posts(db, user).join(SquadMember, SquadMember.post_id == Post.id).filter(
+        SquadMember.user_id == user.id).order_by(Post.id.desc()).limit(100)
+    return [{'id': post.id, 'title': (post.content or 'Project squad')[:70]} for post in posts]
 
 
 @router.get('/{other_user_id}', response_model=List[MessageResponse])
@@ -170,12 +184,27 @@ async def conversation(other_user_id: int, before_id: int | None = Query(None, g
     if before_id:
         query = query.filter(Message.id < before_id)
     messages = query.order_by(Message.id.desc()).limit(limit).all()[::-1]
-    unread_ids = [m.id for m in messages if m.receiver_id == current_user.id and not m.is_read]
-    if unread_ids:
-        db.query(Message).filter(Message.id.in_(unread_ids)).update({Message.is_read: True}, synchronize_session='fetch')
-        db.commit()
-        await manager.send_event(db, other_user_id, {'event': 'conversation.read', 'conversation_user_id': current_user.id, 'message_ids': unread_ids})
     return [serialize_message(m, m.sender.username, m.reaction_entry.reaction if m.reaction_entry else None) for m in messages]
+
+
+class ReadMessages(BaseModel):
+    message_ids: list[int] = Field(min_length=1, max_length=100)
+
+
+@router.post('/conversations/{conversation_id}/read')
+async def mark_conversation_read(conversation_id: int, payload: ReadMessages, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    require_user(db, current_user, conversation_id)
+    changed = list(db.execute(update(Message).where(
+        Message.receiver_id == current_user.id,
+        Message.sender_id == conversation_id,
+        Message.id.in_(payload.message_ids),
+        Message.deleted_by_receiver == False,
+        Message.is_read == False,
+    ).values(is_read=True).returning(Message.id)).scalars())
+    db.commit()
+    if changed:
+        await broker.publish(db, conversation_id, {'event': 'conversation.read', 'conversation_user_id': current_user.id, 'message_ids': changed})
+    return {'message_ids': changed}
 
 
 @router.post('/message/{message_id}/react')
@@ -191,7 +220,7 @@ async def react(message_id: int, payload: MessageReactionUpdate, db: Session = D
         db.add(MessageReaction(message_id=message_id, user_id=current_user.id, reaction=reaction))
     db.commit()
     for recipient, other in ((message.sender_id, message.receiver_id), (message.receiver_id, message.sender_id)):
-        await manager.send_event(db, recipient, {'event': 'message.reaction', 'conversation_user_id': other,
+        await broker.publish(db, recipient, {'event': 'message.reaction', 'conversation_user_id': other,
             'message_id': message_id, 'reaction': reaction})
     return {'status': 'updated', 'reaction': reaction}
 
@@ -203,7 +232,7 @@ async def delete_message(message_id: int, db: Session = Depends(get_db), current
     if message.sender_id == current_user.id: message.deleted_by_sender = True
     else: message.deleted_by_receiver = True
     db.commit()
-    await manager.send_event(db, current_user.id, {'event': 'message.deleted', 'conversation_user_id': other, 'message_id': message_id})
+    await broker.publish(db, current_user.id, {'event': 'message.deleted', 'conversation_user_id': other, 'message_id': message_id})
     return {'status': 'deleted'}
 
 
@@ -213,5 +242,53 @@ async def delete_conversation(other_user_id: int, db: Session = Depends(get_db),
     db.query(Message).filter(Message.sender_id == current_user.id, Message.receiver_id == other_user_id).update({Message.deleted_by_sender: True})
     db.query(Message).filter(Message.receiver_id == current_user.id, Message.sender_id == other_user_id).update({Message.deleted_by_receiver: True})
     db.commit()
-    await manager.send_event(db, current_user.id, {'event': 'conversation.deleted', 'conversation_user_id': other_user_id})
+    await broker.publish(db, current_user.id, {'event': 'conversation.deleted', 'conversation_user_id': other_user_id})
     return {'status': 'conversation_deleted'}
+
+
+@router.get('/squads/{post_id}/messages')
+def squad_messages(post_id: int, before_id: int | None = Query(None, gt=0),
+                   db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from models import SquadMessage
+    from services.policy import visible_user_clause
+    from services.squads import require_squad
+
+    post = require_squad(db, user, post_id)
+    query = db.query(SquadMessage, User.username).join(User, User.id == SquadMessage.sender_id).filter(
+        SquadMessage.post_id == post.id, visible_user_clause(user.id))
+    if before_id is not None:
+        query = query.filter(SquadMessage.id < before_id)
+    return {'title': (post.content or 'Project squad')[:70],
+            'messages': [pack_squad_message(row, name) for row, name in reversed(query.order_by(SquadMessage.id.desc()).limit(100).all())]}
+
+
+class SquadMessageInput(BaseModel):
+    content: str = Field(min_length=1, max_length=4000)
+    client_id: str = Field(min_length=1, max_length=80)
+
+
+def pack_squad_message(row, name):
+    timestamp = row.created_at
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+    return {'id': row.id, 'content': row.content, 'sender_id': row.sender_id, 'sender_username': name,
+            'client_id': row.client_id, 'timestamp': timestamp.isoformat()}
+
+
+@router.post('/squads/{post_id}/messages')
+def send_squad_message(post_id: int, message: SquadMessageInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from models import SquadMessage
+    from services.squads import insert_once, require_squad
+
+    require_squad(db, user, post_id)
+    content = message.content.strip()
+    if not content:
+        raise HTTPException(422, 'Message cannot be empty')
+    key = {'post_id': post_id, 'sender_id': user.id, 'client_id': message.client_id}
+    insert_once(db, SquadMessage, {**key, 'content': content}, list(key))
+    saved = db.query(SquadMessage).filter_by(**key).one()
+    if saved.content != content:
+        raise HTTPException(409, 'Message ID already used')
+    result = pack_squad_message(saved, user.username)
+    db.commit()
+    return result

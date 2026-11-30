@@ -1,3 +1,4 @@
+from services.geo import active_city
 from fastapi import APIRouter, Depends, HTTPException, status, Request, BackgroundTasks
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -78,6 +79,7 @@ async def signup(user: UserSignup, request: Request, db: Session = Depends(get_d
     if db.query(User).filter(func.lower(User.email) == user.email.lower()).first():
         raise HTTPException(status_code=400, detail="Email already registered")
     
+    active_city(db, user.city_id)
     hashed_password = get_password_hash(user.password)
     
     new_user = User(
@@ -94,7 +96,9 @@ async def signup(user: UserSignup, request: Request, db: Session = Depends(get_d
         selected_plan="free_tier" if user.user_type == "partner" else None,
         address=user.address,
         latitude=user.latitude,
-        longitude=user.longitude
+        longitude=user.longitude,
+        city_id=user.city_id or "pune",
+        campus_id=user.campus_id
     )
     
     db.add(new_user)

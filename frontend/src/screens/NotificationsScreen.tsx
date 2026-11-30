@@ -165,9 +165,9 @@ export default function NotificationsScreen({ navigation }: any) {
 
   const getAccent = (type: string) => {
     if (type === 'like') return { bg: colors.raised, icon: 'heart', color: colors.reaction };
-    if (type === 'comment' || type === 'community_reply') return { bg: colors.muted, icon: 'chatbubble', color: colors.link };
-    if (type === 'follow' || type === 'follow_request') return { bg: colors.muted, icon: 'person-add', color: colors.link };
-    return { bg: colors.onAccent, icon: 'notifications', color: colors.muted };
+    if (type === 'comment' || type === 'community_reply') return { bg: colors.raised, icon: 'chatbubble', color: colors.link };
+    if (type === 'follow' || type === 'follow_request') return { bg: colors.raised, icon: 'person-add', color: colors.link };
+    return { bg: colors.raised, icon: 'notifications', color: colors.muted };
   };
 
   const getMessage = (item: any) => {
@@ -175,6 +175,7 @@ export default function NotificationsScreen({ navigation }: any) {
     if (item.type === 'follow_request') return 'requested to follow you';
     if (item.type === 'like') return 'liked your post';
     if (item.type === 'comment') return 'commented on your post';
+    if (item.type === 'shoutout') return 'shared your post';
     if (item.type === 'follow') return 'started following you';
     return 'interacted with you';
   };
@@ -288,7 +289,7 @@ export default function NotificationsScreen({ navigation }: any) {
 
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: sizes.header, paddingHorizontal: space.sm, borderBottomWidth: 1, borderColor: colors.line },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: sizes.header, paddingHorizontal: space.gutter, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   headerAction: {
     width: sizes.control,
     height: sizes.control,
@@ -298,8 +299,9 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: typography.heading.fontSize,
-    fontWeight: '700',
+    fontSize: typography.title.fontSize,
+    fontWeight: '800',
+    letterSpacing: -.4,
     color: colors.text,
   },
   markAllButton: {
@@ -316,7 +318,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   topSection: { paddingHorizontal: space.gutter, paddingVertical: space.sm },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  filterChip: { paddingHorizontal: space.md, borderRadius: radius.control, alignItems: 'center' },
+  filterChip: { paddingHorizontal: space.md, borderRadius: radius.round, alignItems: 'center' },
   filterChipActive: {
     backgroundColor: colors.raised,
   },

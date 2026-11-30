@@ -28,7 +28,7 @@ def test_short_video_upload_post_playback_range_and_privacy(api, media_dir):
     uploaded = client.post('/posts/upload-video', headers=alice, files={'file': ('fake.txt', payload, 'text/plain')})
     assert uploaded.status_code == 200, uploaded.text
     data = uploaded.json()
-    assert 0 < data['duration_seconds'] <= 8
+    assert 0 < data['duration_seconds'] <= 15
     url = data['url']
     assert client.get(url).status_code == 401
     assert client.get(url, headers=bob).status_code == 404
@@ -44,14 +44,14 @@ def test_short_video_upload_post_playback_range_and_privacy(api, media_dir):
     assert client.get(url, headers=alice).status_code == 200
 
 
-@pytest.mark.parametrize('duration,expected', [(8, 200), (8.2, 415), (9, 415)])
-def test_eight_second_cap_is_enforced_from_actual_media(api, media_dir, duration, expected):
+@pytest.mark.parametrize('duration,expected', [(15, 200), (15.2, 415), (16, 415)])
+def test_fifteen_second_cap_is_enforced_from_actual_media(api, media_dir, duration, expected):
     client, factory, alice, _ = pair(api)
     raw = clip(media_dir / 'source.mp4', duration)
     result = client.post('/posts/upload-video', headers=alice, files={'file': ('clip.mp4', raw, 'video/mp4')})
     assert result.status_code == expected, result.text
     if expected == 200:
-        assert 0 < result.json()['duration_seconds'] <= 8
+        assert 0 < result.json()['duration_seconds'] <= 15
     else:
         assert not list(media_dir.glob('????????-*.mp4'))
 

@@ -86,7 +86,9 @@ def test_socket_merge_events_read_receipts_reaction_clear_and_revocation(api):
         message = client.post('/chat/2', headers=alice, json={'content': 'live', 'client_id': 'live-1'}).json()
         assert socket_alice.receive_json()['conversation_user_id'] == 2
         assert socket_bob.receive_json()['conversation_user_id'] == 1
-        client.get('/chat/1', headers=bob)
+        history = client.get('/chat/1', headers=bob).json()
+        assert history[0]['is_read'] is False
+        assert client.post('/chat/conversations/1/read', headers=bob, json={'message_ids': [message['id']]}).status_code == 200
         read = socket_alice.receive_json()
         assert read['event'] == 'conversation.read' and read['message_ids'] == [message['id']]
         for reaction in ('❤️', None):

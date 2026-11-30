@@ -30,13 +30,22 @@ def basic_post_clause(post, viewer_id, public_only=False):
         ~blocked_clause(viewer_id, post.user_id), allowed)
 
 
+def campus_post_clause(post, viewer_id, public_only=False):
+    if public_only:
+        return post.campus_only == False
+    member = aliased(User)
+    return or_(post.campus_only == False, exists(select(member.id).where(
+        member.id == viewer_id, member.student_verified_at.is_not(None),
+        member.student_campus_id == post.campus_id, member.campus_id == post.campus_id)))
+
+
 def post_visibility_clause(viewer_id, public_only=False):
     original = aliased(Post)
-    # Shoutouts are normalized to a single original, so private originals cannot leak through a wrapper.
-    return and_(basic_post_clause(Post, viewer_id, public_only), or_(
+    return and_(basic_post_clause(Post, viewer_id, public_only),
+        campus_post_clause(Post, viewer_id, public_only), or_(
         Post.repost_of_id == None,
-        exists(select(original.id).where(original.id == Post.repost_of_id,
-            original.repost_of_id == None, basic_post_clause(original, viewer_id, public_only))),
+        exists(select(original.id).where(original.id == Post.repost_of_id, original.repost_of_id == None,
+            basic_post_clause(original, viewer_id, public_only), campus_post_clause(original, viewer_id, public_only))),
     ))
 
 

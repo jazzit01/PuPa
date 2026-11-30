@@ -14,7 +14,7 @@ function signout() {
   releaseMedia();
   token = null; role = null; el('password').value = '';
   el('workspace').hidden = true; el('login').hidden = false; el('logout').hidden = true;
-  ['users', 'reports', 'audit', 'analytics', 'identity', 'catalog', 'plans'].forEach((id) => el(id).replaceChildren());
+  ['users', 'reports', 'audit', 'analytics', 'identity', 'catalog', 'plans', 'student-queue', 'business-queue', 'launch-cities', 'commerce'].forEach((id) => el(id).replaceChildren());
 }
 let waking = null;
 let readyAt = 0;
@@ -129,7 +129,7 @@ el('login-form').addEventListener('submit', run(async () => {
     el('identity').textContent = `Signed in as @${me.username} (${role})`;
     el('login').hidden = true; el('workspace').hidden = false; el('logout').hidden = false;
     el('audit-section').hidden = role !== 'admin'; el('settings-section').hidden = role !== 'admin';
-    await Promise.all([analytics(), users(), reports(), audit(), settings()]);
+    await Promise.all([analytics(), users(), reports(), audit(), settings(), loadCommerce()]);
   } catch (e) { signout(); throw e; } finally { button.disabled = false; }
 }));
 el('logout').addEventListener('click', async () => { try { await api('/auth/logout', { method: 'POST' }); } catch {} finally { signout(); notice('Signed out.'); } });
@@ -153,7 +153,7 @@ async function loadCatalog() {
     const row = node('div', `${item.kind} · ${item.name} · ${item.is_active ? 'Active' : 'Archived'}\n${item.description}`); row.className = 'row';
     row.append(action('Edit catalog item', async () => {
       el('catalog-id').value = item.id; el('catalog-kind').value = item.kind; el('catalog-kind').disabled = true;
-      el('catalog-name').value = item.name; el('catalog-description').value = item.description; el('catalog-active').checked = item.is_active;
+      el('catalog-student-domain').value = item.student_email_domain || ''; el('catalog-name').value = item.name; el('catalog-description').value = item.description; el('catalog-active').checked = item.is_active;
       el('catalog-form').scrollIntoView({ behavior: 'smooth' });
     })); el('catalog').append(row);
   });
@@ -172,11 +172,11 @@ async function loadPlans() {
 async function settings() {
   if (role !== 'admin') return;
   const config = await api('/admin/api/config'); el('config-banner').value = config.banner_message; el('config-publishing').checked = config.community_posting_enabled;
-  await Promise.all([loadCatalog(), loadPlans()]);
+  await Promise.all([loadCatalog(), loadPlans(), loadStudentQueue(), loadBusinessQueue(), loadLaunchCities()]);
 }
 el('catalog-form').addEventListener('submit', run(async () => {
   const id = el('catalog-id').value;
-  await writeWithReason('/admin/api/catalog' + (id ? `/${id}` : ''), id ? 'PUT' : 'POST', { kind: el('catalog-kind').value, name: el('catalog-name').value, description: el('catalog-description').value, is_active: el('catalog-active').checked });
+  await writeWithReason('/admin/api/catalog' + (id ? `/${id}` : ''), id ? 'PUT' : 'POST', { kind: el('catalog-kind').value, name: el('catalog-name').value, description: el('catalog-description').value, student_email_domain: el('catalog-student-domain').value || null, is_active: el('catalog-active').checked });
   el('catalog-form').reset(); el('catalog-id').value = ''; el('catalog-kind').disabled = false; await loadCatalog(); notice('Catalog saved.');
 }));
 el('catalog-reset').addEventListener('click', () => { el('catalog-form').reset(); el('catalog-id').value = ''; el('catalog-kind').disabled = false; });
@@ -191,3 +191,78 @@ el('plan-form').addEventListener('submit', run(async () => {
   el('plan-form').reset(); el('plan-id').value = ''; await loadPlans(); notice('Draft plan saved. Billing remains inactive.');
 }));
 el('plan-reset').addEventListener('click', () => { el('plan-form').reset(); el('plan-id').value = ''; });
+
+async function loadStudentQueue() {
+  const root = el('student-queue');
+  root.replaceChildren();
+  const entries = await api('/admin/api/student-verifications');
+  for (const entry of entries) {
+    const row = node('article', '');
+    row.append(node('p', `@${entry.username} · ${entry.campus}`));
+    const path = `/admin/api/student-verifications/${entry.user_id}`;
+    row.append(action('View ID', async () => {
+      const response = await fetch(`${path}/proof`, { headers: { Authorization: `Bearer ${token}` }, credentials: 'omit' });
+      if (!response.ok) throw new Error('ID unavailable');
+      const url = URL.createObjectURL(await response.blob());
+      const image = node('img', '');
+      image.alt = 'Submitted student ID';
+      image.onload = image.onerror = () => URL.revokeObjectURL(url);
+      image.src = url;
+      row.querySelector('img')?.remove();
+      row.append(image);
+    }));
+    for (const approve of [true, false]) row.append(action(approve ? 'Approve ID' : 'Reject ID', async () => {
+      await api(`${path}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ approve }) });
+      await loadStudentQueue();
+    }));
+    root.append(row);
+  }
+}
+el('refresh-student-queue').addEventListener('click', run(loadStudentQueue));
+
+async function loadCommerce() {
+  const totals = await api('/admin/api/commerce');
+  el('commerce').replaceChildren(
+    node('p', `PayU live revenue: ₹${totals.payu_revenue_inr}`),
+    node('p', `Active Flash Deals: ${totals.active_flash_deals}`),
+    node('p', `QR redemptions: ${totals.qr_redemptions}`),
+  );
+}
+
+async function loadBusinessQueue() {
+  const entries = await api('/admin/api/business-reviews');
+  const root = el('business-queue');
+  root.replaceChildren();
+  for (const item of entries) {
+    const row = node('article', '');
+    row.append(node('p', `${item.name} · @${item.username}`), node('p', [item.details, item.contact].filter(Boolean).join(' · ')));
+    for (const approve of [true, false]) row.append(action(approve ? 'Approve business' : 'Reject business', async () => {
+      await api(`/admin/api/business-reviews/${item.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ approve }) });
+      await Promise.all([loadBusinessQueue(), users()]);
+    }));
+    root.append(row);
+  }
+}
+
+async function loadLaunchCities() {
+  const entries = await api('/admin/api/cities');
+  const root = el('launch-cities');
+  root.replaceChildren();
+  for (const city of entries) {
+    const row = node('article', '');
+    row.append(node('p', `${city.name} · ${city.is_active ? 'active' : 'paused'}`),
+      action(city.is_active ? 'Pause city' : 'Launch city', async () => {
+        await api(`/admin/api/cities/${encodeURIComponent(city.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ is_active: !city.is_active }) });
+        await Promise.all([loadLaunchCities(), loadCommerce()]);
+      }));
+    root.append(row);
+  }
+}
+
+el('refresh-commerce').addEventListener('click', run(loadCommerce));
+el('refresh-business-queue').addEventListener('click', run(loadBusinessQueue));
+
+setInterval(() => {
+  if (token && role && !document.hidden) loadCommerce().catch(() => {});
+}, 15000);

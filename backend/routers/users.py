@@ -1,21 +1,33 @@
+from services.geo import active_city
 from services.engagement import record as record_activity
 from services.policy import accepted_follow_clause
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query, Request
 from sqlalchemy.orm import Session
-from typing import List, Optional
-from sqlalchemy import or_, func, exists, select
+from typing import List, Literal, Optional
+from sqlalchemy import or_, func, exists, select, update
+from sqlalchemy.exc import IntegrityError
 from collections import Counter
 import re
-from datetime import datetime, timedelta
+import hmac
+import logging
+import secrets
+from datetime import datetime, timedelta, timezone
+from pydantic import EmailStr
+
+import config
 
 from database import get_db
 from models import User, Post, Follow, Like, Comment, Message, Notification, TopicFollow, UserSettings
 from services.policy import visible_user_clause, visible_posts, post_visibility_clause, require_user, require_profile_access
 from services.media import validate_media_reference
 from routers.posts import decorate_posts, pack_post
-from models import FollowRequest
+from models import FollowRequest, StudentVerification
 from schemas.auth_schema import UserUpdate, UserChangePassword, UserSettingsUpdate
 from routers.auth import get_current_user, verify_password, get_password_hash
+from services.mail import send_student_code
+from services.security import throttle
+from services.squads import insert_once
+from services.student_verification import academic_domain, get_campus, otp_digest, remove_proof, save_proof, verify_student
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -69,16 +81,12 @@ def build_topics_catalog(db: Session, current_user: User):
     catalog.sort(key=lambda item: (item["is_following"], item["count"], item["name"]), reverse=True)
     return catalog
 
-def get_or_create_user_settings(db: Session, user_id: int):
+def user_settings(db: Session, user_id: int):
     settings = db.query(UserSettings).filter(UserSettings.user_id == user_id).first()
     if settings:
         return settings
 
-    settings = UserSettings(user_id=user_id)
-    db.add(settings)
-    db.commit()
-    db.refresh(settings)
-    return settings
+    return UserSettings(user_id=user_id, is_private=False, show_college_public=True, allow_message_requests=True)
 
 def serialize_settings(settings: UserSettings):
     return {
@@ -269,9 +277,16 @@ async def get_all_users(db: Session = Depends(get_db), current_user: User = Depe
     return [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url} for u in users]
 
 # --- 2. MY PROFILE ---
+@router.get('/me/student-verification')
+def student_verification_status(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    request = db.get(StudentVerification, user.id)
+    return {'status': 'verified' if user.student_verified_at else request.status if request else 'unverified',
+            'campus_id': user.student_campus_id or (request.campus_id if request else None)}
+
+
 @router.get("/me")
 async def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    settings = get_or_create_user_settings(db, current_user.id)
+    settings = user_settings(db, current_user.id)
     post_count = visible_posts(db, current_user).filter(Post.user_id == current_user.id).count()
     follower_count = db.query(Follow).filter(Follow.followed_id == current_user.id, or_(not settings.is_private, Follow.private_access_granted == True)).count()
     following_count = db.query(Follow).filter(Follow.follower_id == current_user.id, accepted_follow_clause()).count()
@@ -281,6 +296,9 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
 
     return {
         "id": current_user.id, "username": current_user.username, "full_name": current_user.full_name,
+        "city_id": current_user.city_id, "campus_id": current_user.campus_id,
+        "student_verified": bool(current_user.student_verified_at),
+        "latitude": current_user.latitude, "longitude": current_user.longitude,
         "college": current_user.college_name, "college_name": current_user.college_name,
         "bio": current_user.bio, "profile_image_url": current_user.profile_image_url,
         "user_type": current_user.user_type,
@@ -301,7 +319,7 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
 
 @router.get("/me/settings")
 async def get_my_settings(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    settings = get_or_create_user_settings(db, current_user.id)
+    settings = user_settings(db, current_user.id)
     return serialize_settings(settings)
 
 @router.put("/me/settings")
@@ -310,8 +328,9 @@ async def update_my_settings(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    settings = get_or_create_user_settings(db, current_user.id)
+    settings = user_settings(db, current_user.id)
 
+    db.add(settings)
     if payload.is_private is not None:
         if payload.is_private and not settings.is_private:
             for relationship in db.query(Follow).filter(Follow.followed_id == current_user.id, Follow.private_access_granted == False).all():
@@ -335,9 +354,13 @@ class OnboardingInput(BaseModel):
     topics: list[str] = Field(default_factory=list, max_length=12)
 
 
+class ActivityInput(BaseModel):
+    kind: Literal['active', 'feed', 'community', 'opportunity', 'business'] = 'active'
+
+
 @router.post('/me/activity', status_code=204)
-def foreground_activity(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    record_activity(db, user.id, 'active')
+def foreground_activity(payload: ActivityInput | None = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    record_activity(db, user.id, payload.kind if payload else 'active')
     db.commit()
 
 
@@ -368,7 +391,7 @@ def finish_onboarding(payload: OnboardingInput, db: Session = Depends(get_db), u
 async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     user = db.query(User).filter(visible_user_clause(current_user.id)).filter(User.id == user_id).first()
     if not user: raise HTTPException(status_code=404, detail="User not found")
-    settings = get_or_create_user_settings(db, user.id)
+    settings = user_settings(db, user.id)
     is_self = current_user.id == user_id
     post_count = visible_posts(db, current_user).filter(Post.user_id == user_id).count()
     follower_count = db.query(Follow).filter(Follow.followed_id == user_id, or_(not settings.is_private, Follow.private_access_granted == True)).count()
@@ -380,9 +403,6 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
     can_show_college = is_self or settings.show_college_public or is_following
     can_message = is_self or settings.allow_message_requests or follows_you
 
-    if user.user_type == 'partner' and can_view_full_profile and not is_self:
-        record_activity(db, current_user.id, 'business')
-        db.commit()
     posts = visible_posts(db, current_user).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all() if can_view_full_profile else []
     posts_data = [pack_post(post) for post in decorate_posts(posts, db, current_user)]
 
@@ -460,6 +480,11 @@ async def update_user_me(
     current_user: User = Depends(get_current_user)
 ):
     validate_media_reference(db, current_user, user_update.profile_image_url)
+    if user_update.model_fields_set & {'campus_id'} and current_user.student_verified_at and user_update.campus_id != current_user.student_campus_id:
+        raise HTTPException(403, 'Your campus is verified')
+    active_city(db, user_update.city_id)
+    for name in {'city_id', 'campus_id', 'latitude', 'longitude'} & user_update.model_fields_set:
+        setattr(current_user, name, getattr(user_update, name))
     # Username check
     if user_update.username and user_update.username != current_user.username:
         existing = db.query(User).filter(func.lower(User.username) == user_update.username.lower()).first()
@@ -495,3 +520,107 @@ async def delete_account(db: Session = Depends(get_db), current_user: User = Dep
     current_user.session_version += 1
     db.commit()
     return {"status": "deleted"}
+
+
+class StudentEmailRequest(BaseModel):
+    campus_id: int = Field(gt=0)
+    email: EmailStr
+
+
+class StudentCode(BaseModel):
+    code: str = Field(pattern=r'^[0-9]{6}$')
+
+
+def pending_student_request(db, user, campus_id):
+    locked_user = db.query(User).filter(User.id == user.id).populate_existing().with_for_update().one()
+    if locked_user.user_type != 'normal' or locked_user.student_verified_at:
+        raise HTTPException(403, 'Student verification unavailable')
+    insert_once(db, StudentVerification, {'user_id': user.id, 'campus_id': campus_id, 'status': 'new'}, ['user_id'])
+    row = db.query(StudentVerification).filter_by(user_id=user.id).with_for_update().one()
+    if row.status == 'pending_review':
+        raise HTTPException(409, 'Your ID is under review')
+    row.campus_id = campus_id
+    return row
+
+
+@router.post('/me/student-verification/email')
+def request_student_code(payload: StudentEmailRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    throttle(db, 'student-code-request', str(user.id), 4, 3600)
+    campus = get_campus(db, payload.campus_id)
+    email = str(payload.email).lower()
+    domain = email.rsplit('@', 1)[1]
+    if not academic_domain(domain) or domain != campus.student_email_domain:
+        raise HTTPException(422, 'Use your campus email or submit an ID')
+    if not config.SMTP_HOST or not config.MAIL_FROM:
+        raise HTTPException(503, 'Email unavailable. Submit an ID instead.')
+    throttle(db, 'student-code-email', email, 4, 3600)
+    row = pending_student_request(db, user, campus.id)
+    code = f'{secrets.randbelow(1_000_000):06d}'
+    row.status, row.email, row.otp_digest = 'code_sent', email, otp_digest(user.id, email, code)
+    row.expires_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=10)
+    db.commit()
+    try:
+        send_student_code(email, code)
+    except Exception:
+        logging.getLogger(__name__).warning('Student verification email could not be delivered')
+        raise HTTPException(503, 'Email unavailable. Submit an ID instead.') from None
+    return {'status': 'code_sent'}
+
+
+@router.post('/me/student-verification/confirm')
+def confirm_student_code(payload: StudentCode, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    throttle(db, 'student-code-attempt', str(user.id), 6, 600)
+    user = db.query(User).filter(User.id == user.id).populate_existing().with_for_update().one()
+    row = db.get(StudentVerification, user.id)
+    now = datetime.now(timezone.utc)
+    if (not row or row.status != 'code_sent' or not row.otp_digest or row.expires_at < now.replace(tzinfo=None)
+            or not hmac.compare_digest(row.otp_digest, otp_digest(user.id, row.email, payload.code))):
+        raise HTTPException(422, 'Code invalid or expired')
+    campus = get_campus(db, row.campus_id)
+    if campus.student_email_domain != row.email.rsplit('@', 1)[1]:
+        raise HTTPException(422, 'Campus email changed. Request a new code.')
+    verified_email = row.email
+    consumed = db.execute(update(StudentVerification).where(
+        StudentVerification.user_id == user.id, StudentVerification.status == 'code_sent',
+        StudentVerification.otp_digest == row.otp_digest
+    ).values(status='verified', otp_digest=None, email=None, expires_at=None))
+    if consumed.rowcount != 1:
+        raise HTTPException(409, 'Code already used')
+    verify_student(user, campus, now, verified_email)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, 'Email already verified') from None
+    return {'status': 'verified', 'campus_id': campus.id}
+
+
+@router.post('/me/student-verification/id', status_code=201)
+async def upload_student_id(request: Request, campus_id: int = Query(gt=0),
+                            db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from starlette.concurrency import run_in_threadpool
+
+    throttle(db, 'student-proof', str(user.id), 4, 3600)
+    campus = get_campus(db, campus_id)
+    limit = 8 * 1024 * 1024
+    async with request.form(max_files=1, max_fields=0) as form:
+        file = form.get('file')
+        if not hasattr(file, 'read'):
+            raise HTTPException(422, 'Choose an ID image')
+        raw = await file.read(limit + 1)
+    if len(raw) > limit:
+        raise HTTPException(413, 'ID image too large')
+    proof_key = await run_in_threadpool(save_proof, raw)
+    try:
+        row = pending_student_request(db, user, campus.id)
+        row.status, row.proof_key = 'pending_review', proof_key
+        row.email, row.otp_digest, row.expires_at = None, None, None
+        db.commit()
+    except Exception:
+        db.rollback()
+        try:
+            await run_in_threadpool(remove_proof, proof_key)
+        except Exception:
+            logging.getLogger(__name__).warning('Student proof cleanup failed')
+        raise
+    return {'status': 'pending_review'}

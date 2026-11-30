@@ -1,3 +1,4 @@
+import { useSendChatMessage, type ChatMessage } from '../hooks/useSendChatMessage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sizes, space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
@@ -13,20 +14,6 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL, WS_URL } from '../config';
 import { useUnread } from '../context/UnreadContext';
 import { mergeMessages } from '../utils/chatSync';
-
-type ChatMessage = {
-  id: number | string;
-  content: string;
-  timestamp: string;
-  sender_id: number;
-  receiver_id?: number;
-  client_id?: string | null;
-  reply_to_id?: number | null;
-  reaction?: string | null;
-  is_read?: boolean;
-  sender_username?: string;
-  localStatus?: 'sending' | 'failed' | 'sent';
-};
 
 type ChatItem =
   | { type: 'day'; id: string; label: string }
@@ -86,6 +73,20 @@ export default function ChatScreen({ route, navigation }: any) {
   const flatListRef = useRef<FlatList>(null);
   const socketRef = useRef<WebSocket | null>(null);
 
+  const markRead = useCallback(async (rows: ChatMessage[]) => {
+    const ids = rows.filter((message) => message.sender_id === otherUserId && !message.is_read)
+      .map((message) => message.id).filter((id): id is number => typeof id === 'number');
+    if (ids.length === 0) return;
+    try {
+      await axios.post(`${API_URL}/chat/conversations/${otherUserId}/read`, { message_ids: ids }, {
+        headers: { Authorization: `Bearer ${userToken}` },
+      });
+      setMessages((previous) => previous.map((message) =>
+        typeof message.id === 'number' && ids.includes(message.id) ? { ...message, is_read: true } : message));
+      refreshUnread();
+    } catch { /* History stays usable and the next sync retries the receipt. */ }
+  }, [otherUserId, refreshUnread, userToken]);
+
   const fetchMessages = useCallback(
     async (mode: 'initial' | 'refresh' | 'silent' = 'silent') => {
       if (mode === 'initial') setLoading(true);
@@ -98,6 +99,7 @@ export default function ChatScreen({ route, navigation }: any) {
         });
         setMessages((prev) => mergeMessages(response.data || [], prev, 'snapshot', historyBoundary.current));
         setLastSyncedAt(new Date());
+        void markRead(response.data || []);
         refreshUnread();
       } catch (error) {
         console.log('Chat fetch error');
@@ -110,7 +112,7 @@ export default function ChatScreen({ route, navigation }: any) {
         setSyncing(false);
       }
     },
-    [otherUserId, refreshUnread, userToken]
+    [markRead, otherUserId, refreshUnread, userToken]
   );
 
   useFocusEffect(
@@ -140,6 +142,7 @@ export default function ChatScreen({ route, navigation }: any) {
 
           if (payload.event === 'message.new' && payload.message) {
             setMessages((prev) => mergeMessages([payload.message], prev));
+            void markRead([payload.message]);
             setLastSyncedAt(new Date());
             refreshUnread();
             return;
@@ -183,7 +186,7 @@ export default function ChatScreen({ route, navigation }: any) {
       const interval = setInterval(() => {
         if (AppState.currentState !== 'active') return;
         if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }));
-        // Reconcile even with a live socket: events are process-local and may be dropped.
+        // Reconcile even with a live socket: live delivery is best effort.
         fetchMessages('silent');
       }, 8000);
 
@@ -194,58 +197,10 @@ export default function ChatScreen({ route, navigation }: any) {
           socketRef.current = null;
         }
       };
-    }, [fetchMessages, connectionEpoch])
+    }, [fetchMessages, connectionEpoch, markRead])
   );
 
-  const sendMessage = useCallback(
-    async (content: string, replyToId?: number | null, tempId?: string) => {
-      const cleanContent = content.trim();
-      if (!cleanContent) return;
-
-      const optimisticId = tempId || `temp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const optimisticMessage: ChatMessage = {
-        id: optimisticId,
-        client_id: optimisticId,
-        content: cleanContent,
-        sender_id: parseInt(userData?.user_id || '0', 10),
-        receiver_id: otherUserId,
-        timestamp: new Date().toISOString(),
-        reply_to_id: replyToId || null,
-        reaction: null,
-        is_read: false,
-        sender_username: userData?.username,
-        localStatus: 'sending',
-      };
-
-      setMessages((prev) => {
-        const withoutOld = prev.filter((message) => message.id !== optimisticId);
-        return [...withoutOld, optimisticMessage];
-      });
-
-      try {
-        const response = await axios.post(
-          `${API_URL}/chat/${otherUserId}`,
-          { content: cleanContent, reply_to_id: replyToId || null, client_id: optimisticId },
-          { headers: { Authorization: `Bearer ${userToken}` } }
-        );
-
-        setMessages((prev) =>
-          mergeMessages([response.data], prev.filter((message) => message.id !== optimisticId))
-        );
-        setLastSyncedAt(new Date());
-      } catch (error: any) {
-        const detail =
-          error.response?.data?.detail || 'Message could not be sent right now.';
-        setMessages((prev) =>
-          prev.map((message) =>
-            message.id === optimisticId ? { ...message, localStatus: 'failed' } : message
-          )
-        );
-        Alert.alert('Send Failed', detail);
-      }
-    },
-    [otherUserId, userData?.user_id, userData?.username, userToken]
-  );
+  const sendMessage = useSendChatMessage(otherUserId, setMessages, setLastSyncedAt);
 
   const loadOlder = async () => {
     const ids = messages.map((message) => message.id).filter((id): id is number => typeof id === 'number');
@@ -255,6 +210,7 @@ export default function ChatScreen({ route, navigation }: any) {
     try {
       const result = await axios.get(`${API_URL}/chat/${otherUserId}?before_id=${Math.min(...ids)}&limit=100`, { headers: { Authorization: `Bearer ${userToken}` } });
       setMessages((prev) => mergeMessages(result.data, prev)); setHasOlder(result.data.length === 100);
+      void markRead(result.data);
     } catch { Alert.alert('Chat', 'Could not load older messages.'); }
     finally { setOlderLoading(false); }
   };
@@ -509,6 +465,8 @@ export default function ChatScreen({ route, navigation }: any) {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
           <FlatList
             ref={flatListRef}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             data={chatItems}
             keyExtractor={(item) => item.id.toString()}
             renderItem={renderItem}
@@ -518,8 +476,7 @@ export default function ChatScreen({ route, navigation }: any) {
             ListHeaderComponent={hasOlder && messages.length > 0 ? <TouchableOpacity disabled={olderLoading} onPress={loadOlder}><Text style={{ textAlign: 'center', padding: space.gutter, color: colors.link }}>{olderLoading ? 'Loading history...' : 'Load older messages'}</Text></TouchableOpacity> : null}
             ListEmptyComponent={
               <View style={styles.emptyState}>
-                <Text style={styles.emptyTitle}>Start the thread.</Text>
-                <Text style={styles.emptyText}>Send a message to start a conversation.</Text>
+                <Text style={styles.emptyTitle}>start the thread</Text>
                 <View style={styles.starterRow}>
                   {QUICK_STARTERS.map((starter) => (
                     <TouchableOpacity key={starter} style={styles.starterChip} onPress={() => setDraft(starter)}>
@@ -908,7 +865,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     backgroundColor: colors.raised,
-    borderRadius: radius.control,
+    borderRadius: 26,
     paddingLeft: space.gutter,
     paddingRight: space.sm,
     paddingVertical: space.sm,
@@ -924,7 +881,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   sendButton: {
     width: sizes.control,
     height: sizes.control,
-    borderRadius: radius.control,
+    borderRadius: radius.round,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',

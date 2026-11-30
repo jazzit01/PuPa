@@ -51,6 +51,7 @@ def main():
             for name in ['recipient', 'sender', 'business']:
                 db.add(User(username=name, email=f'{name}@example.com', full_name=name,
                             dob=date(2000, 1, 1), gender='Other', user_type='partner' if name == 'business' else 'normal', partner_details='Category: Food & Cafe' if name == 'business' else None, onboarding_complete=True,
+                            college_name='Test Campus' if name == 'recipient' else None,
                             password_hash=get_password_hash('BrowserTest123')))
             db.commit()
         processes = []
@@ -84,7 +85,7 @@ def main():
                 post = request('/posts/', recipient, {'content': 'Notification browser regression'})['id']
                 request(f'/posts/{post}/reaction', sender, {'reaction': 'like'})
                 request(f'/posts/{post}/comment', sender, {'content': 'Hello from another account'})
-                from ui_redesign_checks import prepare_ui_fixtures, run_redesign_checks, run_account_checks
+                from ui_redesign_checks import prepare_ui_fixtures, run_redesign_checks, run_account_checks, run_squad_and_radar_checks
                 media_url = prepare_ui_fixtures(request, recipient, api_url)
                 business = request('/auth/token', data={'username': 'business', 'password': 'BrowserTest123'}, form=True)['access_token']
                 request('/posts/', business, {'content': 'Business category icon regression'})
@@ -103,10 +104,11 @@ def main():
                     page.goto(web_url)
                     page.get_by_placeholder('Username or email', exact=True).fill('recipient')
                     page.get_by_placeholder('Password', exact=True).fill('BrowserTest123')
-                    page.get_by_text('Sign in', exact=True).click()
+                    page.get_by_role('button', name='Sign in', exact=True).click()
                     bell = page.get_by_role('button', name='Activity notifications', exact=True)
                     expect(bell).to_be_visible(timeout=60000)
                     run_redesign_checks(page, request, recipient, sender, media_url)
+                    run_squad_and_radar_checks(page, request, recipient, sender)
                     # A network failure must show Retry, never a false empty state.
                     def fail_list(route):
                         route.fulfill(status=503, content_type='application/json', body='{"detail":"Unavailable"}',
@@ -121,29 +123,29 @@ def main():
                     commented = page.get_by_text('@sender commented on your post', exact=True)
                     expect(liked).to_be_visible()
                     expect(commented).to_be_visible()
-                    page.get_by_text('Likes', exact=True).click()
+                    page.get_by_role('button', name='Likes', exact=True).click()
                     expect(liked).to_be_visible()
                     expect(commented).to_have_count(0)
-                    page.get_by_text('Comments', exact=True).click()
+                    page.get_by_role('button', name='Comments', exact=True).click()
                     expect(commented).to_be_visible()
                     expect(liked).to_have_count(0)
-                    page.get_by_text('All', exact=True).click()
+                    page.get_by_role('button', name='All', exact=True).click()
                     # Failed writes must not erase unread rows locally.
                     def fail_read(route):
                         route.fulfill(status=503, content_type='application/json', body='{}',
                                       headers={'Access-Control-Allow-Origin': web_url})
                     page.route('**/notifications/mark_all_read', fail_read)
-                    page.get_by_text('Read all', exact=True).click()
+                    page.get_by_role('button', name='Read all', exact=True).click()
                     expect(page.get_by_text('Could not mark activity as read. Please try again.', exact=True)).to_be_visible()
-                    page.get_by_text('Unread', exact=True).last.click()
+                    page.get_by_role('button', name='Unread', exact=True).click()
                     expect(liked).to_be_visible()
                     expect(commented).to_be_visible()
                     assert request('/notifications/unread_count', recipient)['count'] == 2
                     page.unroute('**/notifications/mark_all_read', fail_read)
-                    page.get_by_text('Read all', exact=True).click()
+                    page.get_by_role('button', name='Read all', exact=True).click()
                     expect(page.get_by_text('No activity here yet.', exact=True)).to_be_visible()
                     assert request('/notifications/unread_count', recipient)['count'] == 0
-                    page.get_by_text('All', exact=True).click()
+                    page.get_by_role('button', name='All', exact=True).click()
                     expect(liked).to_be_visible()
                     expect(commented).to_be_visible()
                     run_account_checks(page)

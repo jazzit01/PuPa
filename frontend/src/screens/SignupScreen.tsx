@@ -194,7 +194,7 @@ export default function SignupScreen({ navigation }: Props) {
     <SafeAreaView><KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={styles.formContainer}>
-          <Text style={styles.logo}>WSON</Text>
+          <Text accessibilityRole="header" style={styles.logo}>WSON<Text style={{ color: colors.link }}>.</Text></Text>
           <Text style={styles.subtitle}>Create Account</Text>
 
           <View style={styles.toggleContainer}>
@@ -206,7 +206,7 @@ export default function SignupScreen({ navigation }: Props) {
             </TouchableOpacity>
           </View>
 
-          {isPartnerMode && <Text style={{ color: colors.muted, lineHeight: typography.body.lineHeight, marginVertical: space.md }}>Business and college registration is free during the introductory period. Verification is reviewed separately.</Text>}
+          {isPartnerMode && <Text style={{ color: colors.muted, lineHeight: typography.body.lineHeight, marginVertical: space.md }}>Free registration · verification by review</Text>}
 
           <View style={styles.section}>
             <Text style={styles.label}>{isPartnerMode ? "Business Name" : "Full Name"}</Text>
@@ -333,7 +333,7 @@ export default function SignupScreen({ navigation }: Props) {
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface, paddingTop: space.gutter, paddingHorizontal: space.gutter },
   formContainer: { width: '100%', maxWidth: sizes.formWidth, alignSelf: 'center', paddingBottom: space.lg },
-  logo: { fontSize: typography.brand.fontSize, fontWeight: 'bold', color: colors.accent, textAlign: 'center' },
+  logo: { fontSize: 40, lineHeight: 48, letterSpacing: -2, fontWeight: '900', color: colors.text, textAlign: 'center' },
   subtitle: { fontSize: typography.section.fontSize, color: colors.text, textAlign: 'center', marginBottom: space.lg, fontWeight: '600' },
   toggleContainer: { flexDirection: 'row', backgroundColor: colors.raised, borderRadius: radius.control, padding: space.xs, marginBottom: space.lg },
   toggleBtn: { flex: 1, padding: space.md, alignItems: 'center', borderRadius: radius.small },
@@ -346,7 +346,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   inputError: { borderColor: colors.danger, borderWidth: 1, backgroundColor: colors.raised },
   dropdown: { backgroundColor: colors.surface, padding: space.gutter, borderRadius: radius.control, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', justifyContent: 'space-between' },
   dropdownText: { fontSize: typography.body.fontSize, color: colors.text },
-  button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.control, alignItems: 'center', marginTop: space.lg },
+  button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.round, alignItems: 'center', marginTop: space.lg },
   buttonText: { color: colors.onAccent, fontSize: typography.body.fontSize, fontWeight: 'bold' },
   footer: { marginTop: space.lg, alignItems: 'center' },
   linkText: { color: colors.muted, fontSize: typography.body.fontSize },

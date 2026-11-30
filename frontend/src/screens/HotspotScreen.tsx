@@ -1,731 +1,183 @@
-import { sizes, space, radius, typography } from '../design/tokens';
-import { useTheme, useStyles } from '../design/Theme';
-import { Palette } from '../design/tokens';
-import { Text, TouchableOpacity, SafeAreaView } from '../design/primitives';
-import Image from '../components/MediaImage';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions, ActivityIndicator, FlatList, Platform, ScrollView } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE, NativeMapHandle } from '../components/NativeMap';
+import BrandHeader from '../components/BrandHeader';
+import type { FlashDeal } from './DealsScreen';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, AppState, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
+import { useFeedLocation } from '../hooks/useFeedLocation';
+import { Flame, LocateFixed, MapPin, Radar, Tag } from 'lucide-react-native';
 import axios from 'axios';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { useAuth } from '../context/AuthContext';
-import * as Location from 'expo-location';
-import { Flame, MapPin, Navigation, RefreshCw, TrendingUp, Waves } from 'lucide-react-native';
 import { API_URL } from '../config';
+import { useAuth } from '../context/AuthContext';
+import MapView, { Marker, type NativeMapHandle, PROVIDER_GOOGLE } from '../components/NativeMap';
+import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
+import { useTheme, useStyles } from '../design/Theme';
+import { type Palette, radius, sizes, space, typography } from '../design/tokens';
 
-const SPACING = 12;
-const DEFAULT_REGION = {
-  latitude: 18.5204,
-  longitude: 73.8567,
-  latitudeDelta: 0.08,
-  longitudeDelta: 0.08,
+type Coordinates = { lat: number; lng: number };
+type Cluster = Coordinates & { id: string; active_count: number };
+type RadarData = {
+  city: { name: string; is_active: boolean } | null;
+  expanding: boolean;
+  active_count: number;
+  center: Coordinates | null;
+  clusters: Cluster[];
+  posts: { id: number; content: string | null; category: string; area: string | null; distance_km: number | null }[];
+  flash_deals?: (FlashDeal & { distance_km: number; latitude: number; longitude: number })[];
+  deals: { id: number; title: string; expires_at: string | null; distance_km: number | null }[];
 };
 
-const mapStyle = (colors: Palette) => [
-  { elementType: 'geometry', stylers: [{ color: colors.background }] },
-  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-  { elementType: 'labels.text.fill', stylers: [{ color: colors.text }] },
-  { elementType: 'labels.text.stroke', stylers: [{ color: colors.background }] },
-  { featureType: 'administrative', elementType: 'geometry', stylers: [{ color: colors.muted }] },
-  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: colors.muted }] },
-  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: colors.text }] },
-  { featureType: 'road', elementType: 'geometry.fill', stylers: [{ color: colors.text }] },
-  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: colors.text }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: colors.text }] },
-  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
-];
-
-type Hotspot = {
-  location_name: string;
-  latitude: number;
-  longitude: number;
-  post_count: number;
-  activity_score: number;
-  top_post: any;
-};
-
-function getMomentumLabel(activityScore: number) {
-  if (activityScore >= 30) return 'Boiling';
-  if (activityScore >= 18) return 'Loud';
-  if (activityScore >= 10) return 'Rising';
-  return 'Warm';
-}
-
-function formatUpdatedTime(date: Date | null) {
-  if (!date) return 'Syncing';
-  return `Updated ${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+function RadarMarker({ cluster, color }: { cluster: Cluster; color: string }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animation = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1700, useNativeDriver: true }));
+    animation.start();
+    return () => { animation.stop(); pulse.setValue(0); };
+  }, [pulse]);
+  return <View style={stylesMarker.container}>
+    <Animated.View style={[stylesMarker.ring, { borderColor: color,
+      opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [.8, 0] }),
+      transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }],
+    }]} />
+    <View style={[stylesMarker.count, { backgroundColor: color }]}><Text style={{ color: '#fff', fontWeight: '700' }}>{cluster.active_count}</Text></View>
+  </View>;
 }
 
 export default function HotspotScreen() {
-  const { colors } = useTheme();
-  const { width: windowWidth } = useWindowDimensions();
-  const width = Math.min(windowWidth, 680);
-  const CARD_WIDTH = width * 0.84;
+  const { colors, dark } = useTheme();
   const styles = useStyles(createStyles);
-
+  const { height } = useWindowDimensions();
   const { userToken } = useAuth();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
+  const focused = useIsFocused();
+  const map = useRef<NativeMapHandle>(null);
+  const location = useFeedLocation();
+  const latitude = location.coordinates?.latitude;
+  const longitude = location.coordinates?.longitude;
+  const coordinates = latitude !== undefined && longitude !== undefined ? { lat: latitude, lng: longitude } : undefined;
+  const [data, setData] = useState<RadarData>();
+  const [error, setError] = useState(false);
+  const [selected, setSelected] = useState<Cluster>();
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const progress = useRef(new Animated.Value(0)).current;
+  const dragStart = useRef(0);
+  const range = Math.max(height * .3, 1);
+  useEffect(() => { setSelected(undefined); }, [latitude, longitude]);
+  useFocusEffect(useCallback(() => {
+    const controller = new AbortController();
+    let loading = false;
+    const load = async () => {
+      if (loading || (AppState.currentState && AppState.currentState !== 'active')) return;
+      loading = true;
+      try {
+        const response = await axios.get<RadarData>(`${API_URL}/hotspots/radar`, {
+          params: { lat: latitude, lng: longitude, radius_km: 5 },
+          headers: { Authorization: `Bearer ${userToken}` }, signal: controller.signal,
+        });
+        if (!controller.signal.aborted) { setData(response.data); setError(false); }
+      } catch { if (!controller.signal.aborted) setError(true); }
+      finally { loading = false; }
+    };
+    void load();
+    const timer = setInterval(load, 15000);
+    const foreground = AppState.addEventListener('change', state => { if (state === 'active') void load(); });
+    return () => { clearInterval(timer); foreground.remove(); controller.abort(); };
+  }, [latitude, longitude, userToken]));
 
-  const [hotspots, setHotspots] = useState<Hotspot[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [loadError, setLoadError] = useState('');
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  function snap(expanded: boolean) {
+    setSheetExpanded(expanded);
+    Animated.spring(progress, { toValue: expanded ? 1 : 0, useNativeDriver: false, overshootClamping: true }).start();
+  }
+  const pan = PanResponder.create({
+    onMoveShouldSetPanResponder: (_event, gesture) => Math.abs(gesture.dy) > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+    onPanResponderGrant: () => { dragStart.current = sheetExpanded ? 1 : 0; progress.stopAnimation(); },
+    onPanResponderMove: (_event, gesture) => progress.setValue(Math.min(1, Math.max(0, dragStart.current - gesture.dy / range))),
+    onPanResponderRelease: (_event, gesture) => snap(dragStart.current - gesture.dy / range - gesture.vy * .35 >= .5),
+    onPanResponderTerminate: () => snap(sheetExpanded),
+  });
 
-  const mapRef = useRef<NativeMapHandle>(null);
-  const flatListRef = useRef<FlatList>(null);
-
-  const focusHotspot = useCallback((hotspot: Hotspot) => {
-    mapRef.current?.animateToRegion({
-      latitude: hotspot.latitude,
-      longitude: hotspot.longitude,
-      latitudeDelta: 0.025,
-      longitudeDelta: 0.025,
-    });
-  }, []);
-
-  const fetchHotspots = useCallback(async () => {
-    setLoading(true);
-    setLoadError('');
-    try {
-      const response = await axios.get(`${API_URL}/posts/hotspots`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
-      const nextHotspots = response.data || [];
-      setHotspots(nextHotspots);
-      setSelectedIndex(0);
-      setLastUpdated(new Date());
-
-      if (nextHotspots.length > 0) {
-        setTimeout(() => focusHotspot(nextHotspots[0]), 150);
-      }
-    } catch (error) {
-      console.log('Hotspot fetch error');
-      setLoadError('We could not load hotspot activity right now.');
-    } finally {
-      setLoading(false);
-    }
-  }, [focusHotspot, userToken]);
-
-  useFocusEffect(
-    useCallback(() => {
-      fetchHotspots();
-    }, [fetchHotspots])
-  );
-
+  const center = coordinates || data?.center;
   useEffect(() => {
-    const interval = setInterval(() => {
-      fetchHotspots();
-    }, 60000);
+    if (center) {
+      map.current?.animateToRegion({ latitude: center.lat, longitude: center.lng, latitudeDelta: .085, longitudeDelta: .085 });
+    }
+  }, [center?.lat, center?.lng]);
 
-    return () => clearInterval(interval);
-  }, [fetchHotspots]);
-
-  const handleSelectHotspot = (index: number) => {
-    const hotspot = hotspots[index];
-    if (!hotspot) return;
-
-    setSelectedIndex(index);
-    focusHotspot(hotspot);
-    flatListRef.current?.scrollToIndex({ index, animated: true });
-  };
-
-  const handleRecenter = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') return;
-
-    const location = await Location.getCurrentPositionAsync({});
-    mapRef.current?.animateToRegion({
-      latitude: location.coords.latitude,
-      longitude: location.coords.longitude,
-      latitudeDelta: 0.04,
-      longitudeDelta: 0.04,
-    });
-  };
-
-  const selectedHotspot = hotspots[selectedIndex];
-  const topStrip = useMemo(() => hotspots.slice(0, 3), [hotspots]);
-
-  const renderCard = ({ item, index }: { item: Hotspot; index: number }) => {
-    const isActive = selectedIndex === index;
-    const topPost = item.top_post;
-    const imageUri = topPost?.image_url
-      ? `${API_URL}${topPost.image_url}`
-      : topPost?.owner?.profile_image_url
-        ? `${API_URL}${topPost.owner.profile_image_url}`
-        : null;
-
-    return (
-      <TouchableOpacity
-        style={[styles.card, { width: CARD_WIDTH }, isActive && styles.activeCard]}
-        activeOpacity={0.92}
-        onPress={() => {
-          handleSelectHotspot(index);
-          // @ts-ignore
-          navigation.navigate('HotspotArea', { locationName: item.location_name });
-        }}
-      >
-        <View style={styles.cardMediaWrap}>
-          {imageUri ? <Image source={{ uri: imageUri }} style={styles.cardImage} /> : <View style={styles.cardImageFallback} />}
-          <View style={styles.rankBadge}>
-            <Text style={styles.rankBadgeText}>#{index + 1}</Text>
-          </View>
-        </View>
-
-        <View style={styles.cardContent}>
-          <View style={styles.cardBadgeRow}>
-            <View style={styles.liveBadge}>
-              <Flame size={sizes.metadata} color={colors.accent} />
-              <Text style={styles.liveBadgeText}>{getMomentumLabel(item.activity_score)}</Text>
-            </View>
-            <View style={styles.scoreBadge}>
-              <TrendingUp size={sizes.metadata} color={colors.muted} />
-              <Text style={styles.scoreBadgeText}>{item.activity_score}</Text>
-            </View>
-          </View>
-
-          <Text style={styles.cardTitle} numberOfLines={1}>
-            {item.location_name}
-          </Text>
-
-          <View style={styles.cardStatRow}>
-            <View style={styles.cardStatChip}>
-              <Text style={styles.cardStatValue}>{item.post_count}</Text>
-              <Text style={styles.cardStatLabel}>posts</Text>
-            </View>
-            <View style={styles.cardStatChip}>
-              <Text style={styles.cardStatValue}>{Math.max(item.activity_score - item.post_count, 0)}</Text>
-              <Text style={styles.cardStatLabel}>reactions</Text>
-            </View>
-          </View>
-
-          <Text style={styles.cardPreview} numberOfLines={2}>
-            {topPost?.content || 'Open the area to see the strongest post.'}
-          </Text>
-
-          <View style={styles.cardFooter}>
-            <View style={styles.cardFooterLeft}>
-              <MapPin size={sizes.metadata} color={colors.accent} />
-              <Text style={styles.cardFooterText} numberOfLines={1}>
-                @{topPost?.owner?.username || 'pupa'}
-              </Text>
-            </View>
-            <Text style={styles.cardCta}>Open area</Text>
-          </View>
-        </View>
+  const distance = (km: number | null) => km === null ? '' : `${km.toFixed(1)} km`;
+  return <SafeAreaView style={styles.screen}>
+    <BrandHeader location={location} />
+    <View style={styles.header}>
+      <Radar size={sizes.icon} color={colors.link} />
+      <Text accessibilityRole="header" style={styles.heading}>Live radar</Text>
+      <TouchableOpacity accessibilityLabel="Use my location" onPress={() => void location.locate(true)} style={styles.icon}>
+        <LocateFixed size={sizes.icon} color={colors.link} />
       </TouchableOpacity>
-    );
-  };
-
-  return (
-    <SafeAreaView style={styles.container}>
-      <MapView
-        ref={mapRef}
-        style={styles.map}
-        provider={PROVIDER_GOOGLE}
-        customMapStyle={mapStyle(colors)}
-        showsUserLocation
-        showsMyLocationButton={false}
-        initialRegion={DEFAULT_REGION}
-      >
-        {hotspots.map((hotspot, index) => (
-          <Marker
-            key={`${hotspot.location_name}-${index}`}
-            coordinate={{ latitude: hotspot.latitude, longitude: hotspot.longitude }}
-            onPress={() => handleSelectHotspot(index)}
-          >
-            <View style={styles.markerContainer}>
-              <View style={[styles.markerBubble, index === 0 && styles.topMarkerBubble, selectedIndex === index && styles.activeMarkerBubble]}>
-                <Text style={styles.markerCount}>{hotspot.post_count}</Text>
-              </View>
-              <View style={styles.markerLabelPill}>
-                <Text style={styles.markerLabel} numberOfLines={1}>
-                  {hotspot.location_name}
-                </Text>
-              </View>
-            </View>
-          </Marker>
-        ))}
-      </MapView>
-
-      <View style={styles.topOverlay}>
-        <View style={styles.headerCard}>
-          <View style={styles.headerTopRow}>
-            <View style={styles.headerBadge}>
-              <Flame size={sizes.metadata} color={colors.accent} />
-              <Text style={styles.headerBadgeText}>Hotspot</Text>
-            </View>
-            <Text style={styles.updatedText}>{formatUpdatedTime(lastUpdated)}</Text>
-          </View>
-
-          <Text style={styles.headerTitle}>Hotspots</Text>
-          <Text style={styles.headerSubtitle}>Recent posts, not live device locations.</Text>
-
-          {selectedHotspot ? (
-            <View style={styles.headerStatsRow}>
-              <View style={styles.headerStat}>
-                <Text style={styles.headerStatValue}>{selectedHotspot.post_count}</Text>
-                <Text style={styles.headerStatLabel}>Posts</Text>
-              </View>
-              <View style={styles.headerStat}>
-                <Text style={styles.headerStatValue}>{selectedHotspot.activity_score}</Text>
-                <Text style={styles.headerStatLabel}>Momentum</Text>
-              </View>
-              <View style={styles.headerStat}>
-                <Text style={styles.headerStatValue}>{getMomentumLabel(selectedHotspot.activity_score)}</Text>
-                <Text style={styles.headerStatLabel}>Mood</Text>
-              </View>
-            </View>
-          ) : null}
-
-          {topStrip.length > 0 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.stripContent}
-            >
-              {topStrip.map((spot, index) => (
-                <TouchableOpacity
-                  key={`${spot.location_name}-chip`}
-                  style={[styles.stripChip, selectedIndex === index && styles.stripChipActive]}
-                  onPress={() => handleSelectHotspot(index)}
-                >
-                  <Waves size={sizes.metadata} color={selectedIndex === index ? colors.text : colors.accent} />
-                  <Text style={[styles.stripChipText, selectedIndex === index && styles.stripChipTextActive]} numberOfLines={1}>
-                    {spot.location_name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          ) : null}
-        </View>
+    </View>
+    <View style={styles.map}>
+      {data && <MapView ref={map} provider={PROVIDER_GOOGLE} style={StyleSheet.absoluteFillObject} userInterfaceStyle={dark ? 'dark' : 'light'}
+        initialRegion={center ? { latitude: center.lat, longitude: center.lng, latitudeDelta: .085, longitudeDelta: .085 } : undefined}
+        showsUserLocation={!!coordinates}
+        customMapStyle={dark ? [{ elementType: 'geometry', stylers: [{ color: '#222733' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#eef2f4' }] }] : undefined}>
+        {focused && data.clusters.map(cluster => <Marker key={cluster.id} coordinate={{ latitude: cluster.lat, longitude: cluster.lng }}
+          title={`${cluster.active_count} active nearby`} onPress={() => { setSelected(cluster); snap(false); }}>
+          <RadarMarker cluster={cluster} color={colors.accent} />
+        </Marker>)}
+        {focused && data.flash_deals?.map(deal => <Marker key={`flash-${deal.id}`}
+          coordinate={{ latitude: deal.latitude, longitude: deal.longitude }} title={deal.title} pinColor={colors.accent}
+          onPress={() => navigation.navigate('Deals', { deal })} />)}
+      </MapView>}
+      {data && <View pointerEvents="none" style={styles.badge}>
+        <Text style={styles.badgeText}>{data.expanding ? 'expanding to your area soon' : `${selected?.active_count ?? data.active_count} active nearby`}</Text>
+      </View>}
+      {!data && <Text style={styles.loading}>{error ? 'radar unavailable' : 'finding activity…'}</Text>}
+    </View>
+    <Animated.View style={[styles.sheet, { height: progress.interpolate({ inputRange: [0, 1], outputRange: [height * .37, height * .67] }) }]}>
+      <View {...pan.panHandlers}>
+        <TouchableOpacity accessibilityLabel={sheetExpanded ? 'Collapse radar sheet' : 'Expand radar sheet'} accessibilityState={{ expanded: sheetExpanded }}
+          onPress={() => snap(!sheetExpanded)} style={styles.handleButton}><View style={styles.handle} /></TouchableOpacity>
       </View>
-
-      {loading ? (
-        <View style={styles.loadingOverlay}>
-          <ActivityIndicator size="large" color={colors.accent} />
-        </View>
-      ) : loadError ? (
-        <View style={styles.emptyOverlay}>
-          <Flame size={sizes.icon} color={colors.accent} />
-          <Text style={styles.emptyTitle}>Hotspot needs a retry.</Text>
-          <Text style={styles.emptyText}>{loadError}</Text>
-          <TouchableOpacity style={styles.refreshButton} onPress={fetchHotspots}>
-            <RefreshCw size={sizes.metadata} color={colors.text} />
-            <Text style={styles.refreshButtonText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      ) : hotspots.length === 0 ? (
-        <View style={styles.emptyOverlay}>
-          <Flame size={sizes.icon} color={colors.accent} />
-          <Text style={styles.emptyTitle}>No live hotspot yet.</Text>
-          <Text style={styles.emptyText}>This map wakes up as location-tagged posts start landing.</Text>
-          <TouchableOpacity style={styles.refreshButton} onPress={fetchHotspots}>
-            <RefreshCw size={sizes.metadata} color={colors.text} />
-            <Text style={styles.refreshButtonText}>Refresh</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <View style={styles.bottomSheet}>
-          <View style={styles.bottomSheetHeader}>
-            <Text style={styles.bottomSheetTitle}>Live Areas</Text>
-            <TouchableOpacity style={styles.secondaryButton} onPress={fetchHotspots}>
-              <RefreshCw size={sizes.metadata} color={colors.accent} />
-              <Text style={styles.secondaryButtonText}>Refresh</Text>
-            </TouchableOpacity>
-          </View>
-
-          <FlatList
-            ref={flatListRef}
-            data={hotspots}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            snapToInterval={CARD_WIDTH + SPACING}
-            decelerationRate="fast"
-            contentContainerStyle={{ paddingHorizontal: (width - CARD_WIDTH) / 2 }}
-            keyExtractor={(item, index) => `${item.location_name}-${index}`}
-            renderItem={renderCard}
-            getItemLayout={(_, index) => ({
-              length: CARD_WIDTH + SPACING,
-              offset: (CARD_WIDTH + SPACING) * index,
-              index,
-            })}
-            onMomentumScrollEnd={(event) => {
-              const index = Math.round(event.nativeEvent.contentOffset.x / (CARD_WIDTH + SPACING));
-              if (index >= 0 && index < hotspots.length) {
-                setSelectedIndex(index);
-                focusHotspot(hotspots[index]);
-              }
-            }}
-          />
-        </View>
-      )}
-
-      <TouchableOpacity style={styles.fab} accessibilityLabel="Center map on my location" onPress={handleRecenter}>
-        <Navigation size={sizes.icon} color={colors.accent} />
-      </TouchableOpacity>
-    </SafeAreaView>
-  );
+      <ScrollView contentContainerStyle={styles.list}>
+        <View style={styles.section}><Flame size={18} color={colors.link} /><Text style={styles.title}>{data?.expanding ? 'Live elsewhere' : 'Live Nearby'}</Text></View>
+        {data?.posts.map(post => <TouchableOpacity key={post.id} onPress={() => navigation.navigate('PostDetails', { postId: post.id })} style={styles.row}>
+          <Text numberOfLines={2}>{post.content || (post.category === 'collab' ? 'collab' : 'media post')}</Text>
+          <Text style={styles.meta}>{[distance(post.distance_km), post.area].filter(Boolean).join(' · ')}</Text>
+        </TouchableOpacity>)}
+        {data && !data.posts.length && <Text style={styles.meta}>quiet nearby</Text>}
+        <View style={styles.section}><Tag size={18} color={colors.link} /><Text style={styles.title}>Flash Deals</Text></View>
+        {data?.flash_deals?.map(deal => <TouchableOpacity key={`flash-${deal.id}`} onPress={() => navigation.navigate('Deals', { deal })} style={styles.deal}>
+          <Text style={styles.title}>{deal.title}</Text>
+          <Text style={styles.meta}>{deal.discount_label} · {deal.distance_km.toFixed(1)} km</Text>
+        </TouchableOpacity>)}
+        {data?.deals.map(deal => <TouchableOpacity key={deal.id} onPress={() => navigation.navigate('CommunityDetail', { entryId: deal.id })} style={styles.deal}>
+          <Text numberOfLines={2}>{deal.title}</Text>
+          <View style={styles.section}><MapPin size={13} color={colors.muted} /><Text style={styles.meta}>{distance(deal.distance_km) || 'offer'}</Text></View>
+        </TouchableOpacity>)}
+        {data && !data.deals.length && !data.flash_deals?.length && <Text style={styles.meta}>no live deals</Text>}
+      </ScrollView>
+    </Animated.View>
+  </SafeAreaView>;
 }
 
+const stylesMarker = StyleSheet.create({
+  container: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', width: 43, height: 43, borderRadius: 22, borderWidth: 2 },
+  count: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+});
 const createStyles = (colors: Palette) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.raised, paddingTop: 0 },
-  map: { width: '100%', height: '100%' },
-  topOverlay: {
-    position: 'absolute',
-    top: 18,
-    left: 14,
-    right: 14,
-  },
-  headerCard: { backgroundColor: colors.surface, borderRadius: radius.control, padding: space.md },
-  headerTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  headerBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radius.round,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    backgroundColor: 'rgba(0,229,255,0.12)',
-  },
-  headerBadgeText: {
-    marginLeft: space.sm,
-    color: colors.link,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '800',
-  },
-  updatedText: {
-    color: colors.muted,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '700',
-  },
-  headerTitle: { fontSize: typography.heading.fontSize, lineHeight: typography.heading.lineHeight, color: colors.text, fontWeight: '700', marginTop: space.sm },
-  headerSubtitle: {
-    marginTop: space.sm,
-    color: colors.muted,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-  },
-  headerStatsRow: {
-    flexDirection: 'row',
-    gap: space.md,
-    marginTop: space.gutter,
-  },
-  headerStat: {
-    flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: radius.control,
-    paddingVertical: space.md,
-    paddingHorizontal: space.md,
-  },
-  headerStatValue: {
-    color: colors.onAccent,
-    fontSize: typography.section.fontSize,
-    fontWeight: '700',
-  },
-  headerStatLabel: {
-    marginTop: space.xs,
-    color: colors.muted,
-    fontSize: typography.caption.fontSize,
-  },
-  stripContent: {
-    paddingTop: space.gutter,
-  },
-  stripChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.round,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    marginRight: space.sm,
-    maxWidth: 150,
-  },
-  stripChipActive: {
-    backgroundColor: colors.raised,
-    borderColor: colors.line,
-  },
-  stripChipText: {
-    marginLeft: space.sm,
-    color: colors.muted,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '800',
-  },
-  stripChipTextActive: {
-    color: colors.text,
-  },
-  markerContainer: {
-    alignItems: 'center',
-    maxWidth: 110,
-  },
-  markerBubble: {
-    minWidth: 40,
-    height: 40,
-    borderRadius: radius.control,
-    backgroundColor: colors.raised,
-    borderWidth: 2,
-    borderColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.md,
-    shadowColor: colors.overlay,
-    shadowOpacity: 0,
-    shadowRadius: 10,
-    elevation: 0,
-  },
-  topMarkerBubble: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.control,
-    borderColor: colors.line,
-  },
-  activeMarkerBubble: {
-    borderColor: colors.line,
-    transform: [{ scale: 1.08 }],
-  },
-  markerCount: {
-    color: colors.onAccent,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '700',
-  },
-  markerLabelPill: {
-    marginTop: space.xs,
-    backgroundColor: 'rgba(18,18,18,0.8)',
-    borderRadius: radius.round,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-  },
-  markerLabel: {
-    color: colors.onAccent,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyOverlay: {
-    position: 'absolute',
-    left: 18,
-    right: 18,
-    bottom: 110,
-    backgroundColor: 'rgba(18,18,18,0.94)',
-    borderRadius: radius.control,
-    padding: space.lg,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(0,229,255,0.16)',
-  },
-  emptyTitle: {
-    marginTop: space.md,
-    color: colors.onAccent,
-    fontSize: typography.heading.fontSize,
-    fontWeight: '700',
-  },
-  emptyText: {
-    marginTop: space.sm,
-    color: colors.muted,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.label.lineHeight,
-    textAlign: 'center',
-  },
-  refreshButton: {
-    marginTop: space.gutter,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.accent,
-    borderRadius: radius.round,
-    paddingHorizontal: space.gutter,
-    paddingVertical: space.md,
-  },
-  refreshButtonText: {
-    marginLeft: space.sm,
-    color: colors.text,
-    fontWeight: '800',
-    fontSize: typography.caption.fontSize,
-  },
-  bottomSheet: { position: 'absolute', left: 0, right: 0, bottom: 8, backgroundColor: colors.surface, borderRadius: radius.media, paddingTop: space.md },
-  bottomSheetHeader: {
-    marginHorizontal: space.gutter,
-    marginBottom: space.md,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  bottomSheetTitle: { color: colors.text, fontSize: typography.section.fontSize, fontWeight: '600' },
-  secondaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(18,18,18,0.88)',
-    borderRadius: radius.round,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(0,229,255,0.16)',
-  },
-  secondaryButtonText: {
-    marginLeft: space.sm,
-    color: colors.link,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '800',
-  },
-  card: {
-    width: '100%',
-    minHeight: 184,
-    backgroundColor: 'rgba(18,18,18,0.95)',
-    borderRadius: radius.control,
-    marginHorizontal: SPACING / 2,
-    padding: space.md,
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-  },
-  activeCard: {
-    borderColor: 'rgba(0,229,255,0.35)',
-  },
-  cardMediaWrap: {
-    position: 'relative',
-  },
-  cardImage: {
-    width: 102,
-    height: 156,
-    borderRadius: radius.control,
-    backgroundColor: colors.raised,
-  },
-  cardImageFallback: {
-    width: 102,
-    height: 156,
-    borderRadius: radius.control,
-    backgroundColor: colors.raised,
-  },
-  rankBadge: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: radius.round,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-  },
-  rankBadgeText: {
-    color: colors.onAccent,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '700',
-  },
-  cardContent: {
-    flex: 1,
-    marginLeft: space.md,
-    justifyContent: 'center',
-  },
-  cardBadgeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: space.md,
-  },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,229,255,0.12)',
-    borderRadius: radius.round,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-  },
-  liveBadgeText: {
-    marginLeft: space.xs,
-    color: colors.link,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '800',
-  },
-  scoreBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,184,107,0.12)',
-    borderRadius: radius.round,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-  },
-  scoreBadgeText: {
-    marginLeft: space.xs,
-    color: colors.muted,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '800',
-  },
-  cardTitle: {
-    color: colors.onAccent,
-    fontSize: typography.heading.fontSize,
-    fontWeight: '700',
-  },
-  cardStatRow: {
-    flexDirection: 'row',
-    marginTop: space.md,
-    marginBottom: space.md,
-  },
-  cardStatChip: {
-    marginRight: space.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.media,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-  },
-  cardStatValue: {
-    color: colors.onAccent,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '700',
-  },
-  cardStatLabel: {
-    marginTop: 3,
-    color: colors.muted,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '700',
-  },
-  cardPreview: {
-    color: colors.muted,
-    fontSize: typography.caption.fontSize,
-    lineHeight: typography.caption.lineHeight,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: space.gutter,
-  },
-  cardFooterLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    paddingRight: space.md,
-  },
-  cardFooterText: {
-    marginLeft: space.sm,
-    color: colors.onAccent,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '700',
-  },
-  cardCta: {
-    color: colors.link,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '700',
-  },
-  fab: {
-    position: 'absolute',
-    right: 18,
-    bottom: 252,
-    width: 54,
-    height: 54,
-    borderRadius: radius.control,
-    backgroundColor: colors.raised,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  screen: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.gutter, minHeight: sizes.header },
+  heading: { ...typography.title, flex: 1 },
+  icon: { alignItems: 'center' },
+  map: { flex: 1, minHeight: 75, backgroundColor: colors.raised },
+  loading: { margin: space.gutter, color: colors.muted },
+  badge: { position: 'absolute', top: space.sm, left: space.gutter, right: space.gutter, alignItems: 'center' },
+  badgeText: { ...typography.label, backgroundColor: colors.surface, color: colors.link, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.round, overflow: 'hidden' },
+  sheet: { borderTopWidth: 1, borderColor: colors.line, borderTopLeftRadius: radius.media, borderTopRightRadius: radius.media, backgroundColor: colors.surface },
+  handleButton: { minHeight: 48, alignItems: 'center' },
+  handle: { width: 38, height: 4, borderRadius: 2, backgroundColor: colors.control },
+  list: { paddingHorizontal: space.gutter, paddingBottom: space.lg, gap: space.sm },
+  section: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  title: typography.heading,
+  row: { borderBottomWidth: 1, borderColor: colors.line, paddingVertical: space.sm },
+  meta: { ...typography.caption, color: colors.muted },
+  deal: { backgroundColor: colors.raised, padding: space.md, borderRadius: radius.control },
 });

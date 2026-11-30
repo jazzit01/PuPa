@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,14 +12,23 @@ from models import Base
 from routers.auth import router as auth_router
 from routers.posts import router as posts_router
 from routers.users import router as users_router
-from routers.chat import router as chat_router
+from routers.chat import router as chat_router, broker as chat_broker
 from routers.notifications import router as notifications_router
+from routers.radar import router as radar_router
+from routers.deals import router as deals_router
+from routers.payments import router as payments_router
 
 # Schema changes are applied with Alembic before startup.
 
 print("\n\n STARTING PUPA SERVER \n\n")
 
-app = FastAPI(title="WSON API", version="0.1.0")
+@asynccontextmanager
+async def lifespan(app):
+    async with chat_broker.lifespan():
+        yield
+
+
+app = FastAPI(title="WSON API", version="0.1.0", lifespan=lifespan)
 from services.body_limit import BodyLimitMiddleware
 app.add_middleware(BodyLimitMiddleware)
 
@@ -64,6 +75,9 @@ app.include_router(users_router)
 app.include_router(posts_router)
 app.include_router(chat_router)
 app.include_router(notifications_router)
+app.include_router(radar_router)
+app.include_router(deals_router)
+app.include_router(payments_router)
 
 @app.get("/")
 def read_root():

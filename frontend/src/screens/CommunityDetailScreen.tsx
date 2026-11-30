@@ -12,7 +12,7 @@ import axios from 'axios';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { CommunityEntry } from '../types/community';
-type Reply = { id: number; body: string; created_at: string; author: { id: number; username: string } };
+import { useCommunityActions, type CommunityReply } from '../hooks/useCommunityActions';
 export default function CommunityDetailScreen({ route, navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
@@ -20,7 +20,8 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
   const { userToken, userData } = useAuth();
   const id = route.params.entryId;
   const [entry, setEntry] = useState<CommunityEntry | null>(null);
-  const [replies, setReplies] = useState<Reply[]>([]);
+  const [replies, setReplies] = useState<CommunityReply[]>([]);
+  const actions = useCommunityActions(id, setEntry, setReplies);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -45,14 +46,14 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
   const header = <View style={styles.header}>
     <TouchableOpacity onPress={() => navigation.goBack()}><Text style={styles.link}>← Back</Text></TouchableOpacity>
     {entry ? <>
-      <Text style={styles.kind}>{entry.kind.toUpperCase()} · {entry.college_name || entry.place_name || 'Pune'}</Text>
+      <Text style={styles.kind}>{[entry.kind, entry.college_name || entry.place_name].filter(Boolean).join(' · ')}</Text>
       <Text style={styles.title}>{entry.title}</Text><View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.author}>@{entry.author.username}{entry.author.is_verified_partner ? ' · Verified' : ''}</Text><AccountCategoryIcon userId={entry.author.id} /></View>
       <Text style={styles.body}>{entry.body}</Text>
       {entry.rating != null && <Text style={styles.link}>{'★'.repeat(entry.rating)} · {entry.rating}/5</Text>}
       {entry.starts_at && <Text style={styles.help}>Starts {new Date(entry.starts_at).toLocaleString()}</Text>}
       {entry.expires_at && <Text style={styles.help}>{entry.is_expired ? 'Expired' : 'Expires'} {new Date(entry.expires_at).toLocaleString()}</Text>}
       {entry.external_url && <TouchableOpacity onPress={() => Alert.alert('Open external website?', entry.external_url || '', [{ text: 'Cancel', style: 'cancel' }, { text: 'Open', onPress: () => Linking.openURL(entry.external_url!).catch(() => Alert.alert('Link', 'Could not open this website.')) }])}><Text style={styles.link}>Open external link ↗</Text></TouchableOpacity>}
-      <TouchableOpacity disabled={busy} accessibilityRole="button" onPress={() => perform(() => entry.is_saved ? axios.delete(`${API_URL}/community/entries/${id}/save`, options) : axios.put(`${API_URL}/community/entries/${id}/save`, {}, options))}><Text style={styles.link}>{entry.is_saved ? 'Saved · Remove from saved' : 'Save for later'}</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy} accessibilityRole="button" onPress={() => void actions.save(entry.is_saved)}><Text style={styles.link}>{entry.is_saved ? 'unsave' : 'save'}</Text></TouchableOpacity>
       <View style={styles.actions}>{own ? <>
         <TouchableOpacity onPress={() => navigation.push('Community', { editEntry: entry })}><Text style={styles.link}>Edit</Text></TouchableOpacity>
         <TouchableOpacity disabled={busy} onPress={() => perform(() => axios.put(`${API_URL}/community/entries/${id}`, { ...entry, status: entry.status === 'open' ? 'closed' : 'open' }, options))}><Text style={styles.link}>{entry.status === 'open' ? 'Close discussion' : 'Reopen'}</Text></TouchableOpacity>
@@ -64,14 +65,17 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
       <Text style={styles.heading}>Discussion</Text>
       {entry.status === 'open' && !entry.is_expired ? <>
         <TextInput accessibilityLabel="Discussion reply" placeholder="Add a thoughtful reply" multiline maxLength={2000} style={styles.input} value={draft} onChangeText={setDraft} />
-        <TouchableOpacity style={styles.button} disabled={busy || !draft.trim()} onPress={() => perform(async () => { await axios.post(`${API_URL}/community/entries/${id}/replies`, { body: draft.trim() }, options); setDraft(''); })}><Text style={styles.buttonText}>Reply</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.button} disabled={busy || !!actions.pending || !draft.trim()} onPress={() => {
+          const submitted = draft.trim();
+          void actions.reply(submitted, () => setDraft(''), () => setDraft(current => current || submitted));
+        }}><Text style={styles.buttonText}>Reply</Text></TouchableOpacity>
       </> : <Text style={styles.help}>This discussion is closed or the listing has expired.</Text>}
     </> : loading ? <ActivityIndicator color={colors.accent} /> : <Text style={styles.help}>This post is unavailable.</Text>}
   </View>;
-  return <KeyboardScreen><FlatList style={styles.screen} data={replies} keyExtractor={(reply) => String(reply.id)} ListHeaderComponent={header} keyboardShouldPersistTaps="handled"
+  return <KeyboardScreen><FlatList style={styles.screen} data={actions.pending ? [actions.pending, ...replies] : replies} keyExtractor={(reply) => String(reply.id)} ListHeaderComponent={header} keyboardShouldPersistTaps="handled"
     refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
     renderItem={({ item }) => <View style={styles.card}><View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.author}>@{item.author.username}</Text><AccountCategoryIcon userId={item.author.id} /></View><Text style={styles.body}>{item.body}</Text>
-      {(String(item.author.id) === String(userData?.user_id) || own) && <TouchableOpacity disabled={busy} onPress={() => perform(() => axios.delete(`${API_URL}/community/replies/${item.id}`, options))}><Text style={styles.danger}>Remove reply</Text></TouchableOpacity>}
+      {item.id > 0 && (String(item.author.id) === String(userData?.user_id) || own) && <TouchableOpacity disabled={busy} onPress={() => perform(() => axios.delete(`${API_URL}/community/replies/${item.id}`, options))}><Text style={styles.danger}>Remove reply</Text></TouchableOpacity>}
     </View>}
     ListFooterComponent={<View style={{ padding: space.lg, paddingBottom: 80 }}>{hasMore && replies.length > 0 && <TouchableOpacity disabled={busy} onPress={async () => {
       setBusy(true); try { const result = await axios.get(`${API_URL}/community/entries/${id}/replies?before_id=${Math.min(...replies.map((reply) => reply.id))}`, options); setReplies((current) => [...current, ...result.data]); setHasMore(result.data.length === 50); }

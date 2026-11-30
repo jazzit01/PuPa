@@ -3,7 +3,8 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
-import { API_URL, IS_STAGING } from '../config';
+import { API_URL } from '../config';
+import { restoreWithinDeadline } from '../utils/sessionRestore';
 import { ensureApiReady, subscribeAvailability } from '../utils/apiAvailability';
 
 interface UserData { user_id: string; username: string; }
@@ -12,8 +13,6 @@ interface AuthContextType {
   refreshOnboarding: () => Promise<void>;
   isLoading: boolean;
   connectionMessage: string | null;
-  connectionError: string | null;
-  retryConnection: () => void;
   userToken: string | null;
   userData: UserData | null;
   login: (token: string, data: UserData) => Promise<void>;
@@ -25,9 +24,6 @@ const nativeStorage = Platform.OS !== 'web';
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [connectionMessage, setConnectionMessage] = useState<string | null>(null);
-  const [connectionError, setConnectionError] = useState<string | null>(null);
-  const [connectionAttempt, setConnectionAttempt] = useState(0);
-  const retryConnection = () => { setConnectionError(null); setIsLoading(true); setConnectionAttempt(value => value + 1); };
   const [onboardingComplete, setOnboardingComplete] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [userToken, setUserToken] = useState<string | null>(null);
@@ -41,26 +37,36 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   useEffect(() => {
-    let active = true;
+    const startup = new AbortController();
+    // Keep the wake-up interceptor for interactive requests. Startup has its own deadline.
+    const sessionApi = axios.create();
     const restore = async () => {
+      void AsyncStorage.multiRemove(['userToken', 'userData']).catch(() => {});
       try {
-        await ensureApiReady();
-        // Legacy plaintext tokens are discarded rather than silently retained.
-        await AsyncStorage.multiRemove(['userToken', 'userData']);
-        const token = nativeStorage ? await SecureStore.getItemAsync(tokenKey) : null;
-        if (token) {
-          const response = await axios.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
-          if (active) {
-            setOnboardingComplete(!!response.data.onboarding_complete);
-            tokenRef.current = token; setUserToken(token);
-            setUserData({ user_id: String(response.data.id), username: response.data.username });
-          }
+        const session = await restoreWithinDeadline(async signal => {
+          const token = nativeStorage ? await SecureStore.getItemAsync(tokenKey) : null;
+          if (!token || signal.aborted) return;
+          const { data } = await sessionApi.get(`${API_URL}/users/me`, {
+            headers: { Authorization: `Bearer ${token}` }, signal,
+          });
+          if (typeof data?.id !== 'number' || typeof data?.username !== 'string' ||
+              typeof data?.onboarding_complete !== 'boolean') return;
+          return { token, data };
+        }, startup.signal);
+        if (session && !startup.signal.aborted) {
+          setOnboardingComplete(!!session.data.onboarding_complete);
+          tokenRef.current = session.token;
+          setUserToken(session.token);
+          setUserData({ user_id: String(session.data.id), username: session.data.username });
         }
-      } catch (error: any) {
-        // Remove revoked/expired tokens; transient network failures permit a later retry on restart.
-        if (error.response?.status === 401 && nativeStorage) await SecureStore.deleteItemAsync(tokenKey);
-        else if (IS_STAGING && active) setConnectionError('The free testing server could not be reached. Your saved login has been kept. Tap Retry to reconnect.');
-      } finally { if (active) setIsLoading(false); }
+      } catch (error) {
+        // Keep the saved token on transient errors. Only an explicit 401 invalidates it.
+        if (!startup.signal.aborted && nativeStorage && axios.isAxiosError(error) && error.response?.status === 401) {
+          void SecureStore.deleteItemAsync(tokenKey).catch(() => {});
+        }
+      } finally {
+        if (!startup.signal.aborted) setIsLoading(false);
+      }
     };
     const unsubscribe = subscribeAvailability(setConnectionMessage);
     const requestInterceptor = axios.interceptors.request.use(async request => {
@@ -76,8 +82,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return Promise.reject(error);
     });
     restore();
-    return () => { active = false; unsubscribe(); axios.interceptors.request.eject(requestInterceptor); axios.interceptors.response.eject(interceptor); };
-  }, [connectionAttempt]);
+    return () => { startup.abort(); unsubscribe(); axios.interceptors.request.eject(requestInterceptor); axios.interceptors.response.eject(interceptor); };
+  }, []);
 
   const login = async (token: string, data: UserData) => {
     const profile = await axios.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
@@ -95,6 +101,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     } catch { /* Local signout remains available offline. */ }
     finally { await clearSession(); }
   };
-  return <AuthContext.Provider value={{ login, logout, isLoading, connectionMessage, connectionError, retryConnection, userToken, userData, onboardingComplete, refreshOnboarding }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ login, logout, isLoading, connectionMessage, userToken, userData, onboardingComplete, refreshOnboarding }}>{children}</AuthContext.Provider>;
 };
 export const useAuth = () => useContext(AuthContext);

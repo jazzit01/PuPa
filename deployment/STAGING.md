@@ -90,7 +90,7 @@ On startup, the app shows a waking message, waits up to about three minutes, and
 
 GitHub may hide **Run workflow** for files not on the default branch. Rerun an existing push run instead. If none exists, edit a comment in the relevant workflow through GitHub's file editor and commit to the feature branch to trigger its configured push event. Do not merge application changes into main just to get a button.
 
-The older **WSON legacy Metro debug APK** is a separate manual-only development client; it is not this standalone app.
+The manual **WSON Android test APK** workflow builds a standalone APK under the separate `com.wson.testing` identity with the bundled test signing key.
 
 ## 7. Admin panel, browser only
 

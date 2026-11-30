@@ -1,11 +1,12 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountMetadataProvider } from './src/identity/AccountCategoryIcon';
-import { SafeAreaView, Text, TouchableOpacity } from './src/design/primitives';
+import { SafeAreaView, Text } from './src/design/primitives';
 import { Palette, sizes, space, typography } from './src/design/tokens';
 import { ThemeProvider, useTheme, useStyles } from './src/design/Theme';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import React from 'react';
+import React, { useEffect } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
@@ -17,6 +18,8 @@ import { UnreadProvider } from './src/context/UnreadContext';
 
 // Screens
 import LoginScreen from './src/screens/LoginScreen';
+
+if (Platform.OS !== 'web') void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const Stack = createStackNavigator();
 const paymentLinking = {
@@ -34,15 +37,14 @@ function AppNavigator() {
   const { colors, dark } = useTheme();
   const styles = useStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const { userToken, isLoading, onboardingComplete, connectionMessage, connectionError, retryConnection } = useAuth();
+  const { userToken, isLoading, onboardingComplete, connectionMessage } = useAuth();
 
-  if (isLoading || connectionError) {
+  if (isLoading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
-        {isLoading && <ActivityIndicator size="large" color={colors.accent} />}
+        <ActivityIndicator size="large" color={colors.accent} />
         <Text style={styles.loadingBrand}>WSON</Text>
-        <Text style={styles.loadingText}>{connectionError || connectionMessage || "Restoring your session…"}</Text>
-        {connectionError && <TouchableOpacity accessibilityRole="button" onPress={retryConnection}><Text style={{ color: colors.link, padding: 20, fontWeight: '700' }}>Retry connection</Text></TouchableOpacity>}
+        <Text style={styles.loadingText}>Restoring your session…</Text>
       </SafeAreaView>
     );
   }
@@ -101,6 +103,11 @@ function AppNavigator() {
 
 // --- 3. Root App Component ---
 export default function App() {
+  useEffect(() => {
+    // The React loading or login screen can render while the network is unavailable.
+    if (Platform.OS !== 'web') void SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
   return (
     <SafeAreaProvider><ThemeProvider><ThemedStatusBar /><AuthProvider>
       <AccountMetadataProvider><UnreadProvider><ToastProvider>

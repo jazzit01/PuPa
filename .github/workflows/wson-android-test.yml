@@ -1,4 +1,4 @@
-name: WSON legacy Metro debug APK (manual only)
+name: WSON Android test APK (legacy workflow)
 on:
   workflow_dispatch:
 permissions:
@@ -28,9 +28,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx tsc --noEmit
-      - name: Build separate debug test client (no deployment)
+      - name: Build standalone test APK
         env:
           EXPO_NO_TELEMETRY: '1'
+          EXPO_PUBLIC_API_URL: ${{ vars.WSON_STAGING_API_URL }}
         run: npm run android:apk
       - uses: actions/upload-artifact@v4
         with:

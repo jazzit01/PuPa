@@ -1,6 +1,6 @@
 # Private WSON testing (legacy local workflow)
 
-For the current **cloud-only standalone APK and persistent hosting** setup, use [STAGING.md](STAGING.md). The instructions below intentionally describe the older Metro/USB development client.
+For the current **cloud-only standalone APK and persistent hosting** setup, use [STAGING.md](STAGING.md). The test APK instructions below cover the separate ARM64 application identity.
 
 This workflow creates test infrastructure only. It does not deploy publicly, recover old accounts, configure email delivery, or enable payments. Test data must never be copied into production. The original database remains unverified; the owner requested a fresh start.
 
@@ -53,34 +53,18 @@ For a backend you run directly, use `python backend/manage_admin.py ...` with th
 
 Your PC/phone's `127.0.0.1` is **not this cloud machine**. To test from your PC, run this checkout/backend locally or use an approved authenticated private tunnel to the cloud loopback API. No public preview/tunnel has been provisioned here. For a private SSH host you control, `ssh -N -L 8000:127.0.0.1:8000 YOUR_APPROVED_DEV_HOST` forwards the API to your PC; this cloud session does not automatically provide such SSH access. Do not expose PostgreSQL or publish an unauthenticated admin proxy.
 
-## Android debug APK
+## Standalone Android test APK
 
-The separate test application ID is `com.wson.testing`; no production/store identity has been chosen. Install JDK 17 and Android SDK platform 36, build-tools 36.0.0, NDK 27.1.12297006 and CMake 3.22.1. Keep package signatures, TLS verification and checksums enabled. Configure `JAVA_HOME`, `ANDROID_HOME`, and optionally `GRADLE_USER_HOME` in writable user directories.
+Install Java 17, Android SDK platform 36, build-tools 36.0.0, NDK 27.1.12297006 and CMake 3.22.1. Build against your HTTPS test API.
 
 ```sh
 cd frontend
 npm ci
-npm run android:apk
-```
-
-The build script prebuilds the ignored Android project and produces `artifacts/wson-test-arm64.apk` plus its SHA-256 file at the repository root. It builds an ARM64 **debug client requiring Metro**; it is not a standalone production/store release and has no signing/release credentials. A JavaScript export alone does not satisfy this build. Check the tracker for the actual recorded build result; do not assume the command succeeded merely because these instructions exist.
-
-To test with your Android phone connected to your PC by USB:
-
-1. Enable Developer options/USB debugging and trust only your own PC. Install trusted Android platform-tools.
-2. Make the API reachable privately on that PC's `127.0.0.1:8000` (local backend or the private forwarding described above).
-3. Run Metro from this same checkout on your PC:
-
-```sh
-cd frontend
-EXPO_PUBLIC_API_URL=http://127.0.0.1:8000 npx expo start --host localhost --port 8081
-adb reverse tcp:8000 tcp:8000
-adb reverse tcp:8081 tcp:8081
+EXPO_PUBLIC_API_URL=https://your-test-api.example npm run android:apk
 adb install -r ../artifacts/wson-test-arm64.apk
-adb shell monkey -p com.wson.testing 1
 ```
 
-On PowerShell, set `$env:EXPO_PUBLIC_API_URL='http://127.0.0.1:8000'` before `npx expo start ...`. The APK uses its debug Metro connection; start the development menu and choose `localhost:8081` if necessary. USB reverse makes phone loopback reach your PC, not the cloud directly. A standalone distributed test release would instead need an approved private HTTPS backend and reviewed signing/build configuration. Release bundles continue to reject HTTP.
+Replace the example origin with your hosted test API. The APK embeds JavaScript and assets and uses the bundled test signing key under `com.wson.testing`. The builder verifies the signature, application ID, release manifest, bundle and ARM64 libraries before writing the APK and its SHA-256 file to the repository's `artifacts/` directory.
 
 Native maps need an approved Google Maps Android API key restricted to the test package and signing certificate. Supply `GOOGLE_MAPS_ANDROID_API_KEY` to prebuild before `npm run android:apk`; it is embedded in the app and must be restricted at Google. Without a key, the app shows a clear map fallback and disables location pin selection instead of creating a native map that may crash. No key has been supplied; do not claim map tiles work on a device without testing them. Browser discovery shows the real hotspot list with a clear native-map fallback; browser post creation cannot select map coordinates.
 
@@ -95,6 +79,4 @@ Native maps need an approved Google Maps Android API key restricted to the test 
 
 Current known limits: no configured SMTP/push service, durable multiworker chat fanout, production object storage, completed native device acceptance, performance/load certification, or reviewed production retention/erasure operations. Analytics start at instrumentation, use UTC user-days rather than click counts, and suppress retention cohorts under five; notification read metrics do not prove delivery or click-through attribution.
 
-A GitHub workflow, **WSON Android test APK**, also builds the separate debug APK and uploads a seven-day `wson-test-arm64-debug` artifact on feature-branch frontend changes or manual dispatch. Download it only after that job actually succeeds. Hosted workflow results are not verified by the local build/tests.
-
-Recorded cloud build blocker: the official Maven Central React Native/Hermes debug AAR URLs redirect to `repo.reactnative.dev`, which this environment currently denies with HTTP 403. The required domain is saved in the environment draft, not applied/published. No APK has been produced in this run. After approved network access is active, rerun `npm run android:apk`; do not bypass the policy or claim an artifact exists before verifying the output.
+Run **WSON Android test APK** manually from GitHub Actions. The optional `api_url` input takes precedence over the repository variable `WSON_STAGING_API_URL`. With both unset the build uses `https://wson-api.invalid`, which lets the Login screen open without contacting a real backend. Download `wson-test-arm64` from a successful run within seven days.

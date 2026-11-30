@@ -1,6 +1,11 @@
 name: WSON Android test APK
 on:
   workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'HTTPS test API origin (defaults to WSON_STAGING_API_URL)'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -27,7 +32,9 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006 cmake;3.22.1'
       - run: npm ci
-      - name: Build ARM64 debug APK
+      - name: Build standalone ARM64 test APK
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.WSON_STAGING_API_URL }}
         run: npm run android:apk
       - name: Stage APK for upload
         run: |

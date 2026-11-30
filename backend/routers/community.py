@@ -7,17 +7,20 @@ from pydantic import BaseModel, Field, HttpUrl, model_validator, field_validator
 from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+import config
 from database import get_db
 from models import User, CatalogItem, CommunityEntry, CommunityReply, CommunitySave, PlatformConfig, Notification
 from routers.auth import get_current_user
+from services import payu
 from services.policy import basic_post_clause, blocked_clause
 from services.security import throttle
+from services.geo import GeoFields, GeoFilter, active_city, geo_filter
 
 router = APIRouter(prefix='/community', tags=['Community'])
 Kind = Literal['discussion', 'review', 'project', 'collaboration', 'event', 'service', 'opportunity', 'offer']
 
 
-class EntryInput(BaseModel):
+class EntryInput(GeoFields):
     kind: Kind
     title: str = Field(min_length=3, max_length=140)
     body: str = Field(min_length=1, max_length=6000)
@@ -93,6 +96,7 @@ def pack_entries(entries, db, viewer=None):
         'college_name': catalog.get(e.college_id), 'category_id': e.category_id, 'category_name': catalog.get(e.category_id),
         'place_id': e.place_id, 'place_name': catalog.get(e.place_id), 'rating': e.rating,
         'starts_at': utc(e.starts_at), 'expires_at': utc(e.expires_at), 'external_url': e.external_url,
+        'city_id': e.city_id, 'campus_id': e.campus_id, 'latitude': e.latitude, 'longitude': e.longitude,
         'status': e.status, 'is_expired': bool(e.expires_at and utc(e.expires_at) < utc(datetime.now(timezone.utc))), 'created_at': utc(e.created_at), 'reply_count': counts.get(e.id, 0),
         'author': {'id': authors[e.user_id].id, 'username': authors[e.user_id].username,
             'full_name': authors[e.user_id].full_name, 'is_verified_partner': authors[e.user_id].is_verified_partner}}
@@ -102,7 +106,10 @@ def pack_entries(entries, db, viewer=None):
 @router.get('/config')
 def public_config(db: Session = Depends(get_db)):
     row = db.get(PlatformConfig, 1)
-    return {'brand': 'WSON', 'introductory_registration_free': True, 'billing_enabled': False,
+    billing_live = config.PAYU_ENV == 'live' and payu.checkout_available() and any(
+        payu.price(plan) is not None for plan in ('business_pro', 'flash_boost')
+    )
+    return {'brand': 'WSON', 'introductory_registration_free': True, 'billing_enabled': billing_live,
         'community_posting_enabled': row.community_posting_enabled if row else True,
         'banner_message': row.banner_message if row else ''}
 
@@ -120,8 +127,8 @@ def catalog(kind: Literal['college', 'category', 'place'] | None = None, q: str 
 @router.get('/entries')
 def entries(author_id: int | None = Query(None, gt=0), kind: Kind | None = None, college_id: int | None = Query(None, gt=0), category_id: int | None = Query(None, gt=0),
     place_id: int | None = Query(None, gt=0), q: str = Query('', max_length=100), before_id: int | None = Query(None, gt=0),
-    saved_only: bool = False, limit: int = Query(30, ge=1, le=50), db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    query = entries_query(db, user)
+    saved_only: bool = False, limit: int = Query(30, ge=1, le=50), db: Session = Depends(get_db), user: User = Depends(get_current_user), geo: GeoFilter = Depends(geo_filter)):
+    query = geo.apply(entries_query(db, user), CommunityEntry)
     if saved_only: query = query.filter(CommunityEntry.id.in_(db.query(CommunitySave.entry_id).filter(CommunitySave.user_id == user.id)))
     if author_id: query = query.filter(CommunityEntry.user_id == author_id)
     if kind: query = query.filter(CommunityEntry.kind == kind)
@@ -131,9 +138,6 @@ def entries(author_id: int | None = Query(None, gt=0), kind: Kind | None = None,
     if before_id: query = query.filter(CommunityEntry.id < before_id)
     if q: query = query.filter(or_(CommunityEntry.title.ilike(f'%{q}%'), CommunityEntry.body.ilike(f'%{q}%')))
     rows = query.order_by(CommunityEntry.id.desc()).limit(limit).all()
-    if rows:
-        record_activity(db, user.id, 'opportunity' if kind == 'opportunity' else 'business' if kind == 'offer' else 'community')
-        db.commit()
     return pack_entries(rows, db, user)
 
 
@@ -156,7 +160,9 @@ def validate_entry(db, user, payload):
                 raise HTTPException(422, f'Choose an active {kind}')
     if payload.expires_at and payload.status == 'open' and payload.expires_at <= datetime.now(timezone.utc):
         raise HTTPException(422, 'Open listings need a future expiry')
-    return {**payload.model_dump(exclude={'external_url'}), 'external_url': str(payload.external_url) if payload.external_url else None}
+    active_city(db, payload.city_id)
+    omitted = {'external_url'} | ({'city_id', 'campus_id', 'latitude', 'longitude'} - payload.model_fields_set)
+    return {**payload.model_dump(exclude=omitted), 'external_url': str(payload.external_url) if payload.external_url else None}
 
 
 @router.post('/entries', status_code=201)
@@ -166,6 +172,7 @@ def create(payload: EntryInput, db: Session = Depends(get_db), user: User = Depe
     if payload.kind == 'review' and db.query(CommunityEntry).filter(CommunityEntry.user_id == user.id,
         CommunityEntry.college_id == payload.college_id, CommunityEntry.kind == 'review', CommunityEntry.is_deleted == False).first():
         raise HTTPException(409, 'Edit your existing review for this college')
+    values.setdefault('city_id', user.city_id or 'pune')
     record = CommunityEntry(user_id=user.id, **values)
     db.add(record)
     try: db.commit()

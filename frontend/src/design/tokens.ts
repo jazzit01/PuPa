@@ -39,7 +39,7 @@ export const sizes = {
   mediaMaxHeight: 480, formWidth: 400, discoveryCard: 176, businessCard: 208,
   profileStat: 80, menuWidth: 240, videoHeight: 300,
 } as const;
-export function actionColumns(width: number, fontScale: number, actions = 6) {
+export function actionColumns(width: number, fontScale: number, actions = 4) {
   const fit = Math.floor(Math.max(0, width - space.gutter) / Math.max(layout.touch, layout.touch * fontScale));
   return [actions, 3, 2, 1].find(columns => columns <= fit) || 1;
 }
@@ -60,7 +60,5 @@ export function controlMinimums(style: { minHeight?: unknown; minWidth?: unknown
 export function textLineHeight(fontSize: number) {
   return fontSize <= 12 ? 16 : fontSize <= 13 ? 18 : fontSize <= 14 ? 20 : fontSize <= 18 ? 24 : fontSize <= 22 ? 28 : fontSize <= 24 ? 32 : fontSize <= 28 ? 36 : Math.ceil(fontSize * 1.3 / 4) * 4;
 }
-
-export function showNavigationLabels(fontScale: number) { return fontScale <= 1.4; }
 
 export function composerColumns(fontScale: number) { return fontScale > 1.4 ? 2 : 4; }

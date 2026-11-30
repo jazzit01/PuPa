@@ -23,7 +23,7 @@ export default function PostVideo({ uri }: { uri: string }) {
   const [playing, setPlaying] = useState(false);
   return <View style={styles.frame}>{playing ? <>
     <Player uri={uri} /><TouchableOpacity accessibilityRole="button" onPress={() => setPlaying(false)}><Text style={styles.close}>Close video</Text></TouchableOpacity>
-  </> : <TouchableOpacity accessibilityRole="button" accessibilityLabel="Play short video" onPress={() => setPlaying(true)} style={styles.placeholder}><Text style={styles.play}>▶</Text><Text style={styles.caption}>Play video · up to 8 seconds</Text></TouchableOpacity>}</View>;
+  </> : <TouchableOpacity accessibilityRole="button" accessibilityLabel="Play short video" onPress={() => setPlaying(true)} style={styles.placeholder}><Text style={styles.play}>▶</Text><Text style={styles.caption}>play clip</Text></TouchableOpacity>}</View>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({
   frame: { marginVertical: space.md, backgroundColor: colors.raised, borderRadius: radius.media, overflow: 'hidden' }, video: { width: '100%', height: sizes.videoHeight },

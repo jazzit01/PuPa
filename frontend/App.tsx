@@ -6,18 +6,23 @@ import { ThemeProvider, useTheme, useStyles } from './src/design/Theme';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 
 // Contexts
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { ToastProvider } from './src/context/ToastContext';
 import { UnreadProvider } from './src/context/UnreadContext';
 
 // Screens
 import LoginScreen from './src/screens/LoginScreen';
 
 const Stack = createStackNavigator();
+const paymentLinking = {
+  prefixes: ['wson://'],
+  config: { screens: { PayUCheckout: 'payment-return' } },
+};
 
 // --- 2. The Main Stack Logic ---
 function ThemedStatusBar() {
@@ -45,7 +50,7 @@ function AppNavigator() {
   return (
     <>
     {connectionMessage && <View pointerEvents="none" style={{ position: 'absolute', bottom: insets.bottom + sizes.navigation + space.gutter, left: space.gutter, right: space.gutter, padding: space.gutter, borderRadius: 12, backgroundColor: colors.raised, zIndex: 1000 }}><Text accessibilityLiveRegion="polite">{connectionMessage}</Text></View>}
-    <NavigationContainer theme={{ dark, colors: { primary: colors.accent, background: colors.background, card: colors.surface, text: colors.text, border: colors.line, notification: colors.danger }, fonts: { regular: { fontFamily: 'System', fontWeight: '400' }, medium: { fontFamily: 'System', fontWeight: '500' }, bold: { fontFamily: 'System', fontWeight: '700' }, heavy: { fontFamily: 'System', fontWeight: '800' } } }}>
+    <NavigationContainer linking={Platform.OS === 'web' || !userToken || !onboardingComplete ? undefined : paymentLinking} theme={{ dark, colors: { primary: colors.accent, background: colors.background, card: colors.surface, text: colors.text, border: colors.line, notification: colors.danger }, fonts: { regular: { fontFamily: 'System', fontWeight: '400' }, medium: { fontFamily: 'System', fontWeight: '500' }, bold: { fontFamily: 'System', fontWeight: '700' }, heavy: { fontFamily: 'System', fontWeight: '800' } } }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {userToken == null ? (
           // AUTH STACK
@@ -66,9 +71,17 @@ function AppNavigator() {
             {/* Other Screens pushed on top */}
             <Stack.Screen name="CreatePost" getComponent={() => require('./src/screens/CreatePostScreen').default} />
             <Stack.Screen name="FollowList" getComponent={() => require('./src/screens/FollowListScreen').default} options={{ headerShown: false }} />
+            <Stack.Screen name="Comments" getComponent={() => require('./src/screens/PostDetailsScreen').default}
+              initialParams={{ commentsOnly: true }} options={{ presentation: 'transparentModal', gestureEnabled: false,
+                cardStyle: { backgroundColor: 'transparent' }, animation: 'none' }} />
             <Stack.Screen name="PostDetails" getComponent={() => require('./src/screens/PostDetailsScreen').default} />
             <Stack.Screen name="UserProfile" getComponent={() => require('./src/screens/ProfileScreen').default} />
             <Stack.Screen name="EditProfile" getComponent={() => require('./src/screens/EditProfileScreen').default} />
+            <Stack.Screen name="Deals" getComponent={() => require('./src/screens/DealsScreen').default} />
+            <Stack.Screen name="DealScan" getComponent={() => require('./src/screens/DealScanScreen').default} />
+            <Stack.Screen name="PayUCheckout" getComponent={() => require('./src/screens/PayUCheckoutScreen').default} />
+            <Stack.Screen name="SquadChat" getComponent={() => require('./src/screens/SquadChatScreen').default} />
+            <Stack.Screen name="StudentVerification" getComponent={() => require('./src/screens/StudentVerificationScreen').default} />
             <Stack.Screen name="Chat" getComponent={() => require('./src/screens/ChatScreen').default} />
             <Stack.Screen name="Inbox" getComponent={() => require('./src/screens/InboxScreen').default} />
             <Stack.Screen name="Notifications" getComponent={() => require('./src/screens/NotificationsScreen').default} />
@@ -90,9 +103,9 @@ function AppNavigator() {
 export default function App() {
   return (
     <SafeAreaProvider><ThemeProvider><ThemedStatusBar /><AuthProvider>
-      <AccountMetadataProvider><UnreadProvider>
+      <AccountMetadataProvider><UnreadProvider><ToastProvider>
         <AppNavigator />
-      </UnreadProvider></AccountMetadataProvider>
+      </ToastProvider></UnreadProvider></AccountMetadataProvider>
     </AuthProvider></ThemeProvider></SafeAreaProvider>
   );
 }

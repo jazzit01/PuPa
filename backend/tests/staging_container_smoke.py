@@ -16,7 +16,7 @@ from PIL import Image
 def main():
     parser = argparse.ArgumentParser(); parser.add_argument('--image', required=True); args = parser.parse_args()
     suffix = uuid4().hex[:10]
-    network, pg, api, data = [f'wson-stage-smoke-{kind}-{suffix}' for kind in ('net', 'pg', 'api', 'data')]
+    network, pg, api, data, uploads = [f'wson-stage-smoke-{kind}-{suffix}' for kind in ('net', 'pg', 'api', 'data', 'uploads')]
     env = {key: value for key, value in os.environ.items() if key not in {'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH'}}
     def docker(*arguments, check=True):
         result = subprocess.run(['docker', '--host=unix:///var/run/docker.sock', *arguments], env=env, capture_output=True, text=True)
@@ -29,10 +29,11 @@ def main():
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=staging-smoke',
             '-keyout', str(root / 'server.key'), '-out', str(root / 'server.crt')], check=True, capture_output=True)
         pg_env = root / 'pg.env'; pg_env.write_text(f'POSTGRES_DB=wson_staging\nPOSTGRES_PASSWORD={password}\n'); pg_env.chmod(0o600)
-        api_env = root / 'api.env'; api_env.write_text(f'APP_ENV=staging\nPORT=10000\nDATABASE_URL=postgresql://postgres:{password}@{pg}:5432/wson_staging\nSECRET_KEY={jwt_key}\nCORS_ORIGINS=https://wson-smoke.onrender.com\nUPLOAD_DIR=/tmp/wson/uploads\nMEDIA_STORAGE=database\nSMOKE_ACCOUNT_PASSWORD={account_password}\nRENDER_GIT_COMMIT=' + 'c'*40 + '\n'); api_env.chmod(0o600)
+        api_env = root / 'api.env'; api_env.write_text(f'APP_ENV=staging\nPORT=10000\nDATABASE_URL=postgresql://postgres:{password}@{pg}:5432/wson_staging\nSECRET_KEY={jwt_key}\nCORS_ORIGINS=https://wson-smoke.onrender.com\nUPLOAD_DIR=/app/uploads\nSMOKE_ACCOUNT_PASSWORD={account_password}\nRENDER_GIT_COMMIT=' + 'c'*40 + '\n'); api_env.chmod(0o600)
         try:
             docker('network', 'create', network)
             docker('volume', 'create', data)
+            docker('volume', 'create', uploads)
             docker('run', '-d', '--name', pg, '--network', network, '--env-file', str(pg_env),
                 '--mount', f'type=bind,src={root},dst=/cert-source,readonly', '--mount', f'type=volume,src={data},dst=/var/lib/postgresql/data',
                 'postgres:16-alpine', 'sh', '-ec', 'cp /cert-source/server.key /tmp/server.key; cp /cert-source/server.crt /tmp/server.crt; chown postgres:postgres /tmp/server.key /tmp/server.crt; chmod 600 /tmp/server.key; exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key')
@@ -44,6 +45,7 @@ def main():
                 docker('run', '-d', '--name', api, '--network', network, '--env-file', str(api_env), '-p', '127.0.0.1::10000',
                     '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '--memory', '512m', '--cpus', '2',
                     '--tmpfs', '/tmp:rw,noexec,nosuid,size=256m,mode=1777',
+                    '--mount', f'type=volume,src={uploads},dst=/app/uploads',
                     args.image)  # Exercise the Docker default used by Render Free.
                 port = docker('port', api, '10000/tcp').stdout.strip().split(':')[-1]
                 base = 'http://127.0.0.1:' + port
@@ -83,7 +85,7 @@ def main():
             assert requests.post(base + '/posts/', headers=headers, json={'video_url':video_url}, timeout=10).status_code == 200
             flags = requests.get(base + '/community/config', timeout=10).json()
             assert flags['billing_enabled'] is False and flags['introductory_registration_free'] is True
-            # Recreate the API container like a deployment; keep Neon-like DB/JWT identity stable; no API media volume.
+            # Recreate the API container with the same database, signing identity, and local fallback volume.
             docker('rm', '-f', api)
             base = launch_api()
             assert requests.get(base + f'/posts/{pid}', headers=headers, timeout=10).status_code == 200
@@ -103,7 +105,7 @@ def main():
             print('PASS: TLS PostgreSQL, staging-only startup/migrations, non-root API, invite-only accounts, free registration, stable login/token/posts/media across API recreation, idempotent six personas and an explicit audited SQL Editor admin grant/session revocation.')
         finally:
             docker('rm', '-f', api, check=False); docker('rm', '-f', pg, check=False)
-            docker('volume', 'rm', data, check=False); docker('network', 'rm', network, check=False)
+            docker('volume', 'rm', data, uploads, check=False); docker('network', 'rm', network, check=False)
 
 
 if __name__ == '__main__':

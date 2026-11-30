@@ -1,8 +1,9 @@
 from pydantic import BaseModel, field_validator, Field, EmailStr
 from typing import Optional, Literal
 from datetime import datetime, date
+from services.geo import GeoFields
 
-class UserSignup(BaseModel):
+class UserSignup(GeoFields):
     username: str = Field(min_length=3, max_length=30, pattern=r"^[a-zA-Z0-9_.]+$")
     email: EmailStr
     password: str
@@ -14,8 +15,6 @@ class UserSignup(BaseModel):
     partner_details: Optional[str] = Field(default=None, max_length=500)
     selected_plan: Optional[str] = None
     address: Optional[str] = Field(default=None, max_length=500)
-    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
-    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
 
     @field_validator("username", "email", mode="before")
     @classmethod
@@ -45,7 +44,7 @@ class TokenResponse(BaseModel):
     token_type: str
     user: UserInfo
 
-class UserUpdate(BaseModel):
+class UserUpdate(GeoFields):
     full_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     bio: Optional[str] = Field(default=None, max_length=1000)
     profile_image_url: Optional[str] = None

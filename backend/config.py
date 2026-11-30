@@ -84,12 +84,26 @@ if APP_ENV == 'staging':
     if make_url(DATABASE_URL).database != 'wson_staging':
         raise RuntimeError('Staging must use the separate wson_staging database')
 
-# Free staging persists bounded media in PostgreSQL, never Render's ephemeral filesystem.
-MEDIA_STORAGE = os.getenv('MEDIA_STORAGE', 'database' if APP_ENV == 'staging' else 'local')
-if MEDIA_STORAGE not in {'local', 'database'}:
-    raise RuntimeError('Unsupported media storage')
-MEDIA_DATABASE_LIMIT_BYTES = int(os.getenv('MEDIA_DATABASE_LIMIT_MB', '100')) * 1024 * 1024
-if not 1024 * 1024 <= MEDIA_DATABASE_LIMIT_BYTES <= 100 * 1024 * 1024:
-    raise RuntimeError('Database test media budget must be between 1 and 100 MiB')
-if APP_ENV == 'staging' and MEDIA_STORAGE != 'database':
-    raise RuntimeError('Free staging must use persistent database media storage')
+# Preserve the historical budget field in the admin API while legacy blobs remain readable.
+MEDIA_DATABASE_LIMIT_BYTES = 100 * 1024 * 1024
+
+R2_ACCOUNT_ID = os.getenv('R2_ACCOUNT_ID', '')
+R2_ACCESS_KEY_ID = os.getenv('R2_ACCESS_KEY_ID', '')
+R2_SECRET_ACCESS_KEY = os.getenv('R2_SECRET_ACCESS_KEY', '')
+R2_BUCKET_NAME = os.getenv('R2_BUCKET_NAME', '')
+R2_PUBLIC_CDN_URL = os.getenv('R2_PUBLIC_CDN_URL', '')
+if R2_BUCKET_NAME and not all((R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)):
+    raise RuntimeError('R2 storage requires an account ID and access credentials')
+
+REDIS_URL = os.getenv('REDIS_URL', '')
+
+PAYU_MERCHANT_KEY = os.getenv('PAYU_MERCHANT_KEY', '')
+PAYU_MERCHANT_SALT = os.getenv('PAYU_MERCHANT_SALT', '')
+PAYU_ENV = os.getenv('PAYU_ENV', 'test')
+if PAYU_ENV not in {'test', 'live'}:
+    raise RuntimeError('PAYU_ENV must be test or live')
+if APP_ENV == 'staging' and PAYU_ENV == 'live':
+    raise RuntimeError('Staging can only use PayU test mode')
+PAYU_PUBLIC_BASE_URL = os.getenv('PAYU_PUBLIC_BASE_URL', '').rstrip('/')
+PAYU_PRO_AMOUNT_INR = os.getenv('PAYU_PRO_AMOUNT_INR', '')
+PAYU_BOOST_AMOUNT_INR = os.getenv('PAYU_BOOST_AMOUNT_INR', '')

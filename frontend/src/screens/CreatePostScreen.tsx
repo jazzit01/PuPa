@@ -1,20 +1,22 @@
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback } from 'react';
 import { composerColumns } from '../design/tokens';
 import { sizes, space, radius, typography } from '../design/tokens';
 import ContentImage from '../components/ContentImage';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
-import Image from '../components/MediaImage';
 import PostVideo from '../components/PostVideo';
 import React, { useState } from 'react';
 import { ScrollView, KeyboardAvoidingView, ActivityIndicator, Alert, Keyboard, Modal, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import { Camera, Image as ImageIcon, MapPin, SmilePlus, Sparkles } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, Lock, MapPin, MessageSquare, SmilePlus, Sparkles, Video } from 'lucide-react-native';
 import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import MapView, { MAP_SELECTION_AVAILABLE } from '../components/NativeMap';
 import { EmojiKeyboard } from 'rn-emoji-keyboard';
+import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
@@ -24,20 +26,36 @@ export default function CreatePostScreen({ navigation }: any) {
   const { fontScale } = useWindowDimensions();
 
   const { userToken } = useAuth();
+  const toast = useToast();
   const MAX_POST_LENGTH = 280;
 
   const [content, setContent] = useState('');
-  const [image, setImage] = useState<string | null>(null);
+  const [mode, setMode] = useState<'thought' | 'idea' | 'media'>('thought');
+  const collab = mode === 'idea';
+  const [roles, setRoles] = useState('');
+  const [campusOnly, setCampusOnly] = useState(false);
+  const [verified, setVerified] = useState(false);
+  useFocusEffect(useCallback(() => {
+    const request = new AbortController();
+    void axios.get(`${API_URL}/users/me/student-verification`, {
+      headers: { Authorization: `Bearer ${userToken}` }, signal: request.signal,
+    }).then(({ data }) => {
+      setVerified(data.status === 'verified');
+      if (data.status !== 'verified') setCampusOnly(false);
+    }).catch(() => {});
+    return () => request.abort();
+  }, [userToken]));
+
+  const [image, setImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [video, setVideo] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [loading, setLoading] = useState(false);
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
+  const [writing, setWriting] = useState(false);
 
   const [location, setLocation] = useState<{ lat: number; long: number; name: string } | null>(null);
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [mapRegion, setMapRegion] = useState<any>(null);
   const [isLocLoading, setIsLocLoading] = useState(false);
-
-  const starterPrompts = ['Late-night thought', 'Campus drop', 'One clean take'];
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -47,7 +65,8 @@ export default function CreatePostScreen({ navigation }: any) {
     });
 
     if (!result.canceled) {
-      setImage(result.assets[0].uri);
+      setMode(current => current === 'idea' ? current : 'media');
+      setImage(result.assets[0]);
       setVideo(null);
     }
   };
@@ -115,10 +134,11 @@ export default function CreatePostScreen({ navigation }: any) {
   };
 
   const pickVideo = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsEditing: false, videoMaxDuration: 8 });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], allowsEditing: false, videoMaxDuration: 15 });
     if (result.canceled) return;
     const asset = result.assets[0];
-    if (asset.duration && asset.duration > 8000) { Alert.alert('Short videos only', 'Choose a video of eight seconds or less.'); return; }
+    if (asset.duration && asset.duration > 15000) { Alert.alert('Short videos only', 'Choose a video of 15 seconds or less.'); return; }
+    setMode(current => current === 'idea' ? current : 'media');
     setVideo(asset); setImage(null);
   };
 
@@ -135,37 +155,35 @@ export default function CreatePostScreen({ navigation }: any) {
 
     setLoading(true);
     try {
-      let serverImageUrl = null;
-      let serverVideoUrl = null;
-
-      if (image) {
-        const formData = new FormData();
-        // @ts-ignore
-        formData.append('file', { uri: image, name: 'photo.jpg', type: 'image/jpeg' });
-
-        const uploadRes = await axios.post(`${API_URL}/posts/upload`, formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-            Authorization: `Bearer ${userToken}`,
-          },
+      const attachment = image ?? video;
+      let mediaKey: string | undefined;
+      if (attachment) {
+        const blob = attachment.file ?? await (await fetch(attachment.uri)).blob();
+        const contentType = attachment.mimeType || blob.type || (video ? 'video/mp4' : 'image/jpeg');
+        const authorization = { Authorization: `Bearer ${userToken}` };
+        const { data: grant } = await axios.post(`${API_URL}/posts/media/presign`, {
+          content_type: contentType,
+          byte_size: blob.size,
+          duration_seconds: video?.duration ? video.duration / 1000 : undefined,
+        }, { headers: authorization });
+        const local = grant.upload_url.startsWith('/');
+        const uploaded = await fetch(local ? API_URL + grant.upload_url : grant.upload_url, {
+          method: grant.method,
+          headers: local ? { ...grant.headers, ...authorization } : grant.headers,
+          body: blob,
         });
-        serverImageUrl = uploadRes.data.url;
-      }
-
-      if (video) {
-        const form = new FormData();
-        // React Native multipart file source.
-        form.append('file', { uri: video.uri, name: 'clip.mp4', type: video.mimeType || 'video/mp4' } as any);
-        const result = await axios.post(`${API_URL}/posts/upload-video`, form, { headers: { Authorization: `Bearer ${userToken}`, 'Content-Type': 'multipart/form-data' }, timeout: 60000 });
-        serverVideoUrl = result.data.url;
+        if (!uploaded.ok) throw new Error('Media upload failed');
+        mediaKey = grant.media_key;
       }
 
       await axios.post(
         `${API_URL}/posts/`,
         {
           content,
-          image_url: serverImageUrl,
-          video_url: serverVideoUrl,
+          media_key: mediaKey,
+          category: collab ? 'collab' : 'general',
+          roles_needed: collab ? roles.split(',').map(role => role.trim()).filter(Boolean) : [],
+          campus_only: campusOnly,
           latitude: location ? location.lat : null,
           longitude: location ? location.long : null,
           location_name: location ? location.name : null,
@@ -174,24 +192,19 @@ export default function CreatePostScreen({ navigation }: any) {
       );
 
       setLoading(false);
-      Alert.alert('Posted', 'Your post is live.');
-      setContent('');
+      toast('post live');
+      setContent(''); setMode('thought'); setRoles(''); setCampusOnly(false);
       setImage(null);
       setVideo(null);
       setLocation(null);
       Keyboard.dismiss();
-      navigation.navigate('Home');
+      if (navigation.canGoBack()) navigation.goBack();
+      else navigation.navigate('HomeTabs', { screen: 'Home' });
     } catch {
       setLoading(false);
-      Alert.alert('Error', 'Could not create post.');
+      toast('post failed');
     }
   };
-
-  const activeModes = [
-    { key: 'text', label: 'Text', active: !!content.trim() },
-    { key: 'photo', label: 'Photo', active: !!image },
-    { key: 'spot', label: 'Spot', active: !!location },
-  ];
 
   return (
     <SafeAreaView style={styles.container}>
@@ -202,7 +215,7 @@ export default function CreatePostScreen({ navigation }: any) {
 
         <View style={styles.headerCenter}>
 
-          <Text style={styles.headerTitle}>New post</Text>
+          <Text accessibilityRole="header" style={styles.headerTitle}>Create</Text>
         </View>
 
         <TouchableOpacity
@@ -210,7 +223,7 @@ export default function CreatePostScreen({ navigation }: any) {
           disabled={loading || (!content.trim() && !image && !video)}
           style={[styles.publishButton, (!content.trim() && !image && !video) && styles.publishButtonDisabled]}
         >
-          {loading ? <ActivityIndicator color={colors.onAccent} size="small" /> : <Text style={styles.publishButtonText}>Publish</Text>}
+          {loading ? <ActivityIndicator color={colors.onAccent} size="small" /> : <Text style={[styles.publishButtonText, (!content.trim() && !image && !video) && { color: colors.muted }]}>Post</Text>}
         </TouchableOpacity>
       </View>
 
@@ -218,28 +231,52 @@ export default function CreatePostScreen({ navigation }: any) {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ flexGrow: 1, paddingBottom: space.lg }}>
       <View style={styles.composerCard}>
-        <View style={styles.composerHeader}>
-          <Text style={styles.composerTitle}>Your post</Text>
-          <Text style={[styles.charCount, content.length > MAX_POST_LENGTH - 30 && styles.charCountWarn]}>
-            {content.length}/{MAX_POST_LENGTH}
-          </Text>
+        <View style={styles.modeRow}>
+          {([
+            ['thought', 'Thought', MessageSquare], ['idea', 'Project Idea', Sparkles], ['media', 'Media', ImageIcon],
+          ] as const).map(([key, label, Icon]) => <TouchableOpacity key={key} accessibilityState={{ selected: mode === key }}
+            onPress={() => setMode(key)} style={[styles.mode, mode === key && styles.modeActive]}>
+            <Icon size={14} color={mode === key ? colors.onAccent : colors.link} />
+            <Text style={{ ...typography.label, fontSize: 13, color: mode === key ? colors.onAccent : colors.text }}>{label}</Text>
+          </TouchableOpacity>)}
         </View>
-
+        {mode === 'media' && !image && !video && <View style={styles.modeRow}>
+          <TouchableOpacity accessibilityLabel="Choose photo" onPress={pickImage} style={styles.mode}>
+            <ImageIcon size={18} color={colors.link} /><Text style={typography.label}>Photo</Text>
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityLabel="Choose clip, maximum 15 seconds" onPress={pickVideo} style={styles.mode}>
+            <Video size={18} color={colors.link} /><Text style={typography.label}>15s clip</Text>
+          </TouchableOpacity>
+        </View>}
 
         <TextInput
-          style={styles.input}
-          placeholder="What's on?"
+          style={[styles.input, writing && { borderColor: colors.link }]}
+          placeholder={mode === 'idea' ? 'Pitch your idea…' : mode === 'media' ? 'Add a caption…' : "What’s on your mind?"}
           placeholderTextColor={colors.muted}
           multiline
           value={content}
           onChangeText={(text) => setContent(text.slice(0, MAX_POST_LENGTH))}
-          onFocus={() => setIsEmojiOpen(false)}
+          onFocus={() => { setWriting(true); setIsEmojiOpen(false); }}
+          onBlur={() => setWriting(false)}
         />
+        <View style={styles.privacyRow}>
+          <TouchableOpacity accessibilityRole={verified ? 'switch' : 'button'} accessibilityState={verified ? { checked: campusOnly } : undefined}
+            accessibilityHint={!verified ? 'Verify your campus to use this setting' : undefined}
+            onPress={() => verified ? setCampusOnly(value => !value) : navigation.navigate('StudentVerification')}
+            style={[styles.mode, campusOnly && styles.modeActive]}>
+            <Lock size={16} color={campusOnly ? colors.onAccent : colors.link} />
+            <Text style={{ ...typography.label, color: campusOnly ? colors.onAccent : colors.text }}>Campus Only</Text>
+          </TouchableOpacity>
+          <Text style={[styles.charCount, content.length > MAX_POST_LENGTH - 30 && styles.charCountWarn]}>{content.length}/{MAX_POST_LENGTH}</Text>
+        </View>
+        {collab && <TextInput placeholder="roles: design, dev" value={roles} onChangeText={setRoles} maxLength={200}
+          style={{ marginTop: space.sm, paddingHorizontal: space.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line }} />}
+
 
         {video && <View style={{ padding: space.gutter }}><PostVideo uri={video.uri} /><TouchableOpacity onPress={() => setVideo(null)}><Text style={{ color: colors.danger, padding: space.md }}>Remove video</Text></TouchableOpacity></View>}
       {image && (
           <View style={styles.previewCard}>
-            <ContentImage accessible accessibilityLabel="Selected photo preview" source={{ uri: image }} style={styles.previewImage} />
+            <ContentImage accessible accessibilityLabel="Selected photo preview" source={{ uri: image.uri }} style={styles.previewImage} />
             <View style={styles.previewOverlay}>
               <View style={styles.previewPill}>
                 <Camera size={sizes.metadata} color={colors.onAccent} />
@@ -266,9 +303,9 @@ export default function CreatePostScreen({ navigation }: any) {
       </View>
 
       <View style={styles.actionDock}>
-        <TouchableOpacity style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]} onPress={pickVideo} accessibilityLabel="Attach video, maximum eight seconds">
+        <TouchableOpacity style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]} onPress={pickVideo} accessibilityLabel="Attach video, maximum 15 seconds">
           <View style={[styles.actionIconWrap, video && styles.actionIconWrapActive]}><Ionicons name="videocam-outline" size={sizes.icon} color={video ? colors.accent : colors.muted} /></View>
-          <Text style={styles.actionLabel}>Video · 8s</Text>
+          <Text style={styles.actionLabel}>Clip</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.actionButton, { width: `${100 / composerColumns(fontScale)}%` }]} onPress={pickImage}>
           <View style={[styles.actionIconWrap, image && styles.actionIconWrapActive]}>
@@ -302,7 +339,7 @@ export default function CreatePostScreen({ navigation }: any) {
       {isEmojiOpen && (
         <View style={styles.emojiWrap}>
           <EmojiKeyboard
-            onEmojiSelected={(emoji) => setContent((prev) => prev + emoji.emoji)}
+            onEmojiSelected={(emoji) => setContent((prev) => (prev + emoji.emoji).slice(0, MAX_POST_LENGTH))}
             categoryPosition="bottom"
             enableRecentlyUsed
             enableSearchBar
@@ -363,15 +400,8 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     borderColor: colors.line,
   },
   headerCenter: { flex: 1 },
-  headerEyebrow: {
-    fontSize: typography.caption.fontSize,
-    fontWeight: '800',
-    color: colors.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
   headerTitle: { fontSize: typography.heading.fontSize, fontWeight: '600', color: colors.text },
-  publishButton: { paddingHorizontal: space.gutter, borderRadius: radius.control, minHeight: sizes.control, backgroundColor: colors.accent, alignItems: 'center' },
+  publishButton: { paddingHorizontal: space.gutter, borderRadius: radius.round, minHeight: sizes.control, backgroundColor: colors.accent, alignItems: 'center' },
   publishButtonDisabled: {
     backgroundColor: colors.raised,
   },
@@ -381,17 +411,10 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     fontSize: typography.caption.fontSize,
   },
   composerCard: { padding: space.gutter, flex: 1 },
-  composerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: space.gutter,
-  },
-  composerTitle: {
-    fontSize: typography.body.fontSize,
-    fontWeight: '700',
-    color: colors.text,
-  },
+  modeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: space.md },
+  mode: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.round, paddingHorizontal: 10, backgroundColor: colors.raised },
+  modeActive: { backgroundColor: colors.accent },
+  privacyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm },
   charCount: {
     fontSize: typography.caption.fontSize,
     fontWeight: '800',
@@ -400,7 +423,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   charCountWarn: {
     color: colors.danger,
   },
-  input: { minHeight: 180, fontSize: typography.section.fontSize, lineHeight: typography.heading.lineHeight, color: colors.text, paddingVertical: space.gutter, textAlignVertical: 'top' },
+  input: { minHeight: 180, fontSize: typography.section.fontSize, lineHeight: typography.heading.lineHeight, padding: space.md, marginBottom: space.md, borderRadius: 18, borderWidth: 1, borderColor: colors.line, textAlignVertical: 'top', ...Platform.select({ web: { outlineWidth: 0 } }) },
   previewCard: {
     marginTop: space.gutter,
     borderRadius: radius.control,

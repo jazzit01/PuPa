@@ -1,3 +1,4 @@
+import { recordView } from '../utils/activity';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { stackProfileStats, profileStatColumns, compactCount, layout } from '../design/tokens';
 import { sizes, space, radius, typography } from '../design/tokens';
@@ -66,6 +67,7 @@ export default function ProfileScreen({ route }: any) {
         headers: { Authorization: `Bearer ${userToken}` },
       });
       setProfile(response.data);
+      if (!isMe && response.data.user_type === 'partner' && response.data.can_view_full_profile) recordView(userToken, 'business');
       setLoadError(false);
     } catch (error) {
       setLoadError(true);
@@ -222,14 +224,16 @@ export default function ProfileScreen({ route }: any) {
   const ListHeader = () => (
     <View style={styles.headerContainer}>
       <View style={styles.topBar}>
-        {!isMe && <IconButton label="Go back" icon="arrow-back" onPress={() => navigation.goBack()} />}
+        {route?.name === 'UserProfile' && <IconButton label="Go back" icon="arrow-back" onPress={() => navigation.goBack()} />}
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}><Text style={styles.username}>@{profile?.username}</Text><AccountCategoryIcon userId={Number(targetUserId)} userType={profile?.user_type} details={profile?.partner_details} /></View>
-          <Text style={styles.topSubline}>
-            {isMe ? 'Your public face on WSON.' : profile?.follows_you ? 'Follows you' : 'Profile'}
-          </Text>
+          {!isMe && profile?.follows_you && <Text style={styles.topSubline}>follows you</Text>}
         </View>
 
+        {isMe && profile?.user_type === 'normal' && <IconButton label="Student verification" icon={profile.student_verified ? 'school' : 'school-outline'}
+          onPress={() => navigation.navigate('StudentVerification')} />}
+        {isMe && profile?.user_type === 'partner' && profile.is_verified_partner && <IconButton label="Business deals" icon="pricetag-outline"
+          onPress={() => navigation.navigate('Deals', { merchant: true })} />}
         <View style={styles.topBarActions}>
           {isMe ? (
             <TouchableOpacity
@@ -295,7 +299,7 @@ export default function ProfileScreen({ route }: any) {
         {!!profile?.contact_details && <Text style={styles.bioText}>{profile.contact_details}</Text>}
         {!!profile?.address && <Text style={styles.bioText}>📍 {profile.address}</Text>}
         {profile?.user_type === 'partner' && <Text style={styles.bioText}>{profile.is_verified_partner ? 'Verified organization' : 'Unverified organization · Details supplied by this account'}</Text>}
-        {profile?.user_type === 'partner' && <TouchableOpacity onPress={() => { navigation.navigate('Community', { kind: 'offer', authorId: Number(targetUserId) }); }}><Text style={{ color: colors.link, paddingVertical: space.md, fontWeight: '700' }}>Explore business offers →</Text></TouchableOpacity>}
+        {profile?.user_type === 'partner' && <TouchableOpacity onPress={() => { navigation.navigate('Community', { kind: 'offer', authorId: Number(targetUserId) }); }}><Text style={{ color: colors.link, paddingVertical: space.md, fontWeight: '700' }}>view offers</Text></TouchableOpacity>}
 
         <View style={styles.identityChips}>
           {!!(profile?.college_name || profile?.college) && (
@@ -517,7 +521,8 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   username: {
     flexShrink: 1,
     fontSize: typography.title.fontSize,
-    fontWeight: '700',
+    fontWeight: '800',
+    letterSpacing: -.5,
     color: colors.text,
   },
   topSubline: {
@@ -533,11 +538,11 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   quickAction: {
     width: sizes.control,
     height: sizes.control,
-    borderRadius: radius.control,
-    backgroundColor: colors.surface,
+    borderRadius: radius.round,
+    backgroundColor: colors.raised,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: space.sm,
+    marginLeft: space.xs,
   },
   heroCard: { padding: space.gutter, backgroundColor: colors.surface },
   heroTop: {

@@ -1,3 +1,4 @@
+import BrandHeader from '../components/BrandHeader';
 import { sizes, space, radius, typography } from '../design/tokens';
 import { accountDescription } from '../identity/categories';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
@@ -5,11 +6,11 @@ import { StateView } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TextInput, TouchableOpacity, SafeAreaView } from '../design/primitives';
-import { usePostReaction } from '../hooks/usePostReaction';
+import { usePostActions } from '../hooks/usePostActions';
 import Image from '../components/MediaImage';
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  StyleSheet, View, FlatList, Platform, ActivityIndicator, ScrollView, RefreshControl, Alert, Share } from 'react-native';
+  StyleSheet, View, FlatList, Platform, ActivityIndicator, RefreshControl, Alert, Share } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import {
   Search,
@@ -27,6 +28,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import PostCard from '../components/PostCard';
+import FeedScrollView from '../components/FeedScrollView';
 import { timeAgo } from '../utils/timeAgo';
 
 type DiscoveryOverview = {
@@ -101,7 +103,6 @@ export default function ExploreScreen() {
     }
   }, [userToken]);
 
-  const handleReaction = usePostReaction(fetchExplore);
 
   useFocusEffect(
     useCallback(() => {
@@ -215,57 +216,6 @@ export default function ExploreScreen() {
     }
   };
 
-  const handlePraise = async (postId: number) => {
-    const allPosts = [...trendingPosts, ...latestPosts];
-    const targetPost = allPosts.find((post) => post.id === postId);
-    if (!targetPost) return;
-
-    const wasLiked = !!targetPost.is_liked;
-    const likesCount = targetPost.likes_count;
-
-    syncPosts((posts) =>
-      posts.map((post) =>
-        post.id === postId
-          ? { ...post, is_liked: !wasLiked, likes_count: wasLiked ? likesCount - 1 : likesCount + 1 }
-          : post
-      )
-    );
-
-    try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/praise`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
-    } catch (error) {
-      syncPosts((posts) =>
-        posts.map((post) =>
-          post.id === postId ? { ...post, is_liked: wasLiked, likes_count: likesCount } : post
-        )
-      );
-      Alert.alert('Error', 'Could not update praise.');
-    }
-  };
-
-  const handleSave = async (postId: number) => {
-    syncPosts((posts) =>
-      posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post))
-    );
-
-    try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/save`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
-    } catch (error) {
-      syncPosts((posts) =>
-        posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post))
-      );
-      Alert.alert('Error', 'Could not save post.');
-    }
-  };
-
   const handleDelete = async (postId: number) => {
     syncPosts((posts) => posts.filter((post) => post.id !== postId));
     try {
@@ -277,6 +227,7 @@ export default function ExploreScreen() {
     }
   };
 
+  const actions = usePostActions((id, patch) => syncPosts(current => current.map(post => post.id === id ? { ...post, ...patch } : post)));
   const handleShoutout = async (postId: number) => {
     Alert.alert('Shoutout', 'Repost this?', [
       { text: 'Cancel', style: 'cancel' },
@@ -303,14 +254,14 @@ export default function ExploreScreen() {
     if (isOwner) {
       Alert.alert('Options', '', [
         { text: 'Delete', style: 'destructive', onPress: () => handleDelete(post.id) },
-        { text: 'Save', onPress: () => handleSave(post.id) },
+        { text: 'Save', onPress: () => actions.save(post) },
         { text: 'Cancel', style: 'cancel' },
       ]);
       return;
     }
 
     Alert.alert('Options', '', [
-      { text: 'Save', onPress: () => handleSave(post.id) },
+      { text: 'Save', onPress: () => actions.save(post) },
       { text: 'Report', onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
       { text: 'Cancel', style: 'cancel' },
     ]);
@@ -320,13 +271,6 @@ export default function ExploreScreen() {
     try {
       await Share.share({ message: `Check this out: ${content}` });
     } catch {}
-  };
-
-  const buildHighlightReason = (owner: any) => {
-    if (owner?.is_verified_partner) return 'Verified partner spotlight';
-    if (owner?.user_type === 'partner') return 'Student-facing business';
-    if (owner?.college_name) return `${owner.college_name} discovery`;
-    return null;
   };
 
   const renderPost = (post: any) => {
@@ -340,23 +284,13 @@ export default function ExploreScreen() {
 
     return (
       <PostCard
+                  postId={post.id} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
         key={post.id}
-        id={post.id}
         username={post.owner.username}
-        fullName={post.owner.full_name}
         ownerImage={post.owner.profile_image_url}
         ownerId={post.owner.id} userType={post.owner.user_type}
         collegeName={post.owner.college_name}
         isVerified={!!post.owner.is_verified_partner}
-        highlightReason={
-          post.matched_topics?.length
-            ? `Because you follow ${post.matched_topics[0]}`
-            : post.owner_is_followed
-              ? 'From someone you follow'
-              : post.same_college && post.owner.college_name
-                ? `${post.owner.college_name} circle`
-                : buildHighlightReason(post.owner)
-        }
         time={timeAgo(post.created_at)}
         content={post.content}
         originalPost={formattedOriginal}
@@ -364,24 +298,22 @@ export default function ExploreScreen() {
         comments={post.comments_count}
         shoutouts={post.shoutouts_count}
         isLiked={post.is_liked}
-        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => handleReaction(post.id, reaction)}
+        myReaction={post.my_reaction} onReact={reaction => actions.react(post, reaction)}
         isSaved={post.is_saved}
         videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
-        hasImage={!!post.image_url}
         imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
-        hasLocation={!!post.location_lat}
         locationName={post.location_name}
         onUserPress={() => {
           // @ts-ignore
           navigation.navigate('UserProfile', { userId: post.owner.id });
         }}
         onOptions={() => handleOptions(post)}
-        onPraise={() => handlePraise(post.id)}
+        onPraise={() => actions.react(post, post.is_liked ? null : 'like')}
         // @ts-ignore
-        onComment={() => navigation.navigate('PostDetails', { post })}
+        onComment={() => navigation.navigate('Comments', { postId: post.id })}
         onShoutout={() => handleShoutout(post.id)}
         onShare={() => handleShare(post.content || 'Check this out!')}
-        onSave={() => handleSave(post.id)}
+        onSave={() => actions.save(post)}
       />
     );
   };
@@ -541,12 +473,13 @@ export default function ExploreScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <BrandHeader />
       <View style={styles.header}>
         <View style={styles.searchShell}>
           <Search size={sizes.icon} color={colors.muted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="People, colleges, places, opportunities"
+            placeholder="Search WSON" accessibilityLabel="Search people, colleges, places and opportunities"
             placeholderTextColor={colors.muted}
             value={query}
             onChangeText={handleSearch}
@@ -569,9 +502,16 @@ export default function ExploreScreen() {
         </View>
       </View>
 
-      <TouchableOpacity accessibilityRole="button" onPress={() => navigation.navigate('Community', { q: query.trim() })} style={{ padding: space.gutter, marginHorizontal: space.gutter, borderRadius: radius.media, backgroundColor: colors.raised }}><Text style={{ color: colors.link, fontWeight: '800' }}>Campus & local → Discussions, projects, events and offers</Text></TouchableOpacity>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.gutter, gap: space.sm }}>
+        {([{ title: 'collabs', kind: 'collaboration' }, { title: 'deals', kind: 'offer' }, { title: 'campus & local', kind: '' }] as const).map(({ title, kind }) =>
+          <TouchableOpacity key={title} accessibilityLabel={title === 'campus & local' ? 'Campus & local' : title}
+            onPress={() => kind === 'offer' ? navigation.navigate('Deals') : navigation.navigate('Community', { kind, q: query.trim() })}
+            style={{ paddingHorizontal: space.md, backgroundColor: colors.raised, borderRadius: radius.round }}>
+            <Text style={{ ...typography.label, color: colors.link }}>{title}</Text>
+          </TouchableOpacity>)}
+      </View>
       {searchError && <StateView title="Could not search" message="Check your connection and try again." retry={() => handleSearch(query)} />}
-      <ScrollView
+      <FeedScrollView
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchExplore(); }} />}
         contentContainerStyle={styles.scrollContent}
@@ -797,7 +737,7 @@ export default function ExploreScreen() {
             )}
           </View>
         )}
-      </ScrollView>
+      </FeedScrollView>
     </SafeAreaView>
   );
 }

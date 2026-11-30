@@ -1,10 +1,21 @@
-from sqlalchemy import Column, Integer, String, Date, Boolean, LargeBinary, ForeignKey, Float, DateTime, UniqueConstraint, Index, and_
+from sqlalchemy import Column, JSON, Integer, Numeric, CheckConstraint, String, Date, Boolean, LargeBinary, ForeignKey, Float, DateTime, UniqueConstraint, Index, and_
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func, false, true
 from database import Base
 
+class City(Base):
+    __tablename__ = 'cities'
+    id = Column(String(64), primary_key=True)
+    name = Column(String(120), nullable=False)
+    is_active = Column(Boolean, nullable=False, server_default=true())
+    center_lat = Column(Float, nullable=False)
+    center_lng = Column(Float, nullable=False)
+
+
 class User(Base):
     __tablename__ = "users"
+    city_id = Column(String(64), ForeignKey('cities.id', name='fk_users_city_id'), index=True, server_default='pune')
+    campus_id = Column(Integer, index=True)
     id = Column(Integer, primary_key=True, index=True)
     role = Column(String(20), nullable=False, default="user", server_default="user")
     session_version = Column(Integer, nullable=False, default=0, server_default="0")
@@ -22,10 +33,17 @@ class User(Base):
     selected_plan = Column(String, nullable=True)
     contact_details = Column(String(300), nullable=True)
     address = Column(String, nullable=True)
-    latitude = Column(Float, nullable=True)
-    longitude = Column(Float, nullable=True)
+    latitude = Column(Float, nullable=True, index=True)
+    longitude = Column(Float, nullable=True, index=True)
     is_active = Column(Boolean, default=True) 
     is_verified_partner = Column(Boolean, default=False)
+    business_review_status = Column(String(20))
+    business_pro_until = Column(DateTime(timezone=True))
+    business_pro_test_until = Column(DateTime(timezone=True))
+    student_verified_at = Column(DateTime(timezone=True))
+    student_campus_id = Column(Integer, ForeignKey('catalog_items.id', name='fk_users_student_campus'))
+    student_email = Column(String(254))
+    __table_args__ = (UniqueConstraint('student_email', name='uq_users_student_email'),)
     profile_image_url = Column(String, nullable=True)
     bio = Column(String, nullable=True)
     settings = relationship("UserSettings", back_populates="user", uselist=False, cascade="all, delete-orphan")
@@ -50,6 +68,10 @@ class User(Base):
 
 class Post(Base):
     __tablename__ = "posts"
+    city_id = Column(String(64), ForeignKey('cities.id', name='fk_posts_city_id'), index=True, server_default='pune')
+    campus_id = Column(Integer, index=True)
+    latitude = Column(Float, index=True)
+    longitude = Column(Float, index=True)
     id = Column(Integer, primary_key=True, index=True)
     is_hidden = Column(Boolean, nullable=False, default=False, server_default=false())
     is_deleted = Column(Boolean, nullable=False, default=False, server_default=false())
@@ -57,6 +79,10 @@ class Post(Base):
     content = Column(String, nullable=True)
     image_url = Column(String, nullable=True)
     video_url = Column(String, nullable=True)
+    media_key = Column(String(100))
+    category = Column(String(20), nullable=False, server_default='general')
+    roles_needed = Column(JSON, nullable=False, default=list, server_default='[]')
+    campus_only = Column(Boolean, nullable=False, server_default=false())
     location_lat = Column(Float, nullable=True)
     location_long = Column(Float, nullable=True)
     location_name = Column(String, nullable=True)
@@ -245,22 +271,30 @@ class MediaAsset(Base):
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     content_type = Column(String(40), nullable=False)
     byte_size = Column(Integer, nullable=False)
+    storage_backend = Column(String(12), nullable=False, server_default='legacy')
+    upload_id = Column(String(32), index=True, unique=True)
     duration_seconds = Column(Float, nullable=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
 
 
 class CatalogItem(Base):
     __tablename__ = 'catalog_items'
-    __table_args__ = (UniqueConstraint('kind', 'name', name='uq_catalog_kind_name'),)
+    __table_args__ = (UniqueConstraint('kind', 'name', name='uq_catalog_kind_name'),
+                      UniqueConstraint('student_email_domain', name='uq_catalog_student_email_domain'))
     id = Column(Integer, primary_key=True)
     kind = Column(String(20), nullable=False, index=True)
     name = Column(String(120), nullable=False)
+    student_email_domain = Column(String(253))
     description = Column(String(500), nullable=False, default='', server_default='')
     is_active = Column(Boolean, nullable=False, default=True, server_default=true())
 
 
 class CommunityEntry(Base):
     __tablename__ = 'community_entries'
+    city_id = Column(String(64), ForeignKey('cities.id', name='fk_community_entries_city_id'), index=True, server_default='pune')
+    campus_id = Column(Integer, index=True)
+    latitude = Column(Float, index=True)
+    longitude = Column(Float, index=True)
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
     kind = Column(String(20), nullable=False, index=True)
@@ -337,3 +371,85 @@ class MediaBlob(Base):
     __tablename__ = 'media_blobs'
     filename = Column(String(100), ForeignKey('media_assets.filename', ondelete='CASCADE'), primary_key=True)
     content = Column(LargeBinary, nullable=False)
+
+class StudentVerification(Base):
+    __tablename__ = 'student_verifications'
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    campus_id = Column(Integer, ForeignKey('catalog_items.id'), nullable=False)
+    status = Column(String(20), nullable=False)
+    email = Column(String(254))
+    otp_digest = Column(String(64))
+    expires_at = Column(DateTime)
+    proof_key = Column(String(100))
+
+
+class ProjectSquad(Base):
+    __tablename__ = 'project_squads'
+    post_id = Column(Integer, ForeignKey('posts.id'), primary_key=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class SquadMember(Base):
+    __tablename__ = 'squad_members'
+    post_id = Column(Integer, ForeignKey('project_squads.post_id'), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True, index=True)
+
+
+class SquadMessage(Base):
+    __tablename__ = 'squad_messages'
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, ForeignKey('project_squads.post_id'), nullable=False, index=True)
+    sender_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    client_id = Column(String(80), nullable=False)
+    content = Column(String(4000), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    __table_args__ = (UniqueConstraint('post_id', 'sender_id', 'client_id', name='uq_squad_message_client'),)
+
+class Deal(Base):
+    __tablename__ = 'deals'
+    id = Column(Integer, primary_key=True)
+    business_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    city_id = Column(String(64), ForeignKey('cities.id'), nullable=False, index=True, server_default='pune')
+    campus_id = Column(Integer, ForeignKey('catalog_items.id'))
+    title = Column(String(100), nullable=False)
+    discount_label = Column(String(40), nullable=False)
+    latitude = Column(Float, nullable=False, index=True)
+    longitude = Column(Float, nullable=False)
+    radius_km = Column(Float, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    max_claims = Column(Integer, nullable=False)
+    claims_count = Column(Integer, nullable=False, server_default='0')
+    is_boosted = Column(Boolean, nullable=False, server_default=false())
+    is_test_boosted = Column(Boolean, nullable=False, server_default=false())
+    status = Column(String(20), nullable=False, server_default='active')
+    __table_args__ = (CheckConstraint('claims_count >= 0 AND claims_count <= max_claims', name='ck_deal_capacity'),)
+
+
+class DealClaim(Base):
+    __tablename__ = 'deal_claims'
+    id = Column(Integer, primary_key=True)
+    deal_id = Column(Integer, ForeignKey('deals.id'), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    qr_token = Column(String(96), nullable=False, unique=True)
+    claimed_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    redeemed_at = Column(DateTime(timezone=True))
+    __table_args__ = (UniqueConstraint('deal_id', 'user_id', name='uq_deal_student_claim'),)
+
+
+class Payment(Base):
+    __tablename__ = 'payments'
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    deal_id = Column(Integer, ForeignKey('deals.id'))
+    txnid = Column(String(32), nullable=False, unique=True)
+    plan_type = Column(String(20), nullable=False)
+    amount_inr = Column(Numeric(10, 2), nullable=False)
+    status = Column(String(20), nullable=False, server_default='pending')
+    payu_mihpayid = Column(String(64), unique=True)
+    environment = Column(String(4), nullable=False)
+    checkout_fields = Column(JSON, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+Index('uq_pending_deal_checkout', Payment.deal_id, Payment.environment, unique=True,
+      postgresql_where=(Payment.status == 'pending') & Payment.deal_id.is_not(None),
+      sqlite_where=(Payment.status == 'pending') & Payment.deal_id.is_not(None))

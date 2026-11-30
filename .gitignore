@@ -16,5 +16,6 @@ android/app/build
 ios/Pods
 # Private local test state and generated mobile artifacts
 .wson-test/
+**/.student-verification/
 artifacts/
 *.apk

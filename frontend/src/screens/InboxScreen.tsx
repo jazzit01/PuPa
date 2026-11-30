@@ -1,3 +1,4 @@
+import BrandHeader from '../components/BrandHeader';
 import { sizes, space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
@@ -13,12 +14,14 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import { timeAgo } from '../utils/timeAgo';
 
-export default function InboxScreen({ navigation }: any) {
+export default function InboxScreen({ navigation, route }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
 
   const { userToken, userData } = useAuth();
+  const isTab = route.name === 'InboxTab';
 
+  const [squads, setSquads] = useState<{id: number; title: string}[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -35,6 +38,8 @@ export default function InboxScreen({ navigation }: any) {
         headers: { Authorization: `Bearer ${userToken}` },
       });
       setConversations(response.data || []);
+      void axios.get(`${API_URL}/chat/squads`, { headers: { Authorization: `Bearer ${userToken}` } })
+        .then(({ data }) => setSquads(data)).catch(() => {});
       setError(false);
     } catch (error) {
       setError(true);
@@ -152,11 +157,17 @@ export default function InboxScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={styles.container}>
+      {isTab && <BrandHeader />}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton} accessibilityLabel="Go back">
+        {!isTab && <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Messages</Text>
+        </TouchableOpacity>}
+        <Text accessibilityRole="header" style={styles.headerTitle}>Messages</Text>
+        {isTab && <View style={{ flexDirection: 'row', marginLeft: 'auto' }}>
+          <TouchableOpacity accessibilityLabel="My profile" style={styles.iconButton} onPress={() => navigation.navigate('UserProfile')}>
+            <Ionicons name="person-outline" size={sizes.icon} color={colors.text} />
+          </TouchableOpacity>
+        </View>}
         <TouchableOpacity
           accessibilityLabel="Start a conversation" style={styles.iconButton}
           onPress={() => navigation.navigate('HomeTabs', { screen: 'Explore' })}
@@ -165,6 +176,12 @@ export default function InboxScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
 
+      {squads.length > 0 && <View style={{ paddingHorizontal: space.gutter, maxHeight: 112 }}>
+        <FlatList data={squads} horizontal keyExtractor={item => String(item.id)} renderItem={({ item }) =>
+          <TouchableOpacity accessibilityLabel={`Squad: ${item.title}`} onPress={() => navigation.navigate('SquadChat', { squadId: item.id })} style={{ backgroundColor: colors.raised, borderRadius: radius.round, paddingHorizontal: space.md, marginRight: space.sm, maxWidth: 220 }}>
+            <Text numberOfLines={1} style={typography.label}># {item.title}</Text>
+          </TouchableOpacity>} />
+      </View>}
       <FlatList
         data={filteredConversations}
         keyExtractor={(item) => item.other_user_id.toString()}
@@ -245,7 +262,7 @@ export default function InboxScreen({ navigation }: any) {
 
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: sizes.header, paddingHorizontal: space.sm, borderBottomWidth: 1, borderColor: colors.line },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: sizes.header, paddingHorizontal: space.gutter, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   iconButton: {
     width: sizes.control,
     height: sizes.control,
@@ -255,8 +272,9 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: typography.heading.fontSize,
-    fontWeight: '700',
+    fontSize: typography.title.fontSize,
+    fontWeight: '800',
+    letterSpacing: -.4,
     color: colors.text,
   },
   listContent: {
@@ -268,10 +286,10 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     marginBottom: space.gutter,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.control,
+    backgroundColor: colors.raised,
+    borderRadius: radius.round,
     paddingHorizontal: space.gutter,
-    paddingVertical: space.md,
+    paddingVertical: space.xs,
   },
   searchIcon: {
     marginRight: space.sm,
@@ -298,7 +316,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
     color: colors.muted,
   },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  filterChip: { paddingHorizontal: space.md, borderRadius: radius.control, alignItems: 'center' },
+  filterChip: { paddingHorizontal: space.md, borderRadius: radius.round, alignItems: 'center' },
   filterChipActive: {
     backgroundColor: colors.raised,
   },
@@ -310,7 +328,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   filterChipTextActive: {
     color: colors.link,
   },
-  threadCard: { flexDirection: 'row', alignItems: 'center', padding: space.gutter, borderBottomWidth: 1, borderColor: colors.line },
+  threadCard: { flexDirection: 'row', alignItems: 'center', padding: space.gutter, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   threadCardUnread: {
     borderColor: colors.line,
     backgroundColor: colors.surface,

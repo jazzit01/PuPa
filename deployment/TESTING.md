@@ -86,7 +86,7 @@ Native maps need an approved Google Maps Android API key restricted to the test 
 
 ## Acceptance journeys
 
-- Student: sign in/reset a private test password; choose college/interests or skip; visit Home, For You/Following, Explore, Create, Hotspot, Profile, Inbox, Activity and Safety. Verify empty/loading/retry states, first text/image post, ≤8-second video, reactions/comments/Shoutouts, saves and sharing.
+- Student: sign in/reset a private test password; choose college/interests or skip; visit Home, For You/Following, Explore, Create, Hotspot, Profile, Inbox, Activity and Safety. Verify empty/loading/retry states, first text/image post, ≤15-second video, reactions/comments/Shoutouts, saves and sharing.
 - Community: create a clearly labeled test discussion/project/event/opportunity; open/reply/save/filter saved; close/remove it. Confirm expiry, dates, authors, report and owner controls; no invented trending/activity.
 - Privacy: private-account follow request, owner acceptance/rejection, block/unblock, hidden/deleted content and media access. A saved entry is not permission to read it after access is revoked.
 - Organizations: use each partner persona, edit optional address/contact/category details, publish an offer, search the profile and open its offers. Free registration must never grant verification or create a charge. College personas use partner category College.

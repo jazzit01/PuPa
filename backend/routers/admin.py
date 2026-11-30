@@ -127,6 +127,7 @@ def verify(user_id: int, payload: Verification, db: Session = Depends(get_db), a
         raise HTTPException(404, 'Business or college account not found')
     before = target.is_verified_partner
     target.is_verified_partner = payload.verified
+    target.business_review_status = 'approved' if payload.verified else 'rejected'
     audit(db, actor, 'user.verification', 'user', user_id,
         {'before': before, 'after': payload.verified, 'reason': payload.reason})
     db.commit()
@@ -191,6 +192,7 @@ class CatalogInput(Reason):
     kind: Literal['college', 'category', 'place']
     name: str = Field(min_length=3, max_length=120)
     description: str = Field(default='', max_length=500)
+    student_email_domain: str | None = Field(default=None, max_length=253)
     is_active: bool = True
 
 
@@ -215,7 +217,7 @@ def catalog(offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100),
     from models import CatalogItem
     query = db.query(CatalogItem)
     return {'total': query.count(), 'items': [{'id': row.id, 'kind': row.kind, 'name': row.name,
-        'description': row.description, 'is_active': row.is_active}
+        'description': row.description, 'is_active': row.is_active, 'student_email_domain': row.student_email_domain}
         for row in query.order_by(CatalogItem.id).offset(offset).limit(limit).all()]}
 
 
@@ -234,6 +236,14 @@ def save_catalog(db, actor, payload, item_id=None):
         raise HTTPException(409, 'Catalog name already exists')
     if item_id and record.kind != payload.kind:
         raise HTTPException(422, 'Catalog kind cannot be changed')
+    from services.student_verification import academic_domain
+    if 'student_email_domain' in payload.model_fields_set:
+        domain = (payload.student_email_domain or '').strip().lower() or None
+        if domain and (payload.kind != 'college' or not academic_domain(domain)):
+            raise HTTPException(422, 'Use a .edu or .ac.in campus domain')
+        if domain and db.query(CatalogItem.id).filter(CatalogItem.student_email_domain == domain, CatalogItem.id != item_id).first():
+            raise HTTPException(409, 'Domain already assigned')
+        record.student_email_domain = domain
     before = {'name': record.name, 'active': record.is_active} if item_id else None
     record.kind = payload.kind; record.name = name; record.description = payload.description; record.is_active = payload.is_active
     db.add(record); db.flush()
@@ -340,3 +350,131 @@ def review_media(post_id: int, request: Request, db: Session = Depends(get_db), 
     db.commit()
     from services.media_storage import serve_media
     return serve_media(db, url[len('/uploads/'):], 'video/mp4' if record.video_url else 'image/jpeg', request, UPLOAD_DIR)
+
+
+class StudentReview(BaseModel):
+    approve: bool
+
+
+@router.get('/api/student-verifications')
+def student_review_queue(db: Session = Depends(get_db), actor: User = Depends(administrator)):
+    from models import CatalogItem, StudentVerification
+
+    rows = db.query(StudentVerification, User.username, CatalogItem.name).join(
+        User, User.id == StudentVerification.user_id).join(CatalogItem, CatalogItem.id == StudentVerification.campus_id
+    ).filter(StudentVerification.status == 'pending_review').order_by(StudentVerification.user_id).limit(100)
+    return [{'user_id': row.user_id, 'username': username, 'campus': campus} for row, username, campus in rows]
+
+
+@router.get('/api/student-verifications/{user_id}/proof')
+def student_id_proof(user_id: int, db: Session = Depends(get_db), actor: User = Depends(administrator)):
+    from models import StudentVerification
+    from services.student_verification import read_proof
+
+    row = db.get(StudentVerification, user_id)
+    if not row or row.status != 'pending_review' or not row.proof_key:
+        raise HTTPException(404, 'ID unavailable')
+    return read_proof(row.proof_key)
+
+
+@router.post('/api/student-verifications/{user_id}/review')
+def review_student(user_id: int, payload: StudentReview, db: Session = Depends(get_db), actor: User = Depends(administrator)):
+    from datetime import datetime, timezone
+    import logging
+
+    from sqlalchemy import update
+
+    from models import StudentVerification
+    from services.student_verification import get_campus, remove_proof, verify_student
+
+    user = db.query(User).filter(User.id == user_id).with_for_update().first()
+    row = db.get(StudentVerification, user_id)
+    if not row or row.status != 'pending_review' or not user:
+        raise HTTPException(404, 'Review unavailable')
+    if payload.approve and (not user.is_active or user.user_type != 'normal' or user.student_verified_at):
+        raise HTTPException(409, 'Student account unavailable')
+    status = 'verified' if payload.approve else 'rejected'
+    key = row.proof_key
+    result = db.execute(update(StudentVerification).where(
+        StudentVerification.user_id == user_id, StudentVerification.status == 'pending_review',
+        StudentVerification.proof_key == key,
+    ).values(status=status, proof_key=None))
+    if result.rowcount != 1:
+        raise HTTPException(409, 'Review already completed')
+    if payload.approve:
+        verify_student(user, get_campus(db, row.campus_id), datetime.now(timezone.utc))
+    audit(db, actor, f'student.{status}', 'user', user_id, {'campus_id': row.campus_id})
+    db.commit()
+    if key:
+        try:
+            remove_proof(key)
+        except Exception:
+            logging.getLogger(__name__).warning('Student proof cleanup failed')
+    return {'status': status}
+
+
+@router.get('/api/commerce')
+def commerce(db: Session = Depends(get_db), actor: User = Depends(staff)):
+    from datetime import datetime, timezone
+
+    from sqlalchemy import func
+
+    from models import Deal, DealClaim, Payment
+    from routers.deals import open_deal
+
+    revenue = db.query(func.coalesce(func.sum(Payment.amount_inr), 0)).filter(
+        Payment.environment == 'live', Payment.status == 'succeeded').scalar()
+    return {'payu_revenue_inr': str(revenue), 'active_flash_deals': db.query(Deal).filter(
+        *open_deal(datetime.now(timezone.utc))).count(),
+        'qr_redemptions': db.query(DealClaim).filter(DealClaim.redeemed_at.is_not(None)).count()}
+
+
+@router.get('/api/business-reviews')
+def business_reviews(db: Session = Depends(get_db), actor: User = Depends(administrator)):
+    from sqlalchemy import or_
+
+    pending = db.query(User).filter(User.user_type == 'partner', User.is_active == True, User.is_verified_partner == False,
+        or_(User.business_review_status.is_(None), User.business_review_status == 'pending')).order_by(User.id).limit(100)
+    return [{'id': user.id, 'username': user.username, 'name': user.full_name, 'details': user.partner_details,
+             'contact': user.contact_details} for user in pending]
+
+
+@router.post('/api/business-reviews/{user_id}')
+def approve_business(user_id: int, decision: StudentReview, db: Session = Depends(get_db), actor: User = Depends(administrator)):
+    from sqlalchemy import or_, update
+
+    status = 'approved' if decision.approve else 'rejected'
+    result = db.execute(update(User).where(User.id == user_id, User.user_type == 'partner', User.is_active == True,
+        User.is_verified_partner == False,
+        or_(User.business_review_status.is_(None), User.business_review_status == 'pending')
+    ).values(is_verified_partner=decision.approve, business_review_status=status))
+    if not result.rowcount:
+        raise HTTPException(409, 'Business review unavailable')
+    audit(db, actor, f'business.{status}', 'user', user_id, {})
+    db.commit()
+    return {'status': status}
+
+
+class CityStatus(BaseModel):
+    is_active: bool
+
+
+@router.get('/api/cities')
+def cities(db: Session = Depends(get_db), actor: User = Depends(administrator)):
+    from models import City
+    return [{'id': city.id, 'name': city.name, 'is_active': city.is_active} for city in db.query(City).order_by(City.name)]
+
+
+@router.patch('/api/cities/{city_id}')
+def change_city_status(city_id: str, payload: CityStatus, db: Session = Depends(get_db), actor: User = Depends(administrator)):
+    from models import City
+
+    city = db.query(City).filter(City.id == city_id).with_for_update().first()
+    if not city:
+        raise HTTPException(404, 'City not found')
+    if city.is_active != payload.is_active:
+        audit(db, actor, 'city.launch_status', 'city', 0,
+              {'city_id': city.id, 'before': city.is_active, 'after': payload.is_active})
+        city.is_active = payload.is_active
+        db.commit()
+    return {'id': city.id, 'is_active': city.is_active}

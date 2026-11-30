@@ -1,20 +1,24 @@
-from services.media_storage import persist_asset
+from services.squads import join_squad
 from services.engagement import record as record_activity
 from services.policy import accepted_follow_clause
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Query, Request
+from fastapi import APIRouter, HTTPException, Depends, Query, Request
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, desc, and_
 from typing import List, Literal
-from io import BytesIO
-from PIL import Image, UnidentifiedImageError
 from config import UPLOAD_DIR
 from models import MediaAsset, PostReaction
+from sqlalchemy.exc import IntegrityError
 from services.policy import visible_posts, require_post, post_visibility_clause, blocked_clause, require_user
 from services.media import validate_media_reference
+from services import post_media
+from services.geo import GeoFilter, active_city, geo_filter
+import logging
 from services.security import throttle
 from services.video import encode_video, video_processing_slot
 from starlette.concurrency import run_in_threadpool
 import uuid
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import os
 import re 
 from collections import Counter
@@ -167,25 +171,11 @@ async def upload_image(request: Request, db: Session = Depends(get_db), current_
         raw = await file.read(8 * 1024 * 1024 + 1)
     if len(raw) > 8 * 1024 * 1024:
         raise HTTPException(413, "Images must be at most 8 MB")
-    try:
-        with Image.open(BytesIO(raw)) as image:
-            if image.format not in {"JPEG", "PNG", "WEBP"} or image.width * image.height > 16_000_000:
-                raise ValueError("Unsupported image")
-            image.load()
-            output = BytesIO()
-            image.convert("RGB").save(output, format="JPEG", quality=85)
-    except (UnidentifiedImageError, ValueError, OSError, Image.DecompressionBombError):
-        raise HTTPException(415, "Upload a valid JPEG, PNG, or WebP image up to 16 megapixels")
     filename = f"{uuid.uuid4()}.jpg"
-    encoded = output.getvalue()
-    path = UPLOAD_DIR / filename
-    path.write_bytes(encoded)
-    try:
-        persist_asset(db, MediaAsset(filename=filename, owner_id=current_user.id, content_type="image/jpeg", byte_size=len(encoded)), path)
-    except Exception:
-        path.unlink(missing_ok=True)
-        raise
+    encoded = await run_in_threadpool(post_media.encode_image, raw)
+    await run_in_threadpool(post_media.store_media, filename, 'image/jpeg', encoded, current_user.id, directory=UPLOAD_DIR, legacy=True)
     return {"url": f"/uploads/{filename}"}
+
 
 @router.post('/upload-video')
 async def upload_video(request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -199,65 +189,129 @@ async def upload_video(request: Request, db: Session = Depends(get_db), current_
         if len(raw) > 20 * 1024 * 1024:
             raise HTTPException(413, 'Videos must be at most 20 MB')
         filename = f'{uuid.uuid4()}.mp4'
-        path = UPLOAD_DIR / filename
-        duration = await run_in_threadpool(encode_video, raw, path)
-        try:
-            persist_asset(db, MediaAsset(filename=filename, owner_id=current_user.id, content_type='video/mp4', byte_size=path.stat().st_size, duration_seconds=duration), path)
-        except Exception:
-            path.unlink(missing_ok=True)
-            raise
+        with TemporaryDirectory(prefix='wson-legacy-video-') as temp:
+            path = Path(temp) / filename
+            duration = await run_in_threadpool(encode_video, raw, path, post_media.MAX_VIDEO_SECONDS)
+            await run_in_threadpool(post_media.store_media, filename, 'video/mp4', path.read_bytes(),
+                                    current_user.id, duration, directory=UPLOAD_DIR, legacy=True)
         return {'url': f'/uploads/{filename}', 'duration_seconds': duration}
 
 
-# 1. Create a Post
+@router.post('/media/presign')
+def presign_media(payload: post_media.PresignInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    throttle(db, 'post-media-grant', str(user.id), 60, 3600)
+    return post_media.presign(user, payload)
+
+
+@router.put('/media/upload', status_code=204)
+async def upload_pending(request: Request, user: User = Depends(get_current_user)):
+    grant = post_media.validate_grant(user, request.headers.get('X-Media-Key', ''))
+    if grant['remote']:
+        raise HTTPException(400, 'Use the signed storage URL')
+    if request.headers.get('Content-Type') != grant['mime']:
+        raise HTTPException(422, 'Upload type differs from the grant')
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > grant['size']:
+            raise HTTPException(413, 'Upload exceeds the granted size')
+        raw.extend(chunk)
+    await run_in_threadpool(post_media.save_pending, grant, raw)
+
+
+@router.post("", response_model=PostResponse, include_in_schema=False)
 @router.post("/", response_model=PostResponse)
-async def create_post(
-    post: PostCreate, 
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user) 
-):
-    validate_media_reference(db, current_user, post.image_url)
-    validate_media_reference(db, current_user, post.video_url, expected_type='video')
-    if post.image_url and post.video_url:
-        raise HTTPException(422, 'Choose an image or a video, not both')
+async def create_post(post: PostCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    if sum(value is not None for value in (post.media_key, post.image_url, post.video_url)) > 1:
+        raise HTTPException(422, 'Choose one media attachment')
+    legacy_asset = validate_media_reference(db, current_user, post.image_url, directory=UPLOAD_DIR)
+    if post.video_url:
+        legacy_asset = validate_media_reference(db, current_user, post.video_url, expected_type='video', directory=UPLOAD_DIR)
+    original = None
     if post.repost_of_id:
         original = require_post(db, current_user, post.repost_of_id)
-        post.repost_of_id = original.repost_of_id or original.id
-    if not (post.content and post.content.strip()) and not post.image_url and not post.video_url and not post.repost_of_id:
-        raise HTTPException(422, "A post needs text or media")
-    new_post = Post(
-        content=post.content,
-        image_url=post.image_url,
-        video_url=post.video_url,
-        location_lat=post.latitude,
-        location_long=post.longitude,
-        location_name=post.location_name,
-        user_id=current_user.id,
-        repost_of_id=post.repost_of_id
-    )
-    db.add(new_post)
-    db.commit()
+        if original.repost_of_id:
+            original = require_post(db, current_user, original.repost_of_id)
+    if not (post.content and post.content.strip()) and not (post.image_url or post.video_url or post.media_key or original):
+        raise HTTPException(422, 'A post needs text or media')
+    if post.roles_needed and post.category != 'collab':
+        raise HTTPException(422, 'Roles require a collab post')
+    if original and post.category == 'collab':
+        raise HTTPException(422, 'Create a new collab post')
+    campus_id = post.campus_id
+    if post.campus_only:
+        campus_id = current_user.student_campus_id
+        if not current_user.student_verified_at or not campus_id or current_user.campus_id != campus_id:
+            raise HTTPException(403, 'Verify your student account first')
+        if post.campus_id is not None and post.campus_id != campus_id:
+            raise HTTPException(422, 'Choose your verified campus')
+    city_id = post.city_id or current_user.city_id or 'pune'
+    active_city(db, city_id)
+    asset = None
+    if post.media_key:
+        grant = post_media.validate_grant(current_user, post.media_key)
+        if db.query(MediaAsset.filename).filter_by(upload_id=grant['key']).first():
+            raise HTTPException(409, 'Upload already used')
+        if grant['mime'] in post_media.VIDEO_TYPES:
+            async with video_processing_slot():
+                asset = await run_in_threadpool(post_media.prepare_post_media, grant, current_user.id)
+        else:
+            asset = await run_in_threadpool(post_media.prepare_post_media, grant, current_user.id)
+
+    new_post = Post(content=post.content, image_url=post.image_url, video_url=post.video_url,
+                    location_lat=post.latitude, location_long=post.longitude, location_name=post.location_name,
+                    latitude=post.latitude, longitude=post.longitude, city_id=city_id, campus_id=campus_id,
+                    category=post.category, roles_needed=post.roles_needed, campus_only=post.campus_only,
+                    media_key=legacy_asset.filename if legacy_asset else None,
+                    user_id=current_user.id, repost_of_id=original.id if original else None)
+    try:
+        if asset:
+            new_post.media_key = asset.filename
+            url = f'/uploads/{asset.filename}'
+            if asset.content_type == 'video/mp4':
+                new_post.video_url = url
+            else:
+                new_post.image_url = url
+            db.add(asset)
+        db.add(new_post)
+        db.flush()
+        if original and original.user_id != current_user.id:
+            db.add(Notification(type='shoutout', receiver_id=original.user_id, sender_id=current_user.id, post_id=new_post.id))
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        if asset:
+            try:
+                await run_in_threadpool(post_media.discard_media, asset)
+            except Exception:
+                logging.getLogger(__name__).warning('Could not remove uncommitted post media', exc_info=True)
+            if isinstance(error, IntegrityError) and db.query(MediaAsset.filename).filter_by(upload_id=grant['key']).first():
+                raise HTTPException(409, 'Upload already used') from error
+        raise
+    if asset:
+        try:
+            await run_in_threadpool(post_media.discard_pending, grant)
+        except Exception:
+            logging.getLogger(__name__).warning('Could not remove pending post media', exc_info=True)
     db.refresh(new_post)
     return new_post
+
 
 # 2. Get Feed
 @router.get("/feed", response_model=List[PostResponse])
 async def get_feed(
     mode: Literal['for_you', 'following'] = Query('for_you'),
     before_id: int | None = Query(None, gt=0), limit: int = Query(30, ge=1, le=50),
-    db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user), geo: GeoFilter = Depends(geo_filter)
 ):
     query = visible_posts(db, current_user).options(
         joinedload(Post.owner).joinedload(User.settings), joinedload(Post.likes),
         joinedload(Post.comments), joinedload(Post.original_post).joinedload(Post.owner).joinedload(User.settings))
+    query = geo.apply(query, Post)
     if mode == 'following':
         query = query.filter(Post.user_id.in_(db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id, accepted_follow_clause())))
     if before_id:
         query = query.filter(Post.id < before_id)
     posts = query.order_by(Post.id.desc()).limit(limit).all()
-    if posts:
-        record_activity(db, current_user.id, 'feed')
-        db.commit()
     decorated = decorate_posts(posts, db, current_user)
     return sorted(decorated, key=lambda post: post.id, reverse=True) if mode == 'following' else decorated
 
@@ -584,8 +638,7 @@ async def add_comment(
         parent_id=comment.parent_id
     )
     db.add(new_comment)
-    db.commit()
-    db.refresh(new_comment)
+    db.flush()
 
     # ✅ Notify post owner if not self
     if post.user_id != current_user.id:
@@ -688,15 +741,7 @@ async def create_shoutout(
     db: Session = Depends(get_db), 
     current_user: User = Depends(get_current_user)
 ):
-    original = require_post(db, current_user, post_id)
-    post_id = original.repost_of_id or original.id
-    new_post = Post(
-        user_id=current_user.id,
-        repost_of_id=post_id,
-        content=None 
-    )
-    db.add(new_post)
-    db.commit()
+    await create_post(PostCreate(repost_of_id=post_id), db, current_user)
     return {"status": "shoutout_created"}
 
 # 6. Delete Post
@@ -776,3 +821,12 @@ async def get_post(
         raise HTTPException(status_code=404, detail="Post not found")
         
     return decorate_posts([post], db, current_user)[0]
+
+
+@router.post('/{post_id}/join-squad')
+def join_project_squad(post_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    post = require_post(db, user, post_id)
+    if post.category != 'collab':
+        raise HTTPException(404, 'Squad not found')
+    join_squad(db, post, user.id)
+    return {'squad_id': post.id}

@@ -1,32 +1,34 @@
+import { useJoinSquad } from '../hooks/useJoinSquad';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import React, { useContext, useRef, useState } from 'react';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { radius, typography } from '../design/tokens';
-import PostAction from '../design/PostAction';
-import { sizes, space, actionColumns } from '../design/tokens';
-import AccountCategoryIcon from '../identity/AccountCategoryIcon';
-import { Avatar } from '../design/primitives';
-import ContentImage from './ContentImage';
-import { useTheme, useStyles } from '../design/Theme';
-import { Palette } from '../design/tokens';
-import { Text, TouchableOpacity } from '../design/primitives';
-import Image from './MediaImage';
-import PostVideo from './PostVideo';
-import React, { useRef, useState } from 'react';
-import { StyleSheet, View, TouchableWithoutFeedback, Animated, Modal, ScrollView, useWindowDimensions } from 'react-native';
-import { Icon as Ionicons } from '../design/Icon';
-import { GraduationCap, BadgeCheck, Sparkles } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { BadgeCheck, Bookmark, Ellipsis, Flame, Heart, MessageCircle, Repeat2, Send } from 'lucide-react-native';
 import { API_URL } from '../config';
+import { useAuth } from '../context/AuthContext';
+import { Avatar, Text, TouchableOpacity } from '../design/primitives';
+import PostAction from '../design/PostAction';
+import { useStyles, useTheme } from '../design/Theme';
+import { actionColumns, type Palette, radius, sizes, space, typography } from '../design/tokens';
+import AccountCategoryIcon from '../identity/AccountCategoryIcon';
+import MediaImage from './MediaImage';
+import PostVideo from './PostVideo';
+import FeedPhoto from './FeedPhoto';
+import FeedClip from './FeedClip';
+import { FeedViewport } from './FeedViewport';
 
 interface PostCardProps {
-  id: number;
+  postId?: number;
+  category?: string;
+  rolesNeeded?: string[];
+  campusOnly?: boolean;
   username: string;
   ownerId?: number;
-  partnerDetails?: string | null;
-  fullName?: string;
   ownerImage?: string | null;
   userType?: string | null;
   collegeName?: string | null;
   isVerified?: boolean;
-  highlightReason?: string | null;
   time: string;
   content?: string;
   likes: number;
@@ -35,207 +37,171 @@ interface PostCardProps {
   isLiked: boolean;
   isSaved?: boolean;
   myReaction?: string | null;
-  reactionCounts?: Record<string, number>;
   onReact?: (reaction: string | null) => void | Promise<void>;
-  hasImage: boolean;
   imageUrl?: string;
   videoUrl?: string;
-  hasLocation: boolean;
   locationName?: string;
+  distance?: string;
   originalPost?: any;
-  isOwner?: boolean;
-
-  // 👇 NEW PROP
   onUserPress?: () => void;
-
   onPraise: () => void;
   onComment: () => void;
   onShoutout: () => void;
   onShare: () => void;
   onOptions: () => void;
-  onDelete?: () => void;
   onSave?: () => void;
 }
 
-const REACTIONS: Record<string, string> = { like: '❤️', fire: '🔥', laugh: '😂', celebrate: '🎉', support: '🤝', sad: '😢' };
+const reactions: Record<string, string> = { like: '❤️', fire: '🔥', laugh: '😂', celebrate: '🎉', support: '🤝', sad: '😢' };
+
+function Clip({ uri }: { uri: string }) {
+  const viewport = useContext(FeedViewport);
+  return viewport ? <FeedClip key={uri} uri={uri} /> : <PostVideo key={uri} uri={uri} />;
+}
+
 export default function PostCard(props: PostCardProps) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
-
   const { width, height, fontScale } = useWindowDimensions();
   const [cardWidth, setCardWidth] = useState(width);
-  const insets = useSafeAreaInsets();
-  const columns = actionColumns(cardWidth, fontScale, 4 + Number(!!props.onReact) + Number(!!props.onSave));
-  const [reactionMenu, setReactionMenu] = useState(false);
-  const lastTap = useRef<number>(0);
-  const [showHeart, setShowHeart] = useState(false);
-  const heartScale = useRef(new Animated.Value(0)).current;
-
-  const handleDoubleTap = () => {
+  const lastPhotoPress = useRef(0);
+  const burst = useRef(new Animated.Value(0)).current;
+  const reduced = useReducedMotion();
+  const photoPress = () => {
     const now = Date.now();
-    const DOUBLE_PRESS_DELAY = 300;
-    if (now - lastTap.current < DOUBLE_PRESS_DELAY) {
-      if (!props.isLiked) {
-        props.onPraise();
-      }
-      setShowHeart(true);
-      Animated.sequence([
-        Animated.spring(heartScale, { toValue: 1, useNativeDriver: true, speed: 50, bounciness: 10 }),
-        Animated.delay(500),
-        Animated.timing(heartScale, { toValue: 0, duration: 150, useNativeDriver: true })
-      ]).start(() => setShowHeart(false));
+    if (now - lastPhotoPress.current >= 300) {
+      lastPhotoPress.current = now;
+      return;
     }
-    lastTap.current = now;
+    lastPhotoPress.current = 0;
+    if (!props.isLiked) {
+      if (props.onReact) void props.onReact('like');
+      else props.onPraise();
+    }
+    if (reduced) return;
+    burst.stopAnimation();
+    burst.setValue(0);
+    Animated.sequence([
+      Animated.timing(burst, { toValue: 1, duration: 175, useNativeDriver: true }),
+      Animated.delay(120),
+      Animated.timing(burst, { toValue: 2, duration: 230, useNativeDriver: true }),
+    ]).start();
   };
+  const [menu, setMenu] = useState<'more' | 'reactions' | null>(null);
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
+  const { userData } = useAuth();
+  const squad = useJoinSquad(props.category === 'collab' ? props.postId : undefined);
+  const canMessage = props.ownerId && String(props.ownerId) !== String(userData?.user_id);
+  const columns = actionColumns(cardWidth, fontScale, canMessage ? 4 : 3);
+  const activity = props.originalPost ? 'shoutout' : props.category === 'collab' ? 'collab' : props.videoUrl ? 'clip' : props.imageUrl ? 'photo'
+    : /\b(collab|collaboration)\b/i.test(props.content || '') ? 'collab'
+    : /\b(idea|project)\b/i.test(props.content || '') ? 'idea' : 'vibe';
+  const glyph: Record<string, string> = { idea: "💡", collab: "🚀", vibe: "🔥", photo: "📷", clip: "▶", shoutout: "↗" };
+  const metadata = [`${glyph[activity]} ${activity}`, props.campusOnly ? 'campus only' : null, props.distance || props.collegeName || props.locationName, props.time.replace(/ ago$/, '').replace('Just now', 'now')].filter(Boolean).join(' · ');
+  const original = props.originalPost;
+  const run = (action: () => void) => { setMenu(null); action(); };
 
-  return (
-    <View style={styles.card} onLayout={event => setCardWidth(event.nativeEvent.layout.width)}>
-      <View style={styles.header}>
-        {/* 👇 WRAP THIS SECTION IN TOUCHABLE */}
-        <TouchableOpacity style={styles.headerLeft} onPress={props.onUserPress}>
-          <View style={styles.avatarContainer}>
-             {props.ownerImage ? (
-                <Image source={{ uri: `${API_URL}${props.ownerImage}` }} style={styles.avatarImage} />
-             ) : (
-                <Avatar name={props.username} />
-             )}
+  return <View testID="post-card" style={styles.card} onLayout={event => setCardWidth(event.nativeEvent.layout.width)}>
+    <View style={styles.header}>
+      <TouchableOpacity accessibilityLabel={`@${props.username}`} style={styles.author} onPress={props.onUserPress}>
+        {props.ownerImage ? <MediaImage source={{ uri: `${API_URL}${props.ownerImage}` }} style={styles.avatar} /> : <Avatar name={props.username} />}
+        <View style={styles.identity}>
+          <View style={styles.handle}>
+            <Text numberOfLines={1} style={styles.username}>@{props.username}</Text>
+            <AccountCategoryIcon userId={props.ownerId} userType={props.userType} />
+            {props.isVerified && <View accessible accessibilityLabel="Verified account"><BadgeCheck size={sizes.metadata} color={colors.link} /></View>}
           </View>
-
-          <View style={styles.userInfo}>
-            <View style={styles.identityRow}>
-              <Text style={styles.username}>@{props.username}</Text>
-              {props.isVerified && (
-                <View accessible accessibilityRole="image" accessibilityLabel="Verified account" style={styles.verifiedWrap}>
-                  <BadgeCheck size={sizes.metadata} color={colors.accent} strokeWidth={2.4} />
-                </View>
-              )}
-              <AccountCategoryIcon userId={props.ownerId} userType={props.userType} details={props.partnerDetails} />
-            </View>
-
-            {!!props.fullName && <Text style={styles.fullName}>{props.fullName}</Text>}
-
-            <View style={styles.metaStack}>
-              {props.collegeName && (
-                <View style={styles.metaPill}>
-                  <GraduationCap size={sizes.metadata} color={colors.accent} />
-                  <Text style={styles.metaPillText}>{props.collegeName}</Text>
-                </View>
-              )}
-              {props.hasLocation && (
-                <View style={styles.metaPill}>
-                  <Ionicons name="location-sharp" size={sizes.metadata} color={colors.accent} />
-                  <Text style={styles.metaPillText}>{props.locationName}</Text>
-                </View>
-              )}
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        <View style={styles.headerRight}>
-            <Text style={styles.time}>{props.time}</Text>
-            {props.isSaved && <Ionicons name="bookmark" size={sizes.metadata} color={colors.accent} style={{marginLeft: space.xs}} />}
-            <TouchableOpacity accessibilityLabel="Post options" onPress={props.isOwner && props.onDelete ? props.onDelete : props.onOptions}>
-                <Ionicons name="ellipsis-horizontal" size={sizes.icon} color={colors.muted} style={{marginLeft: space.md}} />
-            </TouchableOpacity>
+          <Text numberOfLines={1} style={styles.pill}>{metadata}</Text>
         </View>
+      </TouchableOpacity>
+      <TouchableOpacity accessibilityLabel="Post options" onPress={() => setMenu('more')} style={styles.options}>
+        {props.isSaved && <Bookmark size={sizes.metadata} color={colors.link} fill={colors.raised} />}
+        <Ellipsis size={sizes.icon} color={colors.muted} />
+      </TouchableOpacity>
+    </View>
+    {!!props.content && <Text style={styles.content}>{props.content}</Text>}
+    {props.imageUrl && <Pressable accessible={false} style={styles.media} onPress={photoPress}>
+      <FeedPhoto key={props.imageUrl} uri={props.imageUrl} />
+      <Animated.View pointerEvents="none" style={[styles.burst, {
+        opacity: burst.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }),
+        transform: [{ scale: burst.interpolate({ inputRange: [0, 1, 2], outputRange: [.45, 1, 1.28] }) }],
+      }]}><Heart size={84} color="white" fill={colors.reaction} strokeWidth={1.8} /></Animated.View>
+    </Pressable>}
+    {props.videoUrl && <View style={styles.media}><Clip uri={props.videoUrl} /></View>}
+    {original && <View style={styles.quote}>
+      <View style={styles.handle}>
+        <Text style={styles.quoteAuthor}>@{original.owner.username}</Text>
+        <AccountCategoryIcon userId={original.owner.id} userType={original.owner.user_type} />
       </View>
+      {!!original.content && <Text style={styles.quoteText}>{original.content}</Text>}
+      {original.full_image_url && <FeedPhoto key={original.full_image_url} uri={original.full_image_url} />}
+      {original.video_url && <Clip uri={`${API_URL}${original.video_url}`} />}
+    </View>}
 
-      {/* REST OF THE COMPONENT (Same as before) */}
-      {props.highlightReason && (
-        <View style={styles.highlightStrip}>
-          <Sparkles size={sizes.metadata} color={colors.accent} />
-          <Text style={styles.highlightText}>{props.highlightReason}</Text>
-        </View>
-      )}
-      {props.content && <Text style={styles.content}>{props.content}</Text>}
-      {props.videoUrl && <PostVideo uri={props.videoUrl} />}
-      {props.hasImage && props.imageUrl && (
-        <TouchableWithoutFeedback onPress={handleDoubleTap}>
-          <View>
-            <ContentImage accessible accessibilityLabel={`Photo posted by @${props.username}`} source={{ uri: props.imageUrl.startsWith("http://") ||
-              props.imageUrl.startsWith("https://")? props.imageUrl: `${API_URL}${props.imageUrl}`,
-            }}
-            style={styles.postImage} resizeMode="contain"/>
-            {showHeart && (
-              <View style={styles.overlayHeart}>
-                <Animated.View style={{ transform: [{ scale: heartScale }] }}>
-                  <Ionicons name="heart" size={80} color="rgba(255,255,255,0.9)" />
-                </Animated.View>
-              </View>
-            )}
-          </View>
-        </TouchableWithoutFeedback>
-      )}
+    {props.category === 'collab' && <View style={styles.squad}>
+      {!!props.rolesNeeded?.length && <Text style={styles.roles}>{props.rolesNeeded.join(' · ')}</Text>}
+      <TouchableOpacity accessibilityLabel="Join squad" onPress={squad.join} disabled={squad.joining} style={styles.join}>
+        <Text style={styles.joinText}>{squad.joining ? 'joining…' : 'join squad'}</Text>
+      </TouchableOpacity>
+    </View>}
+    <View testID="post-actions" style={styles.footer}>
+      <PostAction columns={columns} label={props.isLiked ? 'Remove vibe' : 'Vibe'} count={props.likes} onPress={props.onPraise}
+        onLongPress={props.onReact ? () => setMenu('reactions') : undefined}
+        icon={props.myReaction && props.myReaction !== 'like'
+          ? <Text style={{ fontSize: sizes.iconSmall }}>{reactions[props.myReaction]}</Text>
+          : <Flame size={sizes.iconSmall} color={props.isLiked ? colors.reaction : colors.muted} fill={props.isLiked ? colors.reaction : 'none'} />} />
+      <PostAction columns={columns} label="Reply" count={props.comments} onPress={props.onComment} icon={<MessageCircle size={sizes.iconSmall} color={colors.muted} />} />
+      <PostAction columns={columns} label="Shoutout" count={props.shoutouts} onPress={props.onShoutout} icon={<Repeat2 size={sizes.iconSmall} color={colors.muted} />} />
+      {canMessage ? <PostAction columns={columns} label={`Collab with @${props.username}`} onPress={() => navigation.navigate('Chat', { otherUserId: props.ownerId, otherUsername: props.username })} icon={<Send size={sizes.iconSmall} color={colors.muted} />} /> : null}
+    </View>
 
-      {props.originalPost && (
-        <View style={styles.repostWrapper}>
-          <View style={styles.repostContainer}>
-              <View style={styles.repostHeader}>
-                  <Ionicons name="repeat" size={sizes.metadata} color={colors.muted} />
-                  <Text style={styles.repostUsername}> @{props.originalPost.owner.username}</Text><AccountCategoryIcon userId={props.originalPost.owner.id} userType={props.originalPost.owner.user_type} />
-              </View>
-              {props.originalPost.content && <Text style={styles.repostContent}>{props.originalPost.content}</Text>}
-              {props.originalPost.video_url && <PostVideo uri={`${API_URL}${props.originalPost.video_url}`} />}
-              {props.originalPost.full_image_url && (
-                <ContentImage accessible accessibilityLabel="Shared post photo"
-                  source={{ uri:props.originalPost.full_image_url.startsWith("http://") ||
-                      props.originalPost.full_image_url.startsWith("https://")? props.originalPost.full_image_url: `${API_URL}${props.originalPost.full_image_url}`,
-                  }}style={styles.repostImage}/>
-              )}
-          </View>
-        </View>
-      )}
-
-      {props.reactionCounts && Object.keys(props.reactionCounts).some(key => key !== 'like') && <Text style={{ color: colors.muted, paddingBottom: space.sm }}>{Object.entries(props.reactionCounts).map(([key, count]) => `${REACTIONS[key] || '❤️'} ${count}`).join('  ')}</Text>}
-      <Modal visible={reactionMenu} transparent animationType="fade" onRequestClose={() => setReactionMenu(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', paddingHorizontal: space.lg, paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg }}>
-          <ScrollView accessibilityViewIsModal keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: height - insets.top - insets.bottom - space.lg * 2, padding: space.lg, backgroundColor: colors.surface, borderRadius: radius.control }}>
-            <Text style={{ fontSize: typography.heading.fontSize, fontWeight: '700', marginBottom: space.lg }}>React to this post</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.gutter }}>{Object.entries(REACTIONS).map(([key, emoji]) => <TouchableOpacity key={key} accessibilityRole="button" accessibilityLabel={key} onPress={() => { setReactionMenu(false); props.onReact?.(key); }} style={{ padding: space.md, borderRadius: radius.control, backgroundColor: key === props.myReaction ? colors.raised : colors.raised }}><Text style={{ fontSize: typography.brand.fontSize }}>{emoji}</Text></TouchableOpacity>)}</View>
-            <TouchableOpacity onPress={() => { setReactionMenu(false); props.onReact?.(null); }}><Text style={{ paddingVertical: space.gutter, color: colors.danger }}>Remove reaction</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => setReactionMenu(false)}><Text style={{ color: colors.link, fontWeight: '700', paddingVertical: space.md }}>Cancel</Text></TouchableOpacity>
-          </ScrollView>
-        </View>
-      </Modal>
-      <View style={styles.footer} testID="post-actions">
-        <PostAction columns={columns} label="Praise post; hold to choose a reaction" count={props.likes} onPress={props.onPraise} onLongPress={() => props.onReact && setReactionMenu(true)} icon={props.myReaction && props.myReaction !== 'like' ? <Text style={{ fontSize: sizes.iconSmall, lineHeight: sizes.icon, includeFontPadding: false }}>{REACTIONS[props.myReaction]}</Text> : <Ionicons name={props.isLiked ? 'heart' : 'heart-outline'} size={sizes.icon} color={props.isLiked ? colors.reaction : colors.text} />} />
-        {props.onReact && <PostAction columns={columns} label="Choose a reaction" onPress={() => setReactionMenu(true)} icon={<Ionicons name="happy-outline" size={sizes.icon} color={colors.muted} />} />}
-        <PostAction columns={columns} label="Comment on post" count={props.comments} onPress={props.onComment} icon={<Ionicons name="chatbubble-outline" size={sizes.icon} color={colors.text} />} />
-        <PostAction columns={columns} label="Shoutout post" count={props.shoutouts} onPress={props.onShoutout} icon={<Ionicons name="repeat-outline" size={sizes.icon} color={colors.text} />} />
-        <PostAction columns={columns} label="Share post" onPress={props.onShare} icon={<Ionicons name="share-social-outline" size={sizes.icon} color={colors.text} />} />
-        {props.onSave && <PostAction columns={columns} label={props.isSaved ? 'Unsave post' : 'Save post'} onPress={props.onSave} icon={<Ionicons name={props.isSaved ? 'bookmark' : 'bookmark-outline'} size={sizes.icon} color={props.isSaved ? colors.accent : colors.text} />} />}
-      </View> </View>
-  );
+    <Modal transparent visible={menu !== null} animationType="fade" onRequestClose={() => setMenu(null)}>
+      <View style={[styles.overlay, { paddingTop: insets.top + space.gutter, paddingBottom: insets.bottom + space.gutter }]}>
+        <TouchableOpacity accessibilityLabel="Dismiss post options" style={StyleSheet.absoluteFillObject} onPress={() => setMenu(null)} />
+        <ScrollView accessibilityViewIsModal keyboardShouldPersistTaps="handled" style={[styles.sheet, { maxHeight: height - insets.top - insets.bottom - space.xl }]}>
+          {menu === 'reactions' ? <>
+            <View style={styles.reactions}>{Object.entries(reactions).map(([key, emoji]) =>
+              <TouchableOpacity key={key} accessibilityLabel={key} accessibilityState={{ selected: key === props.myReaction }} onPress={() => run(() => props.onReact?.(key))} style={styles.option}>
+                <Text style={typography.brand}>{emoji}</Text>
+              </TouchableOpacity>)}</View>
+            {props.isLiked && <TouchableOpacity style={styles.option} onPress={() => run(() => props.onReact?.(null))}><Text>remove vibe</Text></TouchableOpacity>}
+          </> : <>
+            {props.onSave && <TouchableOpacity style={styles.option} onPress={() => run(() => props.onSave?.())}><Text>{props.isSaved ? 'unsave' : 'save'}</Text></TouchableOpacity>}
+            {props.onReact && <TouchableOpacity style={styles.option} onPress={() => setMenu('reactions')}><Text>choose vibe</Text></TouchableOpacity>}
+            <TouchableOpacity style={styles.option} onPress={() => run(props.onShare)}><Text>share</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.option} onPress={() => run(props.onOptions)}><Text>more options</Text></TouchableOpacity>
+          </>}
+          <TouchableOpacity style={styles.option} onPress={() => setMenu(null)}><Text style={{ color: colors.link }}>close</Text></TouchableOpacity>
+        </ScrollView>
+      </View>
+    </Modal>
+  </View>;
 }
 
 const createStyles = (colors: Palette) => StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.line, paddingVertical: space.gutter },
-  header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: space.gutter, marginBottom: space.md, gap: space.xs },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
-  avatarContainer: { marginRight: space.md },
-  avatarImage: { width: sizes.avatar.feed, height: sizes.avatar.feed, borderRadius: radius.round },
-  userInfo: { justifyContent: 'center', flex: 1 },
-  identityRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
-  username: { fontWeight: '600', fontSize: typography.body.fontSize, color: colors.text, flexShrink: 1 },
-  verifiedWrap: { marginLeft: space.sm },
-  fullName: { marginTop: 2, fontSize: typography.caption.fontSize, color: colors.muted, fontWeight: '500' },
-  metaStack: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.sm },
-  metaPill: { flexDirection: 'row', alignItems: 'center', marginRight: space.sm, marginBottom: space.xs },
-  metaPillText: { fontSize: typography.caption.fontSize, color: colors.muted, marginLeft: space.xs },
-  time: { fontSize: typography.caption.fontSize, color: colors.muted },
-  highlightStrip: { flexDirection: 'row', alignItems: 'center', marginHorizontal: space.gutter, marginBottom: space.sm },
-  highlightText: { marginLeft: space.sm, fontSize: typography.caption.fontSize, color: colors.link, fontWeight: '700' },
-  content: { fontSize: typography.body.fontSize, color: colors.text, lineHeight: typography.body.lineHeight, paddingHorizontal: space.gutter, marginBottom: space.md },
-  postImage: { width: '100%', aspectRatio: 1, backgroundColor: colors.raised, marginBottom: space.sm },
-  repostWrapper: { paddingHorizontal: space.gutter },
-  repostContainer: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.media, padding: space.md, marginBottom: space.md, backgroundColor: colors.surface },
-  repostHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: space.xs },
-  repostUsername: { fontWeight: 'bold', fontSize: typography.caption.fontSize, color: colors.text },
-  repostContent: { fontSize: typography.caption.fontSize, color: colors.text, marginBottom: space.xs },
-  repostImage: { width: '100%', height: 170, borderRadius: radius.control, backgroundColor: colors.raised },
-  footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', paddingHorizontal: space.sm, gap: 0 },
-  iconBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm, minWidth: 48, minHeight: sizes.control },
-  count: { marginLeft: space.sm, fontWeight: '600', fontSize: typography.label.fontSize, color: colors.text },
-  overlayHeart: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center', zIndex: 10 }
+  card: { backgroundColor: colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line, paddingTop: space.lg, paddingBottom: space.md, gap: space.md },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter },
+  author: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: space.md },
+  identity: { flex: 1, minWidth: 0, gap: space.xs },
+  handle: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  username: { ...typography.label, fontWeight: '700' },
+  avatar: { width: sizes.avatar.feed, height: sizes.avatar.feed, borderRadius: radius.round, backgroundColor: colors.raised },
+  pill: { ...typography.caption, color: colors.muted, backgroundColor: colors.raised, alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: space.sm, borderRadius: radius.round },
+  options: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
+  content: { fontSize: 17, lineHeight: 25, paddingHorizontal: space.gutter },
+  media: { marginHorizontal: space.gutter },
+  burst: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
+  quote: { borderLeftWidth: 1, borderColor: colors.line, marginHorizontal: space.gutter, paddingLeft: space.md, gap: space.sm },
+  quoteAuthor: { ...typography.label, color: colors.muted },
+  quoteText: typography.body,
+  squad: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, marginHorizontal: space.gutter },
+  roles: { ...typography.caption, color: colors.muted, flex: 1 },
+  join: { alignItems: 'center', borderRadius: radius.round, paddingHorizontal: space.gutter, backgroundColor: colors.accent },
+  joinText: { ...typography.label, color: colors.onAccent },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.sm },
+  overlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.overlay },
+  sheet: { flexGrow: 0, width: '85%', maxWidth: 380, borderRadius: radius.media, backgroundColor: colors.surface, padding: space.sm },
+  reactions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  option: { alignItems: 'center', paddingHorizontal: space.sm },
 });

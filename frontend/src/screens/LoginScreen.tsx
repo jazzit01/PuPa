@@ -86,8 +86,7 @@ export default function LoginScreen({ navigation }: Props) {
       style={styles.container}
     >
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: space.lg }}><View style={styles.formContainer}>
-        <Text style={styles.logo}>WSON</Text>
-        <Text style={styles.subtitle}>Your campus. What's on.</Text>
+        <Text accessibilityRole="header" style={styles.logo}>WSON<Text style={{ color: colors.link }}>.</Text></Text>
 
         <View style={styles.inputContainer}>
           <Text style={styles.label}>Username or Email</Text>
@@ -145,12 +144,11 @@ export default function LoginScreen({ navigation }: Props) {
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface, justifyContent: 'center', padding: space.lg },
   formContainer: { width: '100%', maxWidth: sizes.formWidth, alignSelf: 'center' },
-  logo: { fontSize: typography.initials.fontSize, fontWeight: '700', color: colors.accent, marginBottom: space.sm },
-  subtitle: { fontSize: typography.section.fontSize, lineHeight: typography.heading.lineHeight, color: colors.muted, marginBottom: space.xl },
+  logo: { fontSize: 58, lineHeight: 64, letterSpacing: -3, fontWeight: '900', color: colors.text, marginBottom: space.xl },
   inputContainer: { marginBottom: space.lg },
   label: { fontSize: typography.label.fontSize, color: colors.text, marginBottom: space.sm, fontWeight: '600' },
-  input: { backgroundColor: colors.surface, borderRadius: radius.control, padding: space.gutter, fontSize: typography.body.fontSize, borderWidth: 1, borderColor: colors.control },
-  button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.control, alignItems: 'center', marginTop: space.sm },
+  input: { backgroundColor: colors.raised, borderRadius: 18, padding: space.gutter, fontSize: typography.body.fontSize, borderWidth: 1, borderColor: colors.control },
+  button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.round, alignItems: 'center', marginTop: space.sm },
   buttonText: { color: colors.onAccent, fontSize: typography.body.fontSize, fontWeight: '600' },
   footerText: { textAlign: 'center', color: colors.muted, fontSize: typography.body.fontSize },
 });

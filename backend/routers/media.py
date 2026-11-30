@@ -6,6 +6,7 @@ from database import get_db
 from config import UPLOAD_DIR
 from models import User, Post, MediaAsset
 from routers.auth import get_current_user
+from services.post_media import unregistered_media
 from services.policy import visible_posts, visible_user_clause
 
 router = APIRouter(tags=['Media'])
@@ -16,6 +17,10 @@ def media(filename: str, request: Request, db: Session = Depends(get_db), user: 
     if '/' in filename or '\\' in filename or filename.startswith('.'):
         raise HTTPException(404, 'Media not found')
     asset = db.get(MediaAsset, filename)
+    pending = unregistered_media(filename, UPLOAD_DIR) if not asset else None
+    if pending and pending.owner_id == user.id:
+        from services.media_storage import serve_media
+        return serve_media(db, filename, pending.content_type, request, UPLOAD_DIR, asset=pending)
     url = f'/uploads/{filename}'
     allowed = filename == 'default.jpg' or (asset and asset.owner_id == user.id)
     if not allowed:

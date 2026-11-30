@@ -1,3 +1,4 @@
+import { recordView } from '../utils/activity';
 import { sizes } from '../design/tokens';
 import { space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
@@ -9,6 +10,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
+import * as Location from 'expo-location';
+import { useToast } from '../context/ToastContext';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { CommunityEntry, CatalogItem, ENTRY_KINDS, EntryKind } from '../types/community';
@@ -18,6 +21,7 @@ export default function CommunityScreen({ navigation, route }: any) {
   const styles = useStyles(createStyles);
 
   const { userToken } = useAuth();
+  const toast = useToast();
   const editing = route.params?.editEntry as CommunityEntry | undefined;
   const [savedOnly, setSavedOnly] = useState(!!route.params?.savedOnly);
   const [kind, setKind] = useState<EntryKind | ''>(route.params?.kind || '');
@@ -38,6 +42,20 @@ export default function CommunityScreen({ navigation, route }: any) {
   const [formCollege, setFormCollege] = useState<number | null>(editing?.college_id || college);
   const [category, setCategory] = useState<number | null>(editing?.category_id || null);
   const [place, setPlace] = useState<number | null>(editing?.place_id || route.params?.placeId || null);
+  const [offerLocation, setOfferLocation] = useState<{ latitude: number; longitude: number } | null>(
+    editing?.latitude != null && editing.longitude != null ? { latitude: editing.latitude, longitude: editing.longitude } : null);
+  const locating = useRef(false);
+  async function attachOfferLocation() {
+    if (locating.current) return;
+    locating.current = true;
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) { toast('location unavailable'); return; }
+      const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setOfferLocation({ latitude: Number(coords.latitude.toFixed(3)), longitude: Number(coords.longitude.toFixed(3)) });
+    } catch { toast('location unavailable'); }
+    finally { locating.current = false; }
+  }
   const [rating, setRating] = useState(editing?.rating || 5);
   const [starts, setStarts] = useState<Date | undefined>(editing?.starts_at ? new Date(editing.starts_at) : undefined);
   const [expires, setExpires] = useState<Date | undefined>(editing?.expires_at ? new Date(editing.expires_at) : undefined);
@@ -53,6 +71,7 @@ export default function CommunityScreen({ navigation, route }: any) {
       if (version !== generation.current) return;
       setEntries((current) => append ? [...current, ...result.data.filter((entry: CommunityEntry) => !current.some((item) => item.id === entry.id))] : result.data);
       setHasMore(result.data.length === 30);
+      if (!append && result.data.length) recordView(userToken, kind === 'opportunity' ? 'opportunity' : kind === 'offer' ? 'business' : 'community');
     } catch { Alert.alert('Campus & local', 'Could not load community posts.'); }
     finally { if (version === generation.current) setLoading(false); }
   }, [savedOnly, kind, college, query, userToken, route.params?.placeId, route.params?.authorId]);
@@ -66,10 +85,10 @@ export default function CommunityScreen({ navigation, route }: any) {
     if (formKind === 'event' && !starts) { Alert.alert('Event', 'Choose the event date and time.'); return; }
     setSaving(true);
     const payload = { kind: formKind, title: title.trim(), body: body.trim(), college_id: formCollege, category_id: category, place_id: place,
-      rating: formKind === 'review' ? rating : null, starts_at: formKind === 'event' ? starts?.toISOString() || null : null, expires_at: ['offer', 'opportunity', 'event'].includes(formKind) ? expires?.toISOString() || null : null, external_url: link.trim() || null, status: editing?.status || 'open' };
+      rating: formKind === 'review' ? rating : null, starts_at: formKind === 'event' ? starts?.toISOString() || null : null, expires_at: ['offer', 'opportunity', 'event'].includes(formKind) ? expires?.toISOString() || null : null, external_url: link.trim() || null, status: editing?.status || 'open', ...(formKind === 'offer' ? offerLocation ?? { latitude: null, longitude: null } : {}) };
     try {
       if (editing) { await axios.put(`${API_URL}/community/entries/${editing.id}`, payload, options); navigation.goBack(); }
-      else { await axios.post(`${API_URL}/community/entries`, payload, options); setTitle(''); setBody(''); setShowForm(false); await load(); }
+      else { await axios.post(`${API_URL}/community/entries`, payload, options); setTitle(''); setBody(''); setOfferLocation(null); setShowForm(false); await load(); }
     } catch (error: any) { Alert.alert('Publish', typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Check your details. Links need HTTPS; offers require a business account.'); }
     finally { setSaving(false); }
   };
@@ -91,6 +110,9 @@ export default function CommunityScreen({ navigation, route }: any) {
       <CatalogChoice label="College" items={catalog.filter((item) => item.kind === 'college')} value={formCollege} onChange={setFormCollege} disabled={!!editing} />
       <CatalogChoice label="Category" items={catalog.filter((item) => item.kind === 'category')} value={category} onChange={setCategory} />
       <CatalogChoice label="Place" items={catalog.filter((item) => item.kind === 'place')} value={place} onChange={setPlace} />
+      {formKind === 'offer' && <TouchableOpacity onPress={offerLocation ? () => setOfferLocation(null) : () => void attachOfferLocation()}>
+        <Text style={styles.link}>{offerLocation ? 'remove location' : 'attach radar location'}</Text>
+      </TouchableOpacity>}
       {formKind === 'review' && <View style={[styles.chips, { flexWrap: 'wrap' }]}>{[1, 2, 3, 4, 5].map((value) => <TouchableOpacity accessibilityLabel={`${value} stars`} key={value} onPress={() => setRating(value)} style={[styles.chip, rating === value && styles.selected]}><Text style={{ color: rating === value ? colors.onAccent : colors.link }}>{value} ★</Text></TouchableOpacity>)}</View>}
       {formKind === 'event' && <DateField label="Event starts" value={starts} onChange={setStarts} />}
       {['offer', 'opportunity', 'event'].includes(formKind) && <DateField label="Listing expiry (optional)" value={expires} onChange={setExpires} />}
@@ -102,7 +124,7 @@ export default function CommunityScreen({ navigation, route }: any) {
   return <KeyboardScreen><FlatList style={styles.screen} data={entries} keyExtractor={(item) => String(item.id)} ListHeaderComponent={header} keyboardShouldPersistTaps="handled"
     refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load()} />} initialNumToRender={8} windowSize={7}
     renderItem={({ item }) => <TouchableOpacity onPress={() => navigation.navigate('CommunityDetail', { entryId: item.id })} style={styles.card}>
-      <Text style={styles.kind}>{item.kind.toUpperCase()} · {item.college_name || item.place_name || 'Pune'}</Text><Text style={styles.heading}>{item.title}</Text>
+      <Text style={styles.kind}>{[item.kind, item.college_name || item.place_name].filter(Boolean).join(' · ')}</Text><Text style={styles.heading}>{item.title}</Text>
       {item.rating != null && <Text style={styles.kind}>{'★'.repeat(item.rating)} ({item.rating}/5)</Text>}
       <Text numberOfLines={3} style={styles.body}>{item.body}</Text><View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}><AccountCategoryIcon userId={item.author.id} /><Text style={styles.help}>@{item.author.username}{item.author.is_verified_partner ? ' · Verified' : ''} · {item.reply_count} replies{item.is_expired ? ' · Expired' : item.status === 'closed' ? ' · Closed' : ''}</Text></View>
     </TouchableOpacity>}

@@ -3,10 +3,13 @@ import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TextInput, TouchableOpacity, SafeAreaView } from '../design/primitives';
-import { usePostReaction } from '../hooks/usePostReaction';
-import React, { useState, useEffect } from 'react';
+import { usePostActions } from '../hooks/usePostActions';
+import React, { useState, useEffect, useRef } from 'react';
+import type { TextInput as NativeTextInput } from 'react-native';
+import { usePostReply } from '../hooks/usePostReply';
+import { addReply, flattenReplies, type PostReply } from '../utils/postReplies';
 import {
-  StyleSheet, View, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, Keyboard, Share } from 'react-native';
+  StyleSheet, View, Modal, Pressable, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, Share } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -21,18 +24,21 @@ export default function PostDetailsScreen({ route, navigation }: any) {
   const { userToken, userData } = useAuth();
 
   // Handle both scenarios: Passed Object OR Passed ID
+  const commentsOnly = route.params?.commentsOnly === true;
   const initialPost = route.params?.post;
   const postId = route.params?.postId || initialPost?.id;
 
   const [post, setPost] = useState<any>(null);
-  const [comments, setComments] = useState<any[]>([]);
+  const [comments, setComments] = useState<PostReply[]>([]);
   const [newComment, setNewComment] = useState('');
 
   const [replyToCommentId, setReplyToCommentId] = useState<number | null>(null);
   const [replyToUsername, setReplyToUsername] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true); // Load if no data yet
-  const [sending, setSending] = useState(false);
+  const composer = useRef<NativeTextInput>(null);
+  const draft = useRef('');
+  const reply = usePostReply(postId);
 
   // 1. Fetch Data (Post + Comments)
   const fetchData = async () => {
@@ -59,8 +65,8 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     }
   };
 
-  const handleReaction = usePostReaction(fetchData);
 
+  const actions = usePostActions((id, patch) => setPost((current: any) => current?.id === id ? { ...current, ...patch } : current));
   useEffect(() => {
       if (postId) {
         fetchData();
@@ -69,64 +75,26 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       }
   }, [postId]);
 
-  const handleSendComment = async () => {
-    if (!newComment.trim()) return;
-    setSending(true);
-    try {
-      await axios.post(`${API_URL}/posts/${postId}/comment`,
-        { content: newComment, parent_id: replyToCommentId },
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+  const handleSendComment = () => {
+    const content = newComment.trim();
+    const parentId = replyToCommentId;
+    const parentUsername = replyToUsername;
+    void reply.send(content, parentId, () => {
+      draft.current = '';
+      setNewComment('');
       setReplyToCommentId(null);
       setReplyToUsername(null);
-      setNewComment('');
-      Keyboard.dismiss();
-      fetchData(); // Refresh list
-    } catch (error) {
-      Alert.alert("Error", "Failed to comment.");
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleSave = async () => {
-    if (!post) return;
-
-    const newStatus = !post.is_saved;
-    setPost((prev: any) => ({ ...prev, is_saved: newStatus }));
-
-    try {
-      await axios.post(`${API_URL}/posts/${post.id}/save`, {}, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
-    } catch (e) {
-      setPost((prev: any) => ({ ...prev, is_saved: !newStatus }));
-      Alert.alert("Error", "Could not save post.");
-    }
-  };
-
-  const handlePraise = async () => {
-    if (!post) return;
-
-    const wasLiked = post.is_liked;
-    setPost((prev: any) => prev ? ({
-      ...prev,
-      is_liked: !wasLiked,
-      likes_count: wasLiked ? prev.likes_count - 1 : prev.likes_count + 1,
-    }) : prev);
-
-    try {
-      await axios.post(`${API_URL}/posts/${post.id}/praise`, {}, {
-        headers: { Authorization: `Bearer ${userToken}` }
-      });
-    } catch (error) {
-      setPost((prev: any) => prev ? ({
-        ...prev,
-        is_liked: wasLiked,
-        likes_count: wasLiked ? prev.likes_count + 1 : prev.likes_count - 1,
-      }) : prev);
-      Alert.alert("Error", "Could not update praise.");
-    }
+    }, confirmed => {
+      setComments(current => addReply(current, confirmed));
+      setPost((current: any) => current ? { ...current, comments_count: current.comments_count + 1 } : current);
+    }, () => {
+      if (!draft.current) {
+        draft.current = content;
+        setNewComment(content);
+        setReplyToCommentId(parentId);
+        setReplyToUsername(parentUsername);
+      }
+    });
   };
 
   const handleShoutout = async () => {
@@ -178,13 +146,13 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             ]);
           }
         },
-        { text: "Save", onPress: handleSave },
+        { text: "Save", onPress: () => actions.save(post) },
         { text: "Cancel", style: "cancel" }
       ]);
     } else {
       Alert.alert("Options", "", [
         { text: "Report", onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
-        { text: "Save", onPress: handleSave },
+        { text: "Save", onPress: () => actions.save(post) },
         { text: "Cancel", style: "cancel" }
       ]);
     }
@@ -215,44 +183,32 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       return (
         <View style={{ marginBottom: space.lg }}>
           <PostCard
-            id={post.id}
+                  postId={post.id} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
             username={post.owner?.username || "User"}
-            fullName={post.owner?.full_name}
             ownerImage={post.owner?.profile_image_url}
             ownerId={post.owner?.id} userType={post.owner?.user_type}
             collegeName={post.owner?.college_name}
             isVerified={!!post.owner?.is_verified_partner}
-            highlightReason={
-              post.owner?.is_verified_partner
-                ? 'Verified partner spotlight'
-                : post.owner?.user_type === 'partner'
-                  ? 'Business update'
-                  : post.owner?.college_name
-                    ? `${post.owner.college_name} pulse`
-                    : null
-            }
             time={timeAgo(post.created_at)}
             content={post.content}
             originalPost={formattedOriginal}
             likes={post.likes_count}
-            comments={post.comments_count}
+            comments={post.comments_count + Number(!!reply.pending)}
             shoutouts={post.shoutouts_count}
             isLiked={post.is_liked}
-        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => handleReaction(post.id, reaction)}
+        myReaction={post.my_reaction} onReact={reaction => actions.react(post, reaction)}
             isSaved={post.is_saved}
             videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
-        hasImage={!!post.image_url}
             imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
-            hasLocation={!!post.location_lat}
             locationName={post.location_name}
 
             // Interaction Handlers (Simplified for Detail View)
-            onComment={() => {}}
-            onPraise={handlePraise}
+            onComment={() => composer.current?.focus()}
+            onPraise={() => actions.react(post, post.is_liked ? null : 'like')}
             onShoutout={handleShoutout}
             onShare={handleShare}
             onOptions={handleOptions}
-            onSave={handleSave}
+            onSave={() => actions.save(post)}
           />
           <View style={styles.divider}>
             <Text style={styles.sectionTitle}>Comments</Text>
@@ -261,29 +217,30 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       );
   };
 
-  if (loading) {
+  if (loading && !commentsOnly) {
       return <View style={styles.center}><ActivityIndicator size="large" color={colors.accent} /></View>;
   }
 
-  return (
-    <SafeAreaView style={styles.container}>
+  const screen = (
+    <SafeAreaView edges={commentsOnly ? ['bottom', 'left', 'right'] : undefined} style={commentsOnly ? styles.sheet : styles.container}>
       <View style={styles.navBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
+          <Ionicons name={commentsOnly ? "close" : "arrow-back"} size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.navTitle}>Post</Text>
+        <Text accessibilityRole="header" style={styles.navTitle}>{commentsOnly ? 'Replies' : 'Post'}</Text>
         <View style={{ width: sizes.control }} />
       </View>
 
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : Platform.OS === "android" ? "height" : undefined} style={{ flex: 1 }}>
         <FlatList
-          data={comments}
+          data={flattenReplies(reply.pending ? addReply(comments, reply.pending) : comments)}
           keyExtractor={(item) => item.id.toString()}
-          ListHeaderComponent={renderHeader}
+          ListHeaderComponent={commentsOnly ? undefined : renderHeader}
+          keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
           renderItem={({ item }) => {
             const isOwner = post?.owner?.username === item.username;
             return (
-            <View style={styles.commentItem}>
+            <View style={[styles.commentItem, { marginLeft: Math.min(item.depth, 3) * space.md }]} >
               <View style={styles.avatarSmall}>
                 <Text style={styles.avatarTextSmall}>
                   {item.username?.charAt(0).toUpperCase() || "U"}
@@ -306,7 +263,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                 <Text style={styles.commentText}>{item.content}</Text>
 
                 {/* ✅ ACTIONS ROW (Praise / Reply / Remove) */}
-                <View style={styles.commentActionsRow}>
+                {typeof item.id === 'number' && <View style={styles.commentActionsRow}>
                   {/* 🔥 PRAISE */}
                   <TouchableOpacity
                     style={[styles.commentActionBtn, { flexDirection: 'row', alignItems: 'center' }]}
@@ -338,8 +295,9 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                   <TouchableOpacity
                     style={styles.commentActionBtn}
                     onPress={() => {
-                      setReplyToCommentId(item.id);
+                      setReplyToCommentId(Number(item.id));
                       setReplyToUsername(item.username);
+                      composer.current?.focus();
                     }}
                   >
                     <Text style={styles.commentActionText}>Reply</Text>
@@ -363,12 +321,12 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                       Remove
                     </Text>
                   </TouchableOpacity>
-                </View>
+                </View>}
               </View>
             </View>
             );
           }}
-          ListEmptyComponent={<Text style={styles.emptyText}>No comments yet.</Text>}
+          ListEmptyComponent={loading ? <ActivityIndicator style={{ marginTop: space.lg }} color={colors.accent} /> : <Text style={styles.emptyText}>no replies yet</Text>}
           contentContainerStyle={{ paddingBottom: space.gutter }}
         />
 
@@ -382,24 +340,35 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             </View>
           )}
           <View style={styles.inputBar}><TextInput
+            ref={composer}
             style={styles.input}
             placeholder={replyToUsername ? `Reply to @${replyToUsername}...` : "Add a comment..."}
             value={newComment}
-            onChangeText={setNewComment}
+            onChangeText={value => { draft.current = value; setNewComment(value); }}
             multiline
           />
-          <TouchableOpacity onPress={handleSendComment} disabled={sending} accessibilityLabel="Send comment">
-            {sending ? <ActivityIndicator color={colors.accent} /> : <Ionicons name="send" size={sizes.icon} color={colors.accent} />}
+          <TouchableOpacity onPress={handleSendComment} disabled={loading || !!reply.pending || !newComment.trim()} accessibilityLabel="Send comment">
+            <Ionicons name="send" size={sizes.icon} color={colors.accent} />
           </TouchableOpacity>
           </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
+  if (!commentsOnly) return screen;
+  return <Modal transparent visible animationType="fade" onRequestClose={() => navigation.goBack()} statusBarTranslucent>
+    <View accessibilityViewIsModal style={styles.overlay}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss replies" style={styles.backdrop} onPress={() => navigation.goBack()} />
+      {screen}
+    </View>
+  </Modal>;
 }
 
 const createStyles = (colors: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface, paddingTop: 0 },
+  overlay: { flex: 1, backgroundColor: colors.overlay },
+  backdrop: { flexBasis: '22%', width: '100%' },
+  sheet: { flex: 1, zIndex: 1, backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   navBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.gutter, paddingVertical: space.xs, minHeight: sizes.header, borderBottomWidth: 1, borderBottomColor: colors.line },
   navTitle: { fontSize: typography.heading.fontSize, fontWeight: 'bold', color: colors.text },
@@ -408,7 +377,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   commentItem: { flexDirection: 'row', paddingHorizontal: space.gutter, marginBottom: space.gutter },
   avatarSmall: { width: sizes.avatar.feed, height: sizes.avatar.feed, borderRadius: radius.round, backgroundColor: colors.raised, justifyContent: 'center', alignItems: 'center', marginRight: space.md },
   avatarTextSmall: { fontSize: typography.caption.fontSize, fontWeight: 'bold', color: colors.link },
-  commentBubble: { backgroundColor: colors.raised, padding: space.md, borderRadius: radius.media, flex: 1, borderTopLeftRadius: 2 },
+  commentBubble: { paddingTop: space.xs, paddingBottom: space.sm, flex: 1, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   commentUser: { fontWeight: 'bold', fontSize: typography.caption.fontSize, marginBottom: 2, color: colors.text },
   commentTime: { fontSize: typography.caption.fontSize, color: colors.muted },
   commentText: { fontSize: typography.label.fontSize, color: colors.text, lineHeight: typography.label.lineHeight },

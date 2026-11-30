@@ -2,16 +2,17 @@ import { sizes, space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
-import { usePostReaction } from '../hooks/usePostReaction';
+import { usePostActions } from '../hooks/usePostActions';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Alert, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
+  ActivityIndicator, Alert, RefreshControl, Share, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import axios from 'axios';
 import { ArrowLeft, Flame, MapPin, Sparkles, TrendingUp } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import PostCard from '../components/PostCard';
+import FeedScrollView from '../components/FeedScrollView';
 import { timeAgo } from '../utils/timeAgo';
 
 function getAreaMood(activityScore: number) {
@@ -57,7 +58,6 @@ export default function HotspotAreaScreen() {
     }
   }, [locationName, userToken]);
 
-  const handleReaction = usePostReaction(fetchArea);
 
   useFocusEffect(
     useCallback(() => {
@@ -81,51 +81,6 @@ export default function HotspotAreaScreen() {
     return [...counts.values()].sort((a, b) => b.count - a.count)[0] || null;
   }, [area.posts]);
 
-  const handlePraise = async (postId: number) => {
-    const targetPost = area.posts.find((post) => post.id === postId);
-    if (!targetPost) return;
-
-    const wasLiked = !!targetPost.is_liked;
-    const previousLikes = targetPost.likes_count;
-
-    syncPosts((posts) =>
-      posts.map((post) =>
-        post.id === postId
-          ? { ...post, is_liked: !wasLiked, likes_count: wasLiked ? previousLikes - 1 : previousLikes + 1 }
-          : post
-      )
-    );
-
-    try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/praise`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
-    } catch {
-      syncPosts((posts) =>
-        posts.map((post) =>
-          post.id === postId ? { ...post, is_liked: wasLiked, likes_count: previousLikes } : post
-        )
-      );
-      Alert.alert('Error', 'Could not update praise.');
-    }
-  };
-
-  const handleSave = async (postId: number) => {
-    syncPosts((posts) => posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post)));
-    try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/save`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
-    } catch {
-      syncPosts((posts) => posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post)));
-      Alert.alert('Error', 'Could not save post.');
-    }
-  };
-
   const handleDelete = async (postId: number) => {
     const previousPosts = area.posts;
     syncPosts((posts) => posts.filter((post) => post.id !== postId));
@@ -138,6 +93,7 @@ export default function HotspotAreaScreen() {
     }
   };
 
+  const actions = usePostActions((id, patch) => syncPosts(current => current.map(post => post.id === id ? { ...post, ...patch } : post)));
   const handleShoutout = async (postId: number) => {
     Alert.alert('Shoutout', 'Repost this?', [
       { text: 'Cancel', style: 'cancel' },
@@ -164,14 +120,14 @@ export default function HotspotAreaScreen() {
     if (isOwner) {
       Alert.alert('Options', '', [
         { text: 'Delete', style: 'destructive', onPress: () => handleDelete(post.id) },
-        { text: 'Save', onPress: () => handleSave(post.id) },
+        { text: 'Save', onPress: () => actions.save(post) },
         { text: 'Cancel', style: 'cancel' },
       ]);
       return;
     }
 
     Alert.alert('Options', '', [
-      { text: 'Save', onPress: () => handleSave(post.id) },
+      { text: 'Save', onPress: () => actions.save(post) },
       { text: 'Report', onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
       { text: 'Cancel', style: 'cancel' },
     ]);
@@ -181,13 +137,6 @@ export default function HotspotAreaScreen() {
     try {
       await Share.share({ message: `Check this out: ${content}` });
     } catch {}
-  };
-
-  const buildHighlightReason = (post: any) => {
-    if (post.matched_topics?.length) return `Because you follow ${post.matched_topics[0]}`;
-    if (post.owner_is_followed) return 'From someone you follow';
-    if (post.same_college && post.owner?.college_name) return `${post.owner.college_name} circle`;
-    return `Trending in ${area.location_name}`;
   };
 
   const renderPost = (post: any) => {
@@ -200,15 +149,13 @@ export default function HotspotAreaScreen() {
 
     return (
       <PostCard
+                  postId={post.id} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
         key={post.id}
-        id={post.id}
         username={post.owner.username}
-        fullName={post.owner.full_name}
         ownerImage={post.owner.profile_image_url}
         ownerId={post.owner.id} userType={post.owner.user_type}
         collegeName={post.owner.college_name}
         isVerified={!!post.owner.is_verified_partner}
-        highlightReason={buildHighlightReason(post)}
         time={timeAgo(post.created_at)}
         content={post.content}
         originalPost={formattedOriginal}
@@ -216,26 +163,24 @@ export default function HotspotAreaScreen() {
         comments={post.comments_count}
         shoutouts={post.shoutouts_count}
         isLiked={post.is_liked}
-        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => handleReaction(post.id, reaction)}
+        myReaction={post.my_reaction} onReact={reaction => actions.react(post, reaction)}
         isSaved={post.is_saved}
         videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
-        hasImage={!!post.image_url}
         imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
-        hasLocation={!!post.location_lat}
         locationName={post.location_name}
         onUserPress={() => {
           // @ts-ignore
           navigation.navigate('UserProfile', { userId: post.owner.id });
         }}
         onOptions={() => handleOptions(post)}
-        onPraise={() => handlePraise(post.id)}
+        onPraise={() => actions.react(post, post.is_liked ? null : 'like')}
         onComment={() => {
           // @ts-ignore
-          navigation.navigate('PostDetails', { post });
+          navigation.navigate('Comments', { postId: post.id });
         }}
         onShoutout={() => handleShoutout(post.id)}
         onShare={() => handleShare(post.content || 'Check this out!')}
-        onSave={() => handleSave(post.id)}
+        onSave={() => actions.save(post)}
       />
     );
   };
@@ -252,7 +197,7 @@ export default function HotspotAreaScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView
+      <FeedScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchArea(); }} />}
         showsVerticalScrollIndicator={false}
@@ -315,7 +260,7 @@ export default function HotspotAreaScreen() {
             {area.posts.map(renderPost)}
           </>
         )}
-      </ScrollView>
+      </FeedScrollView>
     </SafeAreaView>
   );
 }

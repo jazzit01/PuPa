@@ -1,4 +1,4 @@
-"""Free staging startup: serialized migrations, bounded database media, one API worker."""
+"""Staging startup with serialized migrations and one API worker."""
 import os
 import subprocess
 import sys
@@ -18,8 +18,6 @@ def prepare():
     # External staging database uses configured verified TLS (Neon: verify-full).
     engine = create_engine(url, pool_pre_ping=True, connect_args={'connect_timeout': 15})
     media = config.UPLOAD_DIR
-    if config.MEDIA_STORAGE != 'database':
-        raise RuntimeError('Staging media must persist in PostgreSQL, not ephemeral disk')
     media.mkdir(parents=True, exist_ok=True)
     probe = media / '.write-check'
     with probe.open('w') as file:

@@ -15,6 +15,7 @@ from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 from database import Base, get_db
 from main import app
+from models import City
 
 
 @pytest.fixture
@@ -33,6 +34,8 @@ def api():
         base_engine = engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine)
+    with factory.begin() as db:
+        db.add(City(id="pune", name="Pune", center_lat=18.5204, center_lng=73.8567))
     def override_db():
         with factory() as db:
             yield db

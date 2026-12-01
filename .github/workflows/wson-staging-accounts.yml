@@ -45,6 +45,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r backend/requirements.txt
+      - name: Upgrade the staging database schema
+        env:
+          APP_ENV: staging
+          DATABASE_URL: ${{ secrets.WSON_STAGING_DATABASE_URL }}
+          CORS_ORIGINS: ${{ vars.WSON_STAGING_API_URL }}
+        run: |
+          export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          alembic -c backend/alembic.ini upgrade head
       - name: Seed assigned personas without a Render paid shell
         env:
           APP_ENV: staging

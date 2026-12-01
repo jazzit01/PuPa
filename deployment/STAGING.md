@@ -62,7 +62,7 @@ Render Free does not offer the paid browser shell. Instead:
 
 1. Open GitHub **Actions → WSON initialize free staging test accounts**.
 2. Select **Run workflow** on `main` after setting `WSON_STAGING_ENABLED=true`, the database URL and tester password secrets, and the staging API URL.
-3. It connects directly to Neon over verified TLS, refuses any database except `wson_staging`, and creates these assigned non-admin, unverified accounts:
+3. It connects directly to Neon over verified TLS, refuses any database except `wson_staging`, and upgrades Alembic to head before creating or refreshing these assigned accounts. The migration uses the same PostgreSQL advisory lock as Render startup.
 
 `test_student`, `test_cafe`, `test_shop`, `test_college`, `test_coaching`, `test_business`.
 

@@ -8,10 +8,36 @@ permissions:
   contents: read
 jobs:
   initialize:
-    if: github.ref == 'refs/heads/feature/wson-foundation'
+    if: >-
+      github.ref == 'refs/heads/feature/wson-foundation' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     environment: staging
     runs-on: ubuntu-latest
     steps:
+      - name: Check that staging is enabled for main
+        if: github.ref == 'refs/heads/main'
+        env:
+          WSON_STAGING_ENABLED: ${{ vars.WSON_STAGING_ENABLED }}
+        run: |
+          if [ "$WSON_STAGING_ENABLED" != true ]; then
+            echo "::error::Set the staging variable WSON_STAGING_ENABLED to true before initializing test accounts from main."
+            exit 1
+          fi
+      - name: Validate staging account secrets
+        env:
+          WSON_STAGING_DATABASE_URL: ${{ secrets.WSON_STAGING_DATABASE_URL }}
+          WSON_STAGING_TEST_PASSWORD: ${{ secrets.WSON_STAGING_TEST_PASSWORD }}
+        run: |
+          missing=0
+          if [ -z "$WSON_STAGING_DATABASE_URL" ]; then
+            echo "::error::Missing GitHub Actions secret WSON_STAGING_DATABASE_URL. Set it in the staging environment."
+            missing=1
+          fi
+          if [ -z "$WSON_STAGING_TEST_PASSWORD" ]; then
+            echo "::error::Missing GitHub Actions secret WSON_STAGING_TEST_PASSWORD. Set it in the staging environment."
+            missing=1
+          fi
+          exit "$missing"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

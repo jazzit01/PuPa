@@ -41,7 +41,7 @@ If you already created a service from the paid proposal, do not delete its data 
 
 ## 3. Configure GitHub secrets/variables
 
-GitHub **Settings → Environments → staging**. Restrict deployment branches to **feature/wson-foundation**. If Actions already created the environment, edit it rather than replacing it. The current Codex integration cannot administer environments/secrets (HTTP 403); enter values directly through GitHub's browser UI.
+GitHub **Settings → Environments → staging**. Allow **feature/wson-foundation** and **main** in the deployment branch rules for the staging environment. The account workflow accepts a manual run on `main`. If Actions already created the environment, edit it rather than replacing it. The current Codex integration cannot administer environments/secrets (HTTP 403); enter values directly through GitHub's browser UI.
 
 | Kind | Name | Value |
 | --- | --- | --- |
@@ -60,8 +60,8 @@ Do not copy Render's JWT `SECRET_KEY` into GitHub or the APK; account initializa
 
 Render Free does not offer the paid browser shell. Instead:
 
-1. Open GitHub **Actions → WSON initialize free staging test accounts** for the feature branch.
-2. Rerun its initial push run after setting the database URL, tester password and staging URL above, or use **Run workflow** if shown.
+1. Open GitHub **Actions → WSON initialize free staging test accounts**.
+2. Select **Run workflow** on `main` after setting `WSON_STAGING_ENABLED=true`, the database URL and tester password secrets, and the staging API URL.
 3. It connects directly to Neon over verified TLS, refuses any database except `wson_staging`, and creates these assigned non-admin, unverified accounts:
 
 `test_student`, `test_cafe`, `test_shop`, `test_college`, `test_coaching`, `test_business`.

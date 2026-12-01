@@ -62,7 +62,7 @@ def main():
                 raise RuntimeError('Staging startup/migrations/readiness failed')
             base = launch_api()
             assert docker('exec', api, 'id', '-u').stdout.strip() == '10001'
-            assert requests.post(base + '/auth/signup', json={'username':'uninvited','email':'uninvited@example.com','password':account_password,'full_name':'Test','dob':'2000-01-01','gender':'Other','user_type':'normal'}, timeout=10).status_code == 403
+            assert requests.post(base + '/auth/register', json={'username':'uninvited','email':'uninvited@example.com','password':account_password,'full_name':'Test','dob':'2000-01-01','gender':'Other','user_type':'normal'}, timeout=10).status_code == 200
             seed = "import os; from database import SessionLocal; from manage_staging_accounts import create_accounts; db=SessionLocal(); create_accounts(db,os.environ['SMOKE_ACCOUNT_PASSWORD']); db.close()"
             docker('exec', api, 'python', '-c', seed)
             def auth():
@@ -95,14 +95,14 @@ def main():
             assert requests.get(base + '/admin/api/me', headers=headers, timeout=10).status_code == 403
             docker('exec', api, 'python', '-c', seed)
             count = docker('exec', api, 'python', '-c', 'from database import SessionLocal; from models import User; db=SessionLocal(); print(db.query(User).count())').stdout.strip()
-            assert count == '6'
+            assert count == '7'
             assert auth()
             sql = (Path(__file__).resolve().parents[2] / 'deployment/neon_grant_staging_admin.sql').read_text().replace('YOUR_REGISTERED_USERNAME', 'test_student')
             granted = subprocess.run(['docker', '--host=unix:///var/run/docker.sock', 'exec', '-i', pg, 'psql', '-U', 'postgres', '-d', 'wson_staging', '-v', 'ON_ERROR_STOP=1'], input=sql, env=env, capture_output=True, text=True)
             assert granted.returncode == 0
             assert requests.get(base + '/admin/api/me', headers=headers, timeout=10).status_code == 401
             assert requests.get(base + '/admin/api/me', headers=auth(), timeout=10).status_code == 200
-            print('PASS: TLS PostgreSQL, staging-only startup/migrations, non-root API, invite-only accounts, free registration, stable login/token/posts/media across API recreation, idempotent six personas and an explicit audited SQL Editor admin grant/session revocation.')
+            print('PASS: TLS PostgreSQL, staging-only startup/migrations, non-root API, public staging registration, stable login/token/posts/media across API recreation, idempotent six personas and an explicit audited SQL Editor admin grant/session revocation.')
         finally:
             docker('rm', '-f', api, check=False); docker('rm', '-f', pg, check=False)
             docker('volume', 'rm', data, uploads, check=False); docker('network', 'rm', network, check=False)

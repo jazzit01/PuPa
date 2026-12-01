@@ -7,9 +7,7 @@ from database import SessionLocal
 from models import User
 from routers.auth import get_password_hash
 
-PERSONAS = [('student', 'normal', None), ('cafe', 'partner', 'Cafe / Restaurant'),
-    ('shop', 'partner', 'Shop / Store'), ('college', 'partner', 'College'),
-    ('coaching', 'partner', 'Coaching Center'), ('business', 'partner', 'Other Business')]
+from staging_personas import PERSONAS
 
 
 def main():

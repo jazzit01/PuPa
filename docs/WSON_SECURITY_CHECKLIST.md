@@ -27,7 +27,7 @@ Checked entries describe tested scope only. Production approval requires the rel
 - [x] Standalone staging APK preflight rejects HTTP, credentials, local/placeholder targets, unavailable/non-staging APIs and billing activation.
 - [x] Staging uses its own Android identity and an authenticated-encrypted persistent signer, with no plaintext keystore/password in Git, artifacts or APK configuration.
 - [x] APK verification checks actual bundled JS, ARM64 native libraries, stable certificate, package/version and non-debuggable release metadata before export.
-- [x] Staging database identity/TLS, stable JWT key, bounded database media persistence, serialized additive migrations and invite-only signup are enforced; deployment never reseeds accounts.
+- [x] Staging database identity/TLS, stable JWT key, bounded database media persistence, serialized additive migrations are enforced. Public staging registration reserves operator-managed test identities. Deployment never reseeds accounts.
 - [x] Automatic deployment verifies the approved staging service and live API identity before using a secret hook, then waits for the expected Git revision.
 - [ ] Owner must connect Render Free and Neon Free staging, protect/configure GitHub's staging environment, enroll signing, and set activation/HTTPS/hook values securely. Current integration cannot administer GitHub environments/secrets (HTTP 403).
 - [ ] Verify live staging TLS, backups/restore, device acceptance, SMTP delivery and monitoring before broader testing. No hosted result or standalone APK is claimed from repository checks alone.

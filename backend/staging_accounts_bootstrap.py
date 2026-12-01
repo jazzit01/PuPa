@@ -9,4 +9,4 @@ os.environ['SECRET_KEY'] = secrets.token_urlsafe(48)
 from manage_staging_accounts import main
 
 if __name__ == '__main__':
-    main()
+    main(rotate_environment_passwords=True)

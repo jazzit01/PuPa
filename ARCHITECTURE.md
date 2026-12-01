@@ -147,7 +147,7 @@ The following maps all ORM tables from [models.py](backend/models.py). Composite
 
 ### 5.1 Registration, login and onboarding
 
-1. Signup checks username availability through `GET /auth/check/{username}` and submits to `POST /auth/signup`. The server validates the Pydantic payload, enforces the staging-signup gate, throttles by client IP, checks username/email collisions, hashes the password and inserts `users`. Partner registrations use `free_tier`.
+1. Signup checks username availability through `GET /auth/check/{username}` and submits to `POST /auth/signup` (also available as `POST /auth/register`). The server validates the Pydantic payload, reserves test identities on staging, throttles by client IP, checks username/email collisions, hashes the password and inserts `users`. Partner registrations use `free_tier`.
 2. Login sends a form to `POST /auth/token`. The client fetches `/users/me`, records session state and switches to Onboarding if completion is false.
 3. Onboarding reads and writes `/users/me/onboarding`. The server normalizes and validates topics against its list, replaces that user's `topic_follows`, optionally updates college text and commits the completion flag. The client refreshes completion and switches to the signed-in stack.
 
@@ -227,7 +227,6 @@ Process variables override the ignored `backend/.env`. Expo public variables are
 | `PAYU_PUBLIC_BASE_URL` | Public HTTPS API origin for browser handoff and callbacks | Y for PayU | Checkout is unavailable |
 | `PAYU_PRO_AMOUNT_INR`, `PAYU_BOOST_AMOUNT_INR` | Server-defined INR prices | Y per enabled plan | Checkout for that plan is unavailable |
 | `REDIS_URL` | Optional Redis broker for cross-worker chat events | N | Delivery stays in the local worker |
-| `STAGING_SIGNUP_ENABLED` | Public staging signup gate | N | Defaults false; assigned test accounts can still sign in |
 | `SMTP_HOST`, `MAIL_FROM` | Recovery mail host and sender | Y for recovery | Recovery endpoint returns 503 |
 | `SMTP_PORT` | STARTTLS connection port | N | Port 587 |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional SMTP authentication | N, provider-dependent | An empty username skips SMTP login |

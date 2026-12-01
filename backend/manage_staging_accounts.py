@@ -1,24 +1,35 @@
-"""Trusted Render shell only. Idempotent staging personas; never runs on deployment."""
+"""Explicit staging account initialization through a trusted shell or CI."""
 import argparse
 import os
 from datetime import date, datetime, timezone
 from getpass import getpass
-from sqlalchemy import text
+from sqlalchemy import func, text
 import config
 from database import SessionLocal
 from models import User, AuditLog
-from seed_test_accounts import PERSONAS
-from routers.auth import get_password_hash
+from staging_personas import PERSONAS
+from routers.auth import get_password_hash, verify_password
 
 
-def create_accounts(db, password):
-    # Existing records/passwords/posts/follows/messages/verification are never overwritten.
+def create_accounts(db, password, *, rotate_passwords=False):
     for suffix, kind, category in PERSONAS:
         username = 'test_' + suffix
-        if db.query(User.id).filter(User.username == username).first():
-            print(username, 'already exists; preserved')
+        email = username + '@example.invalid'
+        existing = db.query(User).filter(func.lower(User.username) == username).with_for_update().one_or_none()
+        if existing:
+            if not rotate_passwords:
+                print(username, 'already exists; preserved')
+                continue
+            if existing.username != username or existing.email != email or existing.role != 'user' or existing.user_type != kind:
+                raise SystemExit(f'Refusing to reset {username}: its identity or role differs from the staging persona')
+            if not verify_password(password, existing.password_hash):
+                existing.password_hash = get_password_hash(password)
+                existing.session_version += 1
+                db.add(AuditLog(actor_id=0, action='operator.staging_persona_password', target_type='user', target_id=existing.id,
+                    details='{"reason":"Staging test password rotation"}'))
+                print('Updated password for', username)
             continue
-        row = User(username=username, email=username + '@example.invalid', password_hash=get_password_hash(password),
+        row = User(username=username, email=email, password_hash=get_password_hash(password),
             full_name='STAGING TEST — ' + suffix.title(), dob=date(2000, 1, 1), gender='Other', user_type=kind,
             partner_details=category, selected_plan='free_tier' if kind == 'partner' else None,
             role='user', is_active=True, is_verified_partner=False, registered_on=datetime.now(timezone.utc).date())
@@ -30,7 +41,7 @@ def create_accounts(db, password):
     db.commit()
 
 
-def main():
+def main(*, rotate_environment_passwords=False):
     parser = argparse.ArgumentParser()
     parser.add_argument('--from-environment', action='store_true', help='Trusted GitHub Actions secret input; never print values')
     args = parser.parse_args()
@@ -45,7 +56,7 @@ def main():
             raise SystemExit('Password must match and be at least 16 bytes')
         # Validate bcrypt upper limit before creating any rows.
         get_password_hash(password)
-        create_accounts(db, password)
+        create_accounts(db, password, rotate_passwords=rotate_environment_passwords and args.from_environment)
 
 
 if __name__ == '__main__':

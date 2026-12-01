@@ -35,7 +35,7 @@ Never paste the URL/password into chat, committed YAML, GitHub variables or the 
 4. Apply the Free configuration. Render provides the API's HTTPS hostname. Startup performs additive migrations under a PostgreSQL advisory lock, with bounded connection retries, then starts one non-root API worker on Render's assigned port. It never seeds, resets, downgrades or stamps existing data.
 5. Open `https://YOUR_ASSIGNED_HOST/health/ready`. Allow time for Render and Neon to wake. It should report `status: ready`, `environment: staging` and the commit revision.
 
-Default settings are `UPLOAD_DIR=/tmp/wson/uploads` and `STAGING_SIGNUP_ENABLED=false`. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME` securely in Render for durable new media.
+Public registration is enabled, with the seeded test identities reserved. The default upload directory is `/tmp/wson/uploads`. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME` securely in Render for durable new media.
 
 If you already created a service from the paid proposal, do not delete its data blindly. Review/export any existing database/media first, then explicitly switch the service to Free and supply Neon credentials. These changes do not automatically copy data from an old provider or Codex-local database. No existing deployment has been modified by this repository commit.
 
@@ -66,9 +66,9 @@ Render Free does not offer the paid browser shell. Instead:
 
 `test_student`, `test_cafe`, `test_shop`, `test_college`, `test_coaching`, `test_business`.
 
-Log in with one of those usernames and the private password you chose. No default password is committed or shown in logs. Reseeding preserves existing accounts/passwords/content/roles. Account initialization is never run during an API restart, deployment or APK update.
+Log in with one of those usernames and the private password you chose. No default password is committed or shown in logs. The GitHub workflow refreshes passwords for the six matching non-admin test personas when the secret changes and revokes their existing sessions. Account content and roles are preserved. Account initialization is never run during an API restart, deployment or APK update.
 
-Reserved `example.invalid` tester emails cannot receive recovery mail. Use a password manager; changing the initialization secret does not silently reset existing accounts. An intentional password-reset operation needs a separate explicit operator action, not data deletion/reseeding.
+Reserved `example.invalid` tester emails cannot receive recovery mail. To rotate the test passwords, update the GitHub secret and run the account workflow.
 
 ## 5. Preserve/enroll Android signing
 
@@ -103,7 +103,7 @@ There is no default admin. To promote an explicitly chosen existing staging acco
 3. Review and run that transaction. It refuses another database/missing/inactive account, grants the role, revokes old sessions and writes an audit record. It never displays or changes a password.
 4. Sign in again at `/admin` with that account. This is a trusted database-owner action, not a public role-grant API.
 
-For your later preferred email, temporarily enable `STAGING_SIGNUP_ENABLED=true` in Render, redeploy, register normally in the app, then restore it to false. Promotion remains an explicit separate action. No administrator email has been invented.
+For your preferred email, register normally in the app. Promotion remains an explicit separate action. No administrator email has been invented.
 
 ## Automatic updates and limits
 

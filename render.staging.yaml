@@ -22,8 +22,6 @@ services:
         generateValue: true
       - key: UPLOAD_DIR
         value: /tmp/wson/uploads # Local fallback is ephemeral on Render.
-      - key: STAGING_SIGNUP_ENABLED
-        value: 'false'
       - key: WEB_CONCURRENCY
         value: '1'
 # No Render database, persistent disk, paid service, or production resource.

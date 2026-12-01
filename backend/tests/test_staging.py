@@ -6,20 +6,23 @@ import sys
 from zipfile import ZipFile
 from datetime import date
 from models import User, AuditLog
-from routers.auth import get_password_hash
-from test_auth import signup
+from routers.auth import get_password_hash, verify_password
+from test_auth import login, signup
 from manage_staging_accounts import create_accounts
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_staging_signup_requires_explicit_operator_enable(api, monkeypatch):
+def test_public_registration_in_staging_reserves_test_identities(api, monkeypatch):
     import config
     monkeypatch.setattr(config, 'APP_ENV', 'staging')
-    monkeypatch.setattr(config, 'STAGING_SIGNUP_ENABLED', False)
-    assert signup(api[0]).status_code == 403
-    monkeypatch.setattr(config, 'STAGING_SIGNUP_ENABLED', True)
-    assert signup(api[0]).status_code == 200
+    client, _ = api
+    payload = dict(username='newstudent', email='newstudent@example.com', password='StrongPass123',
+                   full_name='New Student', dob='2000-01-01', gender='Other', user_type='normal')
+    assert client.post('/auth/register', json={**payload, 'username': 'test_student'}).status_code == 403
+    assert client.post('/auth/register', json={**payload, 'email': 'test_cafe@example.invalid'}).status_code == 422
+    assert client.post('/auth/register', json=payload).status_code == 200
+    assert signup(client).status_code == 200
 
 
 def test_staging_personas_are_idempotent_and_preserve_existing_data(api):
@@ -35,6 +38,24 @@ def test_staging_personas_are_idempotent_and_preserve_existing_data(api):
         assert db.query(AuditLog).count() == 5
         assert db.query(User).filter(User.username == 'test_student').one().password_hash == before
         assert all(user.role == 'user' and not user.is_verified_partner for user in db.query(User))
+
+
+def test_staging_password_rotation_invalidates_old_credentials_and_sessions(api):
+    client, factory = api
+    previous = 'Synthetic-staging-password-123'
+    replacement = 'Another-staging-password-456'
+    with factory() as db:
+        create_accounts(db, previous)
+    token = login(client, 'test_student', previous).json()['access_token']
+    with factory() as db:
+        create_accounts(db, replacement, rotate_passwords=True)
+        assert all(verify_password(replacement, user.password_hash) and user.session_version == 1
+                   for user in db.query(User))
+        create_accounts(db, replacement, rotate_passwords=True)
+        assert db.query(AuditLog).filter_by(action='operator.staging_persona_password').count() == 6
+    assert login(client, 'test_student', previous).status_code == 401
+    assert login(client, 'test_student', replacement).status_code == 200
+    assert client.get('/users/me', headers={'Authorization': f'Bearer {token}'}).status_code == 401
 
 
 def config_process(**changes):

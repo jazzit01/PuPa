@@ -76,7 +76,6 @@ if APP_ENV in {"production", "staging"}:
     if not DATABASE_URL.startswith(("postgresql://", "postgresql+psycopg2://")):
         raise RuntimeError("Hosted environments require PostgreSQL")
 
-STAGING_SIGNUP_ENABLED = os.getenv('STAGING_SIGNUP_ENABLED', 'false').lower() == 'true'
 if APP_ENV == 'staging':
     from urllib.parse import urlsplit
     if any(not urlsplit(origin).hostname or urlsplit(origin).hostname in {'localhost', '127.0.0.1'} or urlsplit(origin).username or urlsplit(origin).password or urlsplit(origin).query or urlsplit(origin).fragment or urlsplit(origin).path not in {'', '/'} for origin in CORS_ORIGINS):

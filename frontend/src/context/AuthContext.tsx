@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { API_URL } from '../config';
+import { authClient } from '../api/auth';
 import { restoreWithinDeadline } from '../utils/sessionRestore';
 import { ensureApiReady, subscribeAvailability } from '../utils/apiAvailability';
 
@@ -86,7 +87,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const login = async (token: string, data: UserData) => {
-    const profile = await axios.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
+    const profile = await authClient.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` } });
     setOnboardingComplete(!!profile.data.onboarding_complete);
     if (nativeStorage) await SecureStore.setItemAsync(tokenKey, token, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
     tokenRef.current = token; setUserToken(token); setUserData({ ...data, user_id: String(data.user_id) });

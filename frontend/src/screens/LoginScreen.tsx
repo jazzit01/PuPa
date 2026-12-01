@@ -2,11 +2,11 @@ import { sizes, space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, View, KeyboardAvoidingView, Platform, Alert, ActivityIndicator } from 'react-native';
-import axios from 'axios';
+import React, { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { authClient, authErrorMessage, retryAuthOnce } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
-import { API_URL } from '../config';
+import { API_CONFIGURED, API_HOST, API_URL } from '../config';
 
 // Fix: Remove onNavigate, only accept navigation
 interface Props {
@@ -20,10 +20,13 @@ export default function LoginScreen({ navigation }: Props) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const submitting = useRef(false);
 
   const { login } = useAuth();
 
   const handleLogin = async () => {
+    if (submitting.current || !API_CONFIGURED) return;
     const cleanIdentifier = identifier.trim();
 
     if (cleanIdentifier.includes(" ")) {
@@ -36,7 +39,9 @@ export default function LoginScreen({ navigation }: Props) {
       return;
     }
 
+    submitting.current = true;
     setLoading(true);
+    setErrorMessage('');
 
     try {
       // 2. Correct Backend Format (FormData for OAuth2)
@@ -44,39 +49,15 @@ export default function LoginScreen({ navigation }: Props) {
       formData.append('username', cleanIdentifier);
       formData.append('password', password);
 
-      const response = await axios.post(`${API_URL}/auth/token`, formData.toString(), {
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-      });
-
-      setLoading(false);
+      const response = await retryAuthOnce(() => authClient.post(`${API_URL}/auth/token`, formData.toString(), {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      }));
       await login(response.data.access_token, response.data.user);
-
-    } catch (error: any) {
+    } catch (error) {
+      setErrorMessage(authErrorMessage(error, 'Couldn’t sign in. Try again.'));
+    } finally {
+      submitting.current = false;
       setLoading(false);
-      let msg = "Login Failed";
-
-      // Handle different error structures
-      if (error.response) {
-          const detail = error.response.data?.detail;
-          if (Array.isArray(detail)) {
-            msg = detail[0]?.msg || "Invalid data";
-          } else if (typeof detail === 'string') {
-            msg = detail;
-          }
-      } else if (error.message) {
-          msg = "Network Error. Check your connection.";
-      }
-
-      // 3. Refresh Logic: Clear password on OK
-      Alert.alert("Oof...", msg, [
-        {
-          text: "OK",
-          onPress: () => {
-            setPassword(''); // Clear password so they can re-type immediately
-            setLoading(false);
-          }
-        }
-      ]);
     }
   };
 
@@ -121,9 +102,9 @@ export default function LoginScreen({ navigation }: Props) {
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading}>
+        <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading || !API_CONFIGURED}>
           {loading ? (
-            <ActivityIndicator color={colors.onAccent} />
+            <Text accessibilityLiveRegion="polite" style={styles.buttonText}>Connecting to server...</Text>
           ) : (
             <Text style={styles.buttonText}>Sign in</Text>
           )}
@@ -135,6 +116,10 @@ export default function LoginScreen({ navigation }: Props) {
             New here? <Text style={{color: colors.link, fontWeight: 'bold'}}>Create an account</Text>
           </Text>
         </TouchableOpacity>
+        {!!errorMessage && <Text accessibilityRole="alert" style={styles.error}>{errorMessage}</Text>}
+        <Text style={styles.apiHost} testID="login-api-host">
+          {API_CONFIGURED ? `API · ${API_HOST}` : `API · ${API_HOST} · not configured`}
+        </Text>
       </View>
       </ScrollView>
     </KeyboardAvoidingView></SafeAreaView>
@@ -150,5 +135,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   input: { backgroundColor: colors.raised, borderRadius: 18, padding: space.gutter, fontSize: typography.body.fontSize, borderWidth: 1, borderColor: colors.control },
   button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.round, alignItems: 'center', marginTop: space.sm },
   buttonText: { color: colors.onAccent, fontSize: typography.body.fontSize, fontWeight: '600' },
+  error: { ...typography.label, color: colors.danger, textAlign: 'center', marginTop: space.sm },
+  apiHost: { ...typography.caption, color: colors.muted, textAlign: 'center', marginTop: space.lg },
   footerText: { textAlign: 'center', color: colors.muted, fontSize: typography.body.fontSize },
 });

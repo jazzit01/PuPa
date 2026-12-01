@@ -4,14 +4,15 @@ import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import { useCatalog } from '../hooks/useCatalog';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet, View, KeyboardAvoidingView, Platform, Alert, ScrollView, ActivityIndicator, Modal, FlatList } from 'react-native';
 import axios from 'axios';
 import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Icon as Ionicons } from '../design/Icon';
-import { API_URL } from '../config';
+import { authClient, authErrorMessage, retryAuthOnce } from '../api/auth';
+import { API_CONFIGURED, API_HOST, API_URL } from '../config';
 
 // Fix: Remove onNavigate
 interface Props {
@@ -30,6 +31,8 @@ export default function SignupScreen({ navigation }: Props) {
   const colleges = useCatalog('college');
   const categories = useCatalog('category');
   const [loading, setLoading] = useState(false);
+  const [signupError, setSignupError] = useState('');
+  const submitting = useRef(false);
   const [isPartnerMode, setIsPartnerMode] = useState(false);
 
   // --- FORM STATE ---
@@ -163,17 +166,19 @@ export default function SignupScreen({ navigation }: Props) {
   };
 
   const createAccountDirectly = async (payload: any) => {
+    if (submitting.current || !API_CONFIGURED) return;
+    submitting.current = true;
     setLoading(true);
+    setSignupError('');
     try {
-        await axios.post(`${API_URL}/auth/signup`, payload);
-        setLoading(false);
+        await retryAuthOnce(() => authClient.post(`${API_URL}/auth/signup`, payload));
         Alert.alert("Welcome! 🎉", "Account created successfully.");
-        // Fix: Use navigation.navigate
         navigation.navigate('Login');
-    } catch (error: any) {
+    } catch (error) {
+        setSignupError(authErrorMessage(error, 'Couldn’t create your account. Try again.'));
+    } finally {
+        submitting.current = false;
         setLoading(false);
-        const msg = error.response?.data?.detail || "Signup Failed";
-        Alert.alert("Error", Array.isArray(msg) ? msg[0].msg : msg);
     }
   };
 
@@ -298,10 +303,12 @@ export default function SignupScreen({ navigation }: Props) {
             </View>
           )}
 
-          <TouchableOpacity style={styles.button} onPress={handleSignup} disabled={loading}>
-            {loading ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.buttonText}>Create Account</Text>}
+          <TouchableOpacity style={styles.button} onPress={handleSignup} disabled={loading || !API_CONFIGURED}>
+            <Text accessibilityLiveRegion="polite" style={styles.buttonText}>{loading ? 'Connecting to server...' : 'Create Account'}</Text>
           </TouchableOpacity>
 
+          {!!signupError && <Text accessibilityRole="alert" style={styles.signupError}>{signupError}</Text>}
+          {!API_CONFIGURED && <Text style={styles.signupError}>API · {API_HOST} · not configured</Text>}
           {/* Fix: Use navigation.navigate */}
           <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.footer}>
             <Text style={styles.linkText}>Already have an account? <Text style={{color: colors.link, fontWeight: 'bold'}}>Login</Text></Text>
@@ -348,6 +355,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   dropdownText: { fontSize: typography.body.fontSize, color: colors.text },
   button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.round, alignItems: 'center', marginTop: space.lg },
   buttonText: { color: colors.onAccent, fontSize: typography.body.fontSize, fontWeight: 'bold' },
+  signupError: { ...typography.label, color: colors.danger, textAlign: 'center', marginTop: space.sm },
   footer: { marginTop: space.lg, alignItems: 'center' },
   linkText: { color: colors.muted, fontSize: typography.body.fontSize },
   specialSection: { marginTop: space.md, padding: space.gutter, backgroundColor: colors.raised, borderRadius: radius.control },

@@ -45,6 +45,7 @@ type DiscoverySearch = {
   businesses: any[];
   places?: any[];
   opportunities?: any[];
+  posts?: { id: number; content: string }[];
   campus_colleges?: any[];
 };
 
@@ -76,22 +77,25 @@ export default function ExploreScreen() {
     colleges: [],
     businesses: [],
   });
+  const [campuses, setCampuses] = useState<{ id: number; name: string }[]>([]);
   const [trendingPosts, setTrendingPosts] = useState<any[]>([]);
   const [latestPosts, setLatestPosts] = useState<any[]>([]);
 
   const fetchExplore = useCallback(async () => {
     setLoadError('');
     try {
-      const [overviewRes, postsRes] = await Promise.all([
+      const [overviewRes, postsRes, campusesRes] = await Promise.all([
         axios.get(`${API_URL}/users/discovery/overview`, {
           headers: { Authorization: `Bearer ${userToken}` },
         }),
         axios.get(`${API_URL}/posts/explore/discovery`, {
           headers: { Authorization: `Bearer ${userToken}` },
         }),
+        axios.get(`${API_URL}/community/catalog`, { params: { kind: 'college' } }).catch(() => ({ data: [] })),
       ]);
 
       setOverview(overviewRes.data);
+      setCampuses(campusesRes.data.slice(0, 12));
       setTrendingPosts(postsRes.data.trending_posts || []);
       setLatestPosts(postsRes.data.latest_posts || []);
     } catch (error) {
@@ -140,7 +144,7 @@ export default function ExploreScreen() {
   const isSearchMode = query.trim().length >= 2;
   const showSearchExperience = isSearchMode || searchFocused;
   const hasSearchResults =
-    searchResults.people.length > 0 ||
+    !!searchResults.posts?.length || searchResults.people.length > 0 ||
     searchResults.topics.length > 0 ||
     searchResults.colleges.length > 0 ||
     searchResults.businesses.length > 0 || !!searchResults.places?.length || !!searchResults.opportunities?.length || !!searchResults.campus_colleges?.length;
@@ -249,24 +253,6 @@ export default function ExploreScreen() {
     ]);
   };
 
-  const handleOptions = (post: any) => {
-    const isOwner = String(userData?.user_id) === String(post.owner?.id);
-    if (isOwner) {
-      Alert.alert('Options', '', [
-        { text: 'Delete', style: 'destructive', onPress: () => handleDelete(post.id) },
-        { text: 'Save', onPress: () => actions.save(post) },
-        { text: 'Cancel', style: 'cancel' },
-      ]);
-      return;
-    }
-
-    Alert.alert('Options', '', [
-      { text: 'Save', onPress: () => actions.save(post) },
-      { text: 'Report', onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  };
-
   const handleShare = async (content: string) => {
     try {
       await Share.share({ message: `Check this out: ${content}` });
@@ -289,7 +275,6 @@ export default function ExploreScreen() {
         username={post.owner.username}
         ownerImage={post.owner.profile_image_url}
         ownerId={post.owner.id} userType={post.owner.user_type}
-        collegeName={post.owner.college_name}
         isVerified={!!post.owner.is_verified_partner}
         time={timeAgo(post.created_at)}
         content={post.content}
@@ -302,12 +287,11 @@ export default function ExploreScreen() {
         isSaved={post.is_saved}
         videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
         imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
-        locationName={post.location_name}
         onUserPress={() => {
           // @ts-ignore
           navigation.navigate('UserProfile', { userId: post.owner.id });
         }}
-        onOptions={() => handleOptions(post)}
+        onDelete={() => void handleDelete(post.id)}
         onPraise={() => actions.react(post, post.is_liked ? null : 'like')}
         // @ts-ignore
         onComment={() => navigation.navigate('Comments', { postId: post.id })}
@@ -479,7 +463,7 @@ export default function ExploreScreen() {
           <Search size={sizes.icon} color={colors.muted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search WSON" accessibilityLabel="Search people, colleges, places and opportunities"
+            placeholder="Search WSON" accessibilityLabel="Search people, posts, tags and campuses"
             placeholderTextColor={colors.muted}
             value={query}
             onChangeText={handleSearch}
@@ -502,14 +486,7 @@ export default function ExploreScreen() {
         </View>
       </View>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.gutter, gap: space.sm }}>
-        {([{ title: 'collabs', kind: 'collaboration' }, { title: 'deals', kind: 'offer' }, { title: 'campus & local', kind: '' }] as const).map(({ title, kind }) =>
-          <TouchableOpacity key={title} accessibilityLabel={title === 'campus & local' ? 'Campus & local' : title}
-            onPress={() => kind === 'offer' ? navigation.navigate('Deals') : navigation.navigate('Community', { kind, q: query.trim() })}
-            style={{ paddingHorizontal: space.md, backgroundColor: colors.raised, borderRadius: radius.round }}>
-            <Text style={{ ...typography.label, color: colors.link }}>{title}</Text>
-          </TouchableOpacity>)}
-      </View>
+
       {searchError && <StateView title="Could not search" message="Check your connection and try again." retry={() => handleSearch(query)} />}
       <FeedScrollView
         keyboardShouldPersistTaps="handled"
@@ -578,6 +555,14 @@ export default function ExploreScreen() {
                   </View>
                 )}
 
+                {!!searchResults.posts?.length && <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>Posts</Text>
+                  {searchResults.posts.map(post => <TouchableOpacity key={post.id} style={styles.collegeRow}
+                    onPress={() => navigation.navigate('PostDetails', { postId: post.id })}>
+                    <Text numberOfLines={2} style={styles.searchName}>{post.content}</Text>
+                  </TouchableOpacity>)}
+                </View>}
+
                 {searchResults.topics.length > 0 && (
                   <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Topics</Text>
@@ -637,6 +622,11 @@ export default function ExploreScreen() {
 
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Suggestions & Recommendations</Text>
+              {!!campuses.length && <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Campuses</Text>
+                {campuses.map(campus => <TouchableOpacity key={campus.id} style={styles.collegeRow}
+                  onPress={() => navigation.navigate('Community', { collegeId: campus.id })}><Text style={styles.searchName}>{campus.name}</Text></TouchableOpacity>)}
+              </View>}
               <Text style={styles.sectionSubtitle}>Fresh picks for your next follow or deep dive.</Text>
             </View>
 

@@ -118,44 +118,11 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     ]);
   };
 
-  const handleOptions = () => {
-    if (!post) return;
-    const isOwner = String(userData?.user_id) === String(post.owner?.id);
-    if (isOwner) {
-      Alert.alert("Options", "", [
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            Alert.alert("Delete Post", "This post will be removed permanently.", [
-              { text: "Cancel", style: "cancel" },
-              {
-                text: "Delete",
-                style: "destructive",
-                onPress: async () => {
-                  try {
-                    await axios.delete(`${API_URL}/posts/${post.id}`, {
-                      headers: { Authorization: `Bearer ${userToken}` }
-                    });
-                    navigation.goBack();
-                  } catch (error: any) {
-                    Alert.alert("Error", error.response?.data?.detail || "Could not delete post.");
-                  }
-                }
-              }
-            ]);
-          }
-        },
-        { text: "Save", onPress: () => actions.save(post) },
-        { text: "Cancel", style: "cancel" }
-      ]);
-    } else {
-      Alert.alert("Options", "", [
-        { text: "Report", onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
-        { text: "Save", onPress: () => actions.save(post) },
-        { text: "Cancel", style: "cancel" }
-      ]);
-    }
+  const handleDelete = async () => {
+    try {
+      await axios.delete(`${API_URL}/posts/${post.id}`, { headers: { Authorization: `Bearer ${userToken}` } });
+      navigation.goBack();
+    } catch { Alert.alert('Error', 'Could not delete post.'); }
   };
 
   const handleShare = async () => {
@@ -187,7 +154,6 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             username={post.owner?.username || "User"}
             ownerImage={post.owner?.profile_image_url}
             ownerId={post.owner?.id} userType={post.owner?.user_type}
-            collegeName={post.owner?.college_name}
             isVerified={!!post.owner?.is_verified_partner}
             time={timeAgo(post.created_at)}
             content={post.content}
@@ -200,14 +166,13 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             isSaved={post.is_saved}
             videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
             imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
-            locationName={post.location_name}
 
             // Interaction Handlers (Simplified for Detail View)
             onComment={() => composer.current?.focus()}
             onPraise={() => actions.react(post, post.is_liked ? null : 'like')}
             onShoutout={handleShoutout}
             onShare={handleShare}
-            onOptions={handleOptions}
+            onDelete={handleDelete}
             onSave={() => actions.save(post)}
           />
           <View style={styles.divider}>

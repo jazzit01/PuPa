@@ -42,8 +42,7 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
         page.get_by_role('tab', name=re.compile('^' + name)).click()
 
     def profile():
-        tab('Inbox & Profile')
-        page.get_by_role('button', name='My profile', exact=True).click()
+        tab('Profile')
 
     def back():
         page.get_by_role('button', name='Go back', exact=True).last.click()
@@ -70,14 +69,12 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
 
     expect(page.get_by_text(re.compile('^Long text wraps:')).first).to_be_visible()
     fits('Home')
-    expect(page.get_by_test_id('feed-location')).to_have_text('Test Campus')
-    expect(page.get_by_role('heading', name='WSON', exact=True)).to_be_visible()
-    for destination in ('Campus', 'Nearby'):
-        page.get_by_role('tab', name=destination, exact=True).click()
-        expect(page.get_by_role('tab', name=destination, exact=True)).to_have_attribute('aria-selected', 'true')
-    page.get_by_role('tab', name='For You', exact=True).click()
-    expect(page.get_by_text(re.compile('^Long text wraps:')).first).to_be_visible()
-    for route in ('Home', 'Hotspot', 'Create', 'Explore', 'InboxTab'):
+    expect(page.get_by_test_id('feed-location')).to_have_count(0)
+    expect(page.get_by_role('heading', name='WSON.', exact=True)).to_be_visible()
+    expect(page.get_by_role('button', name='Chats', exact=True)).to_be_visible()
+    names = page.get_by_role('tab').evaluate_all('tabs => tabs.map(tab => tab.getAttribute("data-testid"))')
+    assert names == ['tab-Home', 'tab-Explore', 'tab-Create', 'tab-Hotspot', 'tab-Profile']
+    for route in ('Home', 'Explore', 'Create', 'Hotspot', 'Profile'):
         expect(page.get_by_test_id(f'tab-{route}')).to_have_text('')
     post_action_alignment()
     expect(page.get_by_role('button', name='Campus and local highlights', exact=True)).to_have_count(0)
@@ -143,11 +140,8 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     composer = page.get_by_placeholder("What’s on your mind?", exact=True)
     expect(composer).to_be_visible()
     expect(page.get_by_role('button', name='Post', exact=True)).to_be_disabled()
-    page.get_by_role('button', name='Project Idea', exact=True).click()
-    expect(page.get_by_placeholder('Pitch your idea…', exact=True)).to_be_visible()
-    page.get_by_role('button', name='Media', exact=True).click()
+    expect(page.get_by_role('button', name='Project Idea', exact=True)).to_have_count(0)
     expect(page.get_by_role('button', name='Choose photo', exact=True)).to_be_visible()
-    page.get_by_role('button', name='Thought', exact=True).click()
     composer.fill('A clear first post')
     expect(page.get_by_role('button', name='Post', exact=True)).to_be_enabled()
     page.set_viewport_size({'width': 320, 'height': 480})
@@ -158,7 +152,7 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     page.get_by_role('button', name='Post', exact=True).click()
     expect(page.get_by_role('button', name=re.compile('^Activity notifications'))).to_be_visible()
     assert any(row['content'] == 'A clear first post' for row in request('/posts/feed?mode=for_you&limit=30', recipient))
-    tab('Collab & Deals')
+    tab('Explore')
     page.set_viewport_size({'width': 320, 'height': 780})
     search = page.get_by_placeholder('Search WSON', exact=True)
     search.fill('sender')
@@ -167,6 +161,7 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     fits('Explore search')
     sender_row.click()
     expect(page.get_by_text('Message', exact=True)).to_be_visible()
+    expect(page.get_by_role('button', name='Block', exact=True)).to_be_visible()
     page.get_by_text('Follow', exact=True).click()
     expect(page.get_by_role('button', name='Following', exact=True)).to_be_visible()
     page.get_by_role('button', name='Following', exact=True).click()
@@ -197,14 +192,10 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     profile()
     expect(page.get_by_text('Edit Profile', exact=True)).to_be_visible()
     fits('Profile')
-    page.get_by_text('Grid', exact=True).click()
-    expect(page.get_by_test_id('profile-grid-item')).to_have_count(4)
-    tiles = page.get_by_test_id('profile-grid-item').all()
-    boxes = [tile.bounding_box() for tile in tiles[:3]]
-    assert max(box['y'] for box in boxes) - min(box['y'] for box in boxes) < 1.5
-    assert all(abs(box['width'] - box['height']) < 1.5 for box in boxes), 'profile grid is not square'
-    page.screenshot(path=str(artifacts / 'profile-grid-320.png'))
-    page.get_by_text('Text', exact=True).click()
+    expect(page.get_by_role('tab', name='Posts', exact=True)).to_be_visible()
+    page.get_by_role('tab', name='Saved Deals', exact=True).click()
+    expect(page.get_by_text('No passes yet', exact=True)).to_be_visible()
+    page.get_by_role('tab', name='Posts', exact=True).click()
     page.screenshot(path=str(artifacts / 'profile-320.png'))
     # Browser text stress is not an Android fontScale/IME claim. Native adaptive
     # column decisions at 200%/300% are covered separately by layout unit tests.
@@ -228,7 +219,6 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     page.get_by_role('radio', name='dark appearance' , exact=True).click()
     expect(page.get_by_role('radio', name='dark appearance', exact=True)).to_be_checked()
     page.screenshot(path=str(artifacts / 'settings-dark-320.png'))
-    back()
     back()
     tab('Home')
     expect(page.get_by_text(re.compile('^Long text wraps:')).first).to_be_visible()
@@ -261,36 +251,33 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     expect(video).to_have_js_property('muted', False)
     page.get_by_test_id('feed-photo-frame').last.evaluate("node => node.scrollIntoView({ block: 'start' })")
     expect(video).to_have_js_property('paused', True)
-    tab('Inbox & Profile')
+    page.get_by_role('button', name='Chats', exact=True).click()
     expect(page.get_by_text('UI regression message', exact=False).first).to_be_visible()
     fits('Inbox')
+    back()
     tab('Home')
     # Home is uncluttered; campus/local remains available from Explore.
     expect(page.get_by_role('button', name='Campus and local highlights', exact=True)).to_have_count(0)
-    tab('Collab & Deals')
-    page.get_by_role('button', name=re.compile('Campus & local')).click()
-    expect(page.get_by_placeholder('Search campus and local posts', exact=True)).to_be_visible()
-    fits('Community')
-    back()
+    tab('Explore')
+    page.get_by_placeholder('Search WSON').fill('A clear first post')
+    expect(page.get_by_text('A clear first post', exact=True).first).to_be_visible()
     tab('Hotspot')
     fits('Hotspot fallback/list')
     profile()
     page.get_by_text('Settings', exact=True).last.click()
     page.get_by_role('radio', name='light appearance', exact=True).click()
     back()
-    back()
     tab('Home')
     for width in [360, 412, 680]:
         page.set_viewport_size({'width': width, 'height': 820})
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Home {width}px overflow'
     page.set_viewport_size({'width': 320, 'height': 780})
-    print('PASS: 320px light/dark feed, reaction/save/comment, published composer post, search/profile, sent/persisted message, inbox, community and map fallback; 360/412/680px home.')
+    print('PASS: icon tabs, narrow light/dark feeds, post interactions, composer, search, profile wallet, direct messages, and Hotspot.')
 
 
 def run_account_checks(page):
     page.get_by_role('button', name='Go back', exact=True).last.click()
-    page.get_by_role('tab', name=re.compile('^Inbox & Profile')).click()
-    page.get_by_role('button', name='My profile', exact=True).click()
+    page.get_by_test_id('tab-Profile').click()
     page.get_by_text('Settings', exact=True).last.click()
     page.get_by_text('Log Out', exact=True).click()
     expect(page.get_by_role('textbox', name='Username or email', exact=True)).to_be_visible()
@@ -305,8 +292,7 @@ def run_account_checks(page):
     page.get_by_role('textbox', name='Username or email', exact=True).fill('business')
     page.get_by_placeholder('Password', exact=True).last.fill('BrowserTest123')
     page.get_by_role('button', name='Sign in', exact=True).click()
-    page.get_by_role('tab', name=re.compile('^Inbox & Profile')).click()
-    page.get_by_role('button', name='My profile', exact=True).click()
+    page.get_by_test_id('tab-Profile').click()
     expect(page.get_by_role('img', name='Account category: Food & Cafe', exact=True)).to_be_visible()
     expect(page.get_by_text('Business Account', exact=True)).to_have_count(0)
     print('PASS: logout, recovery navigation, free business signup UI and business-account login/profile.')
@@ -335,12 +321,12 @@ def run_squad_and_radar_checks(page, request, recipient, sender):
     history = request(f'/chat/squads/{project["id"]}/messages', sender)
     assert history['messages'][-1]['content'] == 'ready to map'
     page.get_by_role('button', name='Go back', exact=True).click()
-    page.get_by_test_id('tab-InboxTab').click()
+    page.get_by_role('button', name='Chats', exact=True).click()
     expect(page.get_by_role('button', name='Squad: Build a campus atlas')).to_be_visible()
-    page.get_by_role('button', name='My profile', exact=True).click()
+    page.get_by_role('button', name='Go back', exact=True).click()
+    page.get_by_test_id('tab-Profile').click()
     page.get_by_role('button', name='Student verification', exact=True).click()
     expect(page.get_by_placeholder('Search campus')).to_be_visible()
-    page.get_by_role('button', name='Go back', exact=True).click()
     page.get_by_role('button', name='Go back', exact=True).click()
     page.get_by_test_id('tab-Home').click()
     print('PASS: Radar sheet, collab role tags, squad join/send/inbox and student verification navigation.')

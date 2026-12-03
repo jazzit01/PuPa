@@ -15,7 +15,7 @@ export type FlashDeal = {
   id: number; title: string; discount_label: string; expires_at: string;
   status: string; claims_count: number; max_claims: number; redeemed_count?: number; is_boosted: boolean;
 };
-type Pass = { deal_id: number; title: string; discount_label: string; qr_token?: string; redeemed_at?: string; expires_at: string; expired?: boolean; pending?: boolean };
+export type Pass = { deal_id: number; title: string; discount_label: string; qr_token?: string; redeemed_at?: string; expires_at: string; expired?: boolean; pending?: boolean };
 
 async function locate() {
   const { granted } = await Location.requestForegroundPermissionsAsync();
@@ -39,7 +39,7 @@ export default function DealsScreen({ navigation, route }: any) {
   const merchant = Boolean(route.params?.merchant);
   const [deals, setDeals] = useState<FlashDeal[]>([]);
   const [wallet, setWallet] = useState<Pass[]>([]);
-  const [tab, setTab] = useState<'nearby' | 'wallet'>('nearby');
+  const [tab, setTab] = useState<'nearby' | 'wallet'>(route.params?.wallet ? 'wallet' : 'nearby');
   const [located, setLocated] = useState(false);
   const [locating, setLocating] = useState(false);
   const [launching, setLaunching] = useState(false);
@@ -162,18 +162,21 @@ export default function DealsScreen({ navigation, route }: any) {
       </View>)}
       {!merchant && tab === 'nearby' && located && !deals.length && <Text>no nearby deals</Text>}
       {tab === 'wallet' && !wallet.length && <Text>no passes yet</Text>}
-      {tab === 'wallet' && wallet.map(pass => {
-        const active = pass.qr_token && Date.parse(pass.expires_at) > Date.now();
-        return <View key={pass.deal_id} style={[styles.row, { borderColor: colors.line }]}>
-          <Text style={styles.title}>{pass.title}</Text>
-          <Text>{pass.discount_label}</Text>
-          {active ? <View accessible accessibilityLabel="Show this single-use QR pass at checkout" style={styles.qr}>
-            <QRCode value={pass.qr_token ?? ''} size={176} quietZone={12} />
-          </View> : <Text>{pass.pending ? 'claiming…' : pass.redeemed_at ? 'redeemed' : 'expired'}</Text>}
-        </View>;
-      })}
+      {tab === 'wallet' && wallet.map(pass => <DealPassCard key={pass.deal_id} pass={pass} />)}
     </ScrollView>
   </KeyboardScreen>;
+}
+
+export function DealPassCard({ pass }: { pass: Pass }) {
+  const { colors } = useTheme();
+  const active = pass.qr_token && Date.parse(pass.expires_at) > Date.now();
+  return <View style={[styles.row, { borderColor: colors.line, paddingHorizontal: space.gutter }]}>
+    <Text style={styles.title}>{pass.title}</Text>
+    <Text>{pass.discount_label}</Text>
+    {active ? <View accessible accessibilityLabel="Show this single-use QR pass at checkout" style={styles.qr}>
+      <QRCode value={pass.qr_token ?? ''} size={176} quietZone={12} />
+    </View> : <Text>{pass.pending ? 'claiming…' : pass.redeemed_at ? 'redeemed' : 'expired'}</Text>}
+  </View>;
 }
 
 const styles = StyleSheet.create({

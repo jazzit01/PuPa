@@ -119,9 +119,11 @@ def test_radar_distance_density_and_inactive_city_fallback(api):
                    for title, lat, valid in [('far offer', 18.55, 1), ('near offer', 18.522, 1), ('expired offer', 18.52, -1)])
     for auth, text, lat in [(alice, 'far', 18.55), (alice, 'closest', 18.521), (bob, 'neighbor', 18.522)]:
         assert client.post('/posts', headers=auth, json={'content': text, 'latitude': lat, 'longitude': 73.855}).status_code == 200
+    assert client.post('/posts', headers=bob, json={'content': 'Unpinned vibe'}).status_code == 200
     assert client.get('/hotspots/radar?lat=18.52', headers=alice).status_code == 422
     data = client.get('/hotspots/radar?lat=18.52&lng=73.855&radius_km=5', headers=alice).json()
-    assert [post['content'] for post in data['posts']] == ['closest', 'neighbor', 'far']
+    assert [post['content'] for post in data['posts']] == ['closest', 'neighbor', 'far', 'Unpinned vibe']
+    assert data['posts'][-1]['distance_km'] is None
     assert [item['title'] for item in data['deals']] == ['near offer', 'far offer']
     assert data['active_count'] == 2
     assert [item['active_count'] for item in data['clusters']] == [2]

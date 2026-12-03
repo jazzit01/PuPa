@@ -115,24 +115,6 @@ export default function HotspotAreaScreen() {
     ]);
   };
 
-  const handleOptions = (post: any) => {
-    const isOwner = String(userData?.user_id) === String(post.owner?.id);
-    if (isOwner) {
-      Alert.alert('Options', '', [
-        { text: 'Delete', style: 'destructive', onPress: () => handleDelete(post.id) },
-        { text: 'Save', onPress: () => actions.save(post) },
-        { text: 'Cancel', style: 'cancel' },
-      ]);
-      return;
-    }
-
-    Alert.alert('Options', '', [
-      { text: 'Save', onPress: () => actions.save(post) },
-      { text: 'Report', onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  };
-
   const handleShare = async (content: string) => {
     try {
       await Share.share({ message: `Check this out: ${content}` });
@@ -154,7 +136,6 @@ export default function HotspotAreaScreen() {
         username={post.owner.username}
         ownerImage={post.owner.profile_image_url}
         ownerId={post.owner.id} userType={post.owner.user_type}
-        collegeName={post.owner.college_name}
         isVerified={!!post.owner.is_verified_partner}
         time={timeAgo(post.created_at)}
         content={post.content}
@@ -167,12 +148,11 @@ export default function HotspotAreaScreen() {
         isSaved={post.is_saved}
         videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
         imageUrl={post.image_url ? `${API_URL}${post.image_url}` : undefined}
-        locationName={post.location_name}
         onUserPress={() => {
           // @ts-ignore
           navigation.navigate('UserProfile', { userId: post.owner.id });
         }}
-        onOptions={() => handleOptions(post)}
+        onDelete={() => void handleDelete(post.id)}
         onPraise={() => actions.react(post, post.is_liked ? null : 'like')}
         onComment={() => {
           // @ts-ignore

@@ -237,7 +237,7 @@ async def global_discovery_search(query: str, db: Session = Depends(get_db), cur
     from models import CatalogItem, CommunityEntry
     from routers.community import entries_query
     term = query.strip()
-    empty = {"people": [], "topics": [], "colleges": [], "businesses": [], "places": [], "campus_colleges": [], "opportunities": []}
+    empty = {"people": [], "topics": [], "colleges": [], "businesses": [], "places": [], "campus_colleges": [], "opportunities": [], "posts": []}
     if len(term) < 2: return empty
     if len(term) > 100: raise HTTPException(422, 'Search must be at most 100 characters')
     public_college = ~exists(select(UserSettings.user_id).where(UserSettings.user_id == User.id, UserSettings.show_college_public == False))
@@ -252,7 +252,11 @@ async def global_discovery_search(query: str, db: Session = Depends(get_db), cur
     opportunities = entries_query(db, current_user).filter(CommunityEntry.kind == 'opportunity', CommunityEntry.status == 'open',
         or_(CommunityEntry.expires_at == None, CommunityEntry.expires_at > datetime.utcnow()),
         or_(CommunityEntry.title.ilike(f'%{term}%'), CommunityEntry.body.ilike(f'%{term}%'))).order_by(CommunityEntry.id.desc()).limit(8).all()
+    posts = visible_posts(db, current_user).with_entities(Post.id, Post.content).filter(
+        Post.content.icontains(term, autoescape=True)
+    ).order_by(Post.id.desc()).limit(12).all()
     return {
+        "posts": [{"id": row.id, "content": row.content} for row in posts],
         "people": [{"id": u.id, "username": u.username, "full_name": u.full_name, "college_name": u.public_college_name, "profile_image_url": u.profile_image_url} for u in people],
         "businesses": [{"id": u.id, "username": u.username, "full_name": u.full_name, "profile_image_url": u.profile_image_url, "partner_details": u.partner_details, "is_verified_partner": u.is_verified_partner, "selected_plan": u.selected_plan} for u in businesses],
         "colleges": [{"name": name, "student_count": count} for name, count in colleges],

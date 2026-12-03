@@ -1,3 +1,6 @@
+import BrandHeader from '../components/BrandHeader';
+import { DealPassCard, type Pass } from './DealsScreen';
+import { useToast } from '../context/ToastContext';
 import { recordView } from '../utils/activity';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { stackProfileStats, profileStatColumns, compactCount, layout } from '../design/tokens';
@@ -10,7 +13,7 @@ import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
 import Image from '../components/MediaImage';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, useWindowDimensions, FlatList, Modal, Platform, RefreshControl, Share, StyleSheet, TouchableWithoutFeedback, View } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import {
@@ -19,7 +22,7 @@ import {
   Bookmark,
   Globe,
   GraduationCap,
-  Grid,
+  Ticket,
   Lock,
   Settings,
   Sparkles,
@@ -30,7 +33,7 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
 
-type ProfileTab = 'grid' | 'text' | 'saved';
+type ProfileTab = 'posts' | 'wallet' | 'saved';
 
 function getInitials(name?: string, username?: string) {
   const source = (name || username || 'P').trim();
@@ -57,7 +60,9 @@ export default function ProfileScreen({ route }: any) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [savedPosts, setSavedPosts] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<ProfileTab>('text');
+  const [passes, setPasses] = useState<Pass[]>([]);
+  const [activeTab, setActiveTab] = useState<ProfileTab>('posts');
+  const toast = useToast();
   const [menuVisible, setMenuVisible] = useState(false);
 
   const fetchProfile = useCallback(async () => {
@@ -70,12 +75,13 @@ export default function ProfileScreen({ route }: any) {
       if (!isMe && response.data.user_type === 'partner' && response.data.can_view_full_profile) recordView(userToken, 'business');
       setLoadError(false);
     } catch (error) {
+      if (axios.isAxiosError(error) && [403, 404].includes(error.response?.status ?? 0)) setProfile(null);
       setLoadError(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [isMe, navigation, targetUserId, userToken]);
+  }, [isMe, targetUserId, userToken]);
 
   const fetchSavedPosts = useCallback(async () => {
     if (!isMe) return;
@@ -89,34 +95,30 @@ export default function ProfileScreen({ route }: any) {
     }
   }, [isMe, userToken]);
 
-  useFocusEffect(
-    useCallback(() => {
-      setLoading(true);
-      fetchProfile();
-      if (isMe && activeTab === 'saved') {
-        fetchSavedPosts();
-      }
-    }, [activeTab, fetchProfile, fetchSavedPosts, isMe])
-  );
+  const fetchWallet = useCallback(async () => {
+    try {
+      const { data } = await axios.get<Pass[]>(`${API_URL}/deals/wallet`, { headers: { Authorization: `Bearer ${userToken}` } });
+      setPasses(data);
+    } catch { toast('wallet unavailable'); }
+  }, [toast, userToken]);
 
-  useEffect(() => {
-    if (isMe && activeTab === 'saved') {
-      fetchSavedPosts();
-    }
-  }, [activeTab, fetchSavedPosts, isMe]);
-
-  useEffect(() => {
-    if (!isMe && activeTab === 'saved') {
-      setActiveTab('grid');
-    }
-  }, [activeTab, isMe]);
+  useFocusEffect(useCallback(() => {
+    void fetchProfile();
+  }, [fetchProfile]));
+  useFocusEffect(useCallback(() => {
+    if (!isMe) return;
+    if (activeTab === 'saved') void fetchSavedPosts();
+    if (activeTab !== 'wallet') return;
+    void fetchWallet();
+    const timer = setInterval(fetchWallet, 10000);
+    return () => clearInterval(timer);
+  }, [activeTab, fetchSavedPosts, fetchWallet, isMe]));
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchProfile();
-    if (isMe && activeTab === 'saved') {
-      fetchSavedPosts();
-    }
+    void fetchProfile();
+    if (isMe && activeTab === 'saved') void fetchSavedPosts();
+    if (isMe && activeTab === 'wallet') void fetchWallet();
   };
 
   const handleLogout = () => {
@@ -146,15 +148,8 @@ export default function ProfileScreen({ route }: any) {
   };
 
   const profilePosts = profile?.posts || [];
-  const imagePosts = useMemo(() => profilePosts.filter((post: any) => (!!post.image_url || !!post.video_url)), [profilePosts]);
-  const textPosts = useMemo(() => profilePosts.filter((post: any) => (!post.image_url && !post.video_url)), [profilePosts]);
   const canViewFullProfile = isMe || profile?.can_view_full_profile !== false;
-
-  const activeData = useMemo(() => {
-    if (activeTab === 'saved') return savedPosts;
-    if (activeTab === 'text') return textPosts;
-    return imagePosts;
-  }, [activeTab, imagePosts, savedPosts, textPosts]);
+  const activeData = activeTab === 'saved' ? savedPosts : activeTab === 'wallet' ? passes : profilePosts;
 
   const menuOptions = isMe
     ? [
@@ -193,23 +188,17 @@ export default function ProfileScreen({ route }: any) {
 
   const renderTabs = () => {
     const tabs: { key: ProfileTab; icon: React.ReactNode; label: string }[] = [
-      { key: 'grid', icon: <Grid size={sizes.icon} color={activeTab === 'grid' ? colors.text : colors.muted} />, label: 'Grid' },
-      { key: 'text', icon: <AlignLeft size={sizes.icon} color={activeTab === 'text' ? colors.text : colors.muted} />, label: 'Text' },
+      { key: 'posts', icon: <AlignLeft size={sizes.icon} color={colors.link} />, label: 'Posts' },
     ];
-
-    if (isMe) {
-      tabs.push({
-        key: 'saved',
-        icon: <Bookmark size={sizes.icon} color={activeTab === 'saved' ? colors.text : colors.muted} />,
-        label: 'Saved',
-      });
-    }
+    if (isMe) tabs.push({ key: 'wallet', icon: <Ticket size={sizes.icon} color={colors.link} />, label: 'Saved Deals' });
+    if (activeTab === 'saved') tabs.push({ key: 'saved', icon: <Bookmark size={sizes.icon} color={colors.link} />, label: 'Saved Posts' });
 
     return (
       <View style={styles.tabRow}>
         {tabs.map((tab) => (
           <TouchableOpacity
             key={tab.key}
+            accessibilityRole="tab" accessibilityState={{ selected: activeTab === tab.key }}
             style={[styles.tabItem, activeTab === tab.key && styles.activeTabItem, fontScale > 1.4 && { flexDirection: 'column', gap: space.xs, paddingVertical: space.sm }]}
             onPress={() => setActiveTab(tab.key)}
           >
@@ -291,7 +280,10 @@ export default function ProfileScreen({ route }: any) {
 
         <View style={styles.identityRow}>
           <Text style={styles.fullName}>{profile?.full_name}</Text>
-          {(profile?.is_verified_partner) && <View accessible accessibilityRole="image" accessibilityLabel="Verified account"><BadgeCheck size={sizes.metadata} color={colors.accent} strokeWidth={2.4} /></View>}
+          {(profile?.student_verified || profile?.is_verified_partner) && <View accessible accessibilityRole="image"
+            accessibilityLabel={profile.student_verified ? 'Verified student' : 'Verified account'}>
+            <BadgeCheck size={sizes.metadata} color={colors.link} strokeWidth={2.4} />
+          </View>}
         </View>
 
         <Text style={styles.bioText}>{profile?.bio || ''}</Text>
@@ -366,6 +358,9 @@ export default function ProfileScreen({ route }: any) {
             >
               <Text style={styles.secondaryActionText}>{profile?.can_message === false ? 'Messages Closed' : 'Message'}</Text>
             </TouchableOpacity>
+            <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('Safety', {
+              blockOnly: true, target: { type: 'user', id: Number(targetUserId), label: `@${profile.username}` },
+            })}><Text style={{ color: colors.danger, fontWeight: '700' }}>Block</Text></TouchableOpacity>
           </>
         )}
       </View>
@@ -385,7 +380,8 @@ export default function ProfileScreen({ route }: any) {
   );
 
   const renderItem = ({ item }: { item: any }) => {
-    if (activeTab === 'grid' || activeTab === 'saved') {
+    if (activeTab === 'wallet') return <DealPassCard pass={item} />;
+    if (activeTab === 'saved') {
       return (
         <TouchableOpacity
           style={styles.gridItem} testID="profile-grid-item" accessibilityLabel={item.video_url ? 'Open video post' : item.image_url ? 'Open photo post' : `Open post: ${item.content || ''}`}
@@ -393,7 +389,7 @@ export default function ProfileScreen({ route }: any) {
           onPress={() => navigation.navigate('PostDetails', { post: item })}
         >
           {item.image_url || item.video_url ? (
-            item.video_url ? <View style={[styles.gridImage, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised }]}><Text style={{ color: colors.link }}>▶ 8s video</Text></View> : <Image source={{ uri: `${API_URL}${item.image_url}` }} style={styles.gridImage} />
+            item.video_url ? <View style={[styles.gridImage, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised }]}><Text style={{ color: colors.link }}>▶ video</Text></View> : <Image source={{ uri: `${API_URL}${item.image_url}` }} style={styles.gridImage} />
           ) : (
             <View style={styles.gridFallback}>
               <Text numberOfLines={Math.min(3, Math.max(1, Math.floor((profileWidth / 3 - space.lg) / (typography.caption.lineHeight * fontScale))))} style={styles.gridFallbackText}>{item.content?.slice(0, 36) || 'Post'}</Text>
@@ -410,14 +406,16 @@ export default function ProfileScreen({ route }: any) {
         onPress={() => navigation.navigate('PostDetails', { post: item })}
       >
         <Text style={styles.textCardContent} numberOfLines={4}>
-          {item.content}
+          {item.content || (item.video_url ? 'Video' : 'Photo')}
         </Text>
         <Text style={styles.textCardDate}>{new Date(item.created_at).toLocaleDateString()}</Text>
       </TouchableOpacity>
     );
   };
 
-  if (loadError && !profile) return <SafeAreaView><StateView title="Could not load this profile" message="Check your connection and try again." retry={() => { setLoading(true); fetchProfile(); }} /></SafeAreaView>;
+  if (loadError && !profile) return <SafeAreaView>
+    {route?.name === 'Profile' ? <BrandHeader /> : <IconButton label="Go back" icon="arrow-back" onPress={navigation.goBack} />}
+    <StateView title="Could not load this profile" message="Check your connection and try again." retry={() => { setLoading(true); fetchProfile(); }} /></SafeAreaView>;
 
   if (loading) {
     return (
@@ -431,10 +429,11 @@ export default function ProfileScreen({ route }: any) {
 
   return (
     <SafeAreaView testID="profile-screen" style={styles.container}>
+      {route?.name === 'Profile' && <BrandHeader />}
       <FlatList
         data={canViewFullProfile ? activeData : []}
-        keyExtractor={(item) => `${activeTab}-${item.id}`}
-        numColumns={activeTab === 'text' ? 1 : 3}
+        keyExtractor={(item) => `${activeTab}-${activeTab === 'wallet' ? item.deal_id : item.id}`}
+        numColumns={activeTab === 'saved' ? 3 : 1}
         key={activeTab}
         renderItem={renderItem}
         ListHeaderComponent={ListHeader}
@@ -444,20 +443,7 @@ export default function ProfileScreen({ route }: any) {
           canViewFullProfile ? (
             <View style={styles.emptyState}>
               <Sparkles size={sizes.icon} color={colors.muted} />
-              <Text style={styles.emptyTitle}>
-                {activeTab === 'saved'
-                  ? 'Nothing saved yet.'
-                  : activeTab === 'text'
-                    ? 'No text drops yet.'
-                    : 'No image posts yet.'}
-              </Text>
-              <Text style={styles.emptyText}>
-                {activeTab === 'saved'
-                  ? 'Save posts to build a private moodboard of what hits.'
-                  : activeTab === 'text'
-                    ? 'Short thoughts, sharp takes, and updates will land here.'
-                    : 'When visual posts go live, the grid starts filling up.'}
-              </Text>
+              <Text style={styles.emptyTitle}>{activeTab === 'wallet' ? 'No passes yet' : activeTab === 'saved' ? 'Nothing saved yet' : 'No posts yet'}</Text>
             </View>
           ) : (
             <View />

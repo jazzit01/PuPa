@@ -1,4 +1,3 @@
-import BrandHeader from '../components/BrandHeader';
 import { sizes, space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
@@ -14,12 +13,11 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import { timeAgo } from '../utils/timeAgo';
 
-export default function InboxScreen({ navigation, route }: any) {
+export default function InboxScreen({ navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
 
   const { userToken, userData } = useAuth();
-  const isTab = route.name === 'InboxTab';
 
   const [squads, setSquads] = useState<{id: number; title: string}[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
@@ -157,17 +155,11 @@ export default function InboxScreen({ navigation, route }: any) {
 
   return (
     <SafeAreaView style={styles.container}>
-      {isTab && <BrandHeader />}
       <View style={styles.header}>
-        {!isTab && <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton} accessibilityLabel="Go back">
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
-        </TouchableOpacity>}
+        </TouchableOpacity>
         <Text accessibilityRole="header" style={styles.headerTitle}>Messages</Text>
-        {isTab && <View style={{ flexDirection: 'row', marginLeft: 'auto' }}>
-          <TouchableOpacity accessibilityLabel="My profile" style={styles.iconButton} onPress={() => navigation.navigate('UserProfile')}>
-            <Ionicons name="person-outline" size={sizes.icon} color={colors.text} />
-          </TouchableOpacity>
-        </View>}
         <TouchableOpacity
           accessibilityLabel="Start a conversation" style={styles.iconButton}
           onPress={() => navigation.navigate('HomeTabs', { screen: 'Explore' })}

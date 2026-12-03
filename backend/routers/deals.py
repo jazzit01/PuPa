@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 import config
 from database import get_db
-from models import City, Deal, DealClaim, User
+from models import City, Deal, DealClaim, Notification, User
 from routers.auth import get_current_user
 from services.geo import EARTH_RADIUS_KM, distance_fraction, within_km
 from services.policy import blocked_clause
@@ -160,8 +160,10 @@ def claim(deal_id: int, location: Coordinates, db: Session = Depends(get_db), us
         if existing:
             return pass_data(existing, db.get(Deal, deal_id))
         raise HTTPException(409, 'Deal unavailable or outside range')
+    business_id = db.query(Deal.business_id).filter_by(id=deal_id).scalar()
     row = DealClaim(deal_id=deal_id, user_id=user.id, qr_token=make_qr_token())
     db.add(row)
+    db.add(Notification(type='deal_claimed', receiver_id=business_id, sender_id=user.id))
     try:
         db.commit()
     except IntegrityError:
@@ -189,5 +191,6 @@ def redeem(payload: RedeemInput, db: Session = Depends(get_db), user: User = Dep
     ).values(redeemed_at=now))
     if not result.rowcount:
         raise HTTPException(409, 'Pass used or expired')
+    db.add(Notification(type='deal_redeemed', receiver_id=claim_row.user_id, sender_id=user.id))
     db.commit()
     return {'status': 'redeemed', 'title': deal.title, 'redeemed_at': now}

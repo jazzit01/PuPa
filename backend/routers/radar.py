@@ -69,6 +69,11 @@ def radar(lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Qu
         clusters = [{'id': f'{int(a)}:{int(b)}', 'lat': (a + .5) / 100, 'lng': (b + .5) / 100,
                      'active_count': count} for a, b, count in groups]
         rows = distance_sorted(local_posts, Post).limit(20).all()
+        if len(rows) < 20:
+            # Free-form posts have city context without requiring a shared location.
+            rows.extend(posts.filter(Post.city_id == city.id,
+                or_(Post.latitude.is_(None), Post.longitude.is_(None))
+            ).order_by(Post.id.desc()).limit(20 - len(rows)).all())
         deals = distance_sorted(within(offers, CommunityEntry), CommunityEntry).limit(12).all()
         flash_deals = [{**pack_deal(deal), 'distance_km': distance(deal),
                         'latitude': deal.latitude, 'longitude': deal.longitude}
@@ -81,7 +86,7 @@ def radar(lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Qu
         'clusters': clusters,
         'flash_deals': flash_deals,
         'posts': [{'id': row.id, 'content': row.content, 'category': row.category,
-                   'area': row.location_name, 'distance_km': None if expanding else distance(row)} for row in rows],
+                   'area': row.location_name, 'distance_km': None if expanding or row.latitude is None or row.longitude is None else distance(row)} for row in rows],
         'deals': [{'id': row.id, 'title': row.title, 'expires_at': row.expires_at,
                    'distance_km': None if expanding else distance(row)} for row in deals],
     }

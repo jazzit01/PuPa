@@ -18,6 +18,9 @@ export default function SafetyScreen({ route, navigation }: any) {
 
   const { userToken } = useAuth();
   const target = route.params?.target as { type: 'user' | 'post' | 'entry'; id: number; label: string } | undefined;
+  const blockOnly = route.params?.blockOnly === true && target?.type === 'user';
+  const [status, setStatus] = useState('');
+  const [confirmBlock, setConfirmBlock] = useState(!!blockOnly);
   const [reason, setReason] = useState('');
   const [requests, setRequests] = useState<Person[]>([]);
   const [blocked, setBlocked] = useState<Person[]>([]);
@@ -37,8 +40,8 @@ export default function SafetyScreen({ route, navigation }: any) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const perform = async (operation: () => Promise<unknown>, message?: string) => {
     if (busy) return; setBusy(true);
-    try { await operation(); await load(); if (message) Alert.alert('Safety', message); }
-    catch (error: any) { Alert.alert('Safety', typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Could not save your change.'); }
+    try { setStatus(''); await operation(); await load(); if (message) setStatus(message); }
+    catch (error: any) { setStatus(typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Could not save your change.'); }
     finally { setBusy(false); }
   };
   const report = () => {
@@ -51,11 +54,19 @@ export default function SafetyScreen({ route, navigation }: any) {
   return <KeyboardScreen><ScrollView style={styles.container} contentContainerStyle={{ padding: space.lg, paddingTop: space.gutter }} keyboardShouldPersistTaps="handled">
     <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button"><Text style={styles.link}>Back</Text></TouchableOpacity>
     <Text style={styles.title}>Your space, your boundaries.</Text>
-    {target && <View style={styles.card}><Text style={styles.heading}>Report {target.label}</Text>
-      <TextInput accessibilityLabel="Report reason" placeholder="Describe what happened" multiline maxLength={1000} value={reason} onChangeText={setReason} style={styles.input} />
-      <TouchableOpacity disabled={busy} style={styles.button} onPress={report}><Text style={styles.buttonText}>Submit report</Text></TouchableOpacity>
-      {target.type === 'user' && <TouchableOpacity disabled={busy} onPress={() => Alert.alert('Block account?', 'This removes follows and prevents messages and content access in both directions.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Block', style: 'destructive', onPress: () => perform(() => axios.put(`${API_URL}/safety/blocks/${target.id}`, {}, options), 'Account blocked. You can unblock it below.') }])}><Text style={styles.danger}>Block this account</Text></TouchableOpacity>}
+    {target && <View style={styles.card}>
+      <Text style={styles.heading}>{blockOnly ? 'Block' : 'Report'} {target.label}</Text>
+      {!blockOnly && <>
+        <TextInput accessibilityLabel="Report reason" placeholder="Describe what happened" multiline maxLength={1000} value={reason} onChangeText={setReason} style={styles.input} />
+        <TouchableOpacity disabled={busy || reason.trim().length < 3} style={styles.button} onPress={report}><Text style={styles.buttonText}>Submit report</Text></TouchableOpacity>
+      </>}
+      {target.type === 'user' && !blocked.some(person => person.id === target.id) &&
+        <TouchableOpacity disabled={busy} onPress={() => {
+          if (!confirmBlock) { setConfirmBlock(true); return; }
+          void perform(() => axios.put(`${API_URL}/safety/blocks/${target.id}`, {}, options), 'Account blocked.');
+        }}><Text style={styles.danger}>{confirmBlock ? 'Confirm block' : 'Block this account'}</Text></TouchableOpacity>}
     </View>}
+    {!!status && <Text accessibilityLiveRegion="polite">{status}</Text>}
     {(busy || loading) && <ActivityIndicator color={colors.accent} />}
     <Text style={styles.heading}>Follow requests</Text><Text style={styles.help}>Private posts stay hidden until you approve a request.</Text>
     {!requests.length && <Text style={styles.help}>No pending follow requests.</Text>}

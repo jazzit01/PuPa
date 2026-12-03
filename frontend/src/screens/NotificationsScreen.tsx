@@ -14,7 +14,7 @@ import { useUnread } from '../context/UnreadContext';
 import { API_URL } from '../config';
 import { timeAgo } from '../utils/timeAgo';
 
-type ActivityFilter = 'all' | 'unread' | 'likes' | 'comments' | 'follows';
+type ActivityFilter = 'all' | 'unread' | 'likes' | 'comments' | 'follows' | 'deals';
 
 type ActivityItem =
   | { rowType: 'section'; id: string; label: string }
@@ -106,6 +106,10 @@ export default function NotificationsScreen({ navigation }: any) {
     }
 
     if (currentToken.current !== userToken) return;
+    if (item.type === 'deal_claimed' || item.type === 'deal_redeemed') {
+      navigation.navigate('Deals', item.type === 'deal_claimed' ? { merchant: true } : { wallet: true });
+      return;
+    }
     if (item.type === 'follow_request') { navigation.navigate('Safety'); return; }
     if (item.entry_id) { navigation.navigate('CommunityDetail', { entryId: item.entry_id }); return; }
     if (item.post_id) {
@@ -139,6 +143,7 @@ export default function NotificationsScreen({ navigation }: any) {
       if (filter === 'unread') return !item.is_read;
       if (filter === 'likes') return item.type === 'like';
       if (filter === 'comments') return ['comment', 'community_reply'].includes(item.type);
+      if (filter === 'deals') return ['deal_claimed', 'deal_redeemed'].includes(item.type);
       if (filter === 'follows') return ['follow', 'follow_request'].includes(item.type);
       return true;
     });
@@ -164,6 +169,7 @@ export default function NotificationsScreen({ navigation }: any) {
   );
 
   const getAccent = (type: string) => {
+    if (type === 'deal_claimed' || type === 'deal_redeemed') return { bg: colors.raised, icon: 'ticket', color: colors.link };
     if (type === 'like') return { bg: colors.raised, icon: 'heart', color: colors.reaction };
     if (type === 'comment' || type === 'community_reply') return { bg: colors.raised, icon: 'chatbubble', color: colors.link };
     if (type === 'follow' || type === 'follow_request') return { bg: colors.raised, icon: 'person-add', color: colors.link };
@@ -171,6 +177,8 @@ export default function NotificationsScreen({ navigation }: any) {
   };
 
   const getMessage = (item: any) => {
+    if (item.type === 'deal_claimed') return 'claimed your deal';
+    if (item.type === 'deal_redeemed') return 'redeemed your pass';
     if (item.type === 'community_reply') return 'replied to your campus post';
     if (item.type === 'follow_request') return 'requested to follow you';
     if (item.type === 'like') return 'liked your post';
@@ -251,6 +259,7 @@ export default function NotificationsScreen({ navigation }: any) {
                 { key: 'likes', label: 'Likes' },
                 { key: 'comments', label: 'Comments' },
                 { key: 'follows', label: 'Follows' },
+                { key: 'deals', label: 'Deals' },
               ].map((chip) => (
                 <TouchableOpacity
                   key={chip.key}

@@ -208,3 +208,17 @@ def test_reply_counts_do_not_reveal_blocked_or_suspended_participants(api):
     assert client.put('/safety/blocks/2', headers=alice).status_code == 200
     assert client.get(f'/community/entries/{eid}', headers=alice).json()['reply_count'] == 0
     assert client.get(f'/community/entries/{eid}/replies', headers=alice).json() == []
+
+
+def test_discovery_search_returns_visible_matching_posts_only(api):
+    from test_security_foundation import pair
+
+    client, _, alice, bob = pair(api)
+    public = client.post('/posts', headers=alice, json={'content': 'Build the WSON atlas #mapping'}).json()
+    query = '/users/discovery/search/atlas'
+    assert client.get(query, headers=bob).json()['posts'] == [
+        {'id': public['id'], 'content': public['content']},
+    ]
+    assert client.get('/users/discovery/search/%23mapping', headers=bob).json()['topics'][0]['name'] == '#mapping'
+    client.put('/safety/blocks/1', headers=bob)
+    assert client.get(query, headers=bob).json()['posts'] == []

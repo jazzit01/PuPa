@@ -68,6 +68,14 @@ def test_radius_and_single_use_qr(api):
     else:
         statuses = [redeem(0), redeem(1)]
     assert sorted(statuses) == [200, 409]
+    claim_activity = client.get('/notifications/', headers=business).json()
+    assert [item['type'] for item in claim_activity] == ['deal_claimed']
+    redeemed_activity = client.get('/notifications/', headers=student).json()
+    assert [item['type'] for item in redeemed_activity] == ['deal_redeemed']
+    notification_id = redeemed_activity[0]['id']
+    assert client.post(f'/notifications/{notification_id}/read', headers=other).status_code == 404
+    assert client.post(f'/notifications/{notification_id}/read', headers=student).status_code == 200
+    assert client.get('/notifications/unread_count', headers=student).json() == {'count': 0}
     assert client.get('/deals/wallet', headers=student).json()[0]['qr_token'] is None
     assert next(row for row in client.get('/deals/mine', headers=business).json() if row['id'] == near['id'])['redeemed_count'] == 1
     with factory.begin() as db:

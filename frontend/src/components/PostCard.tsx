@@ -27,7 +27,6 @@ interface PostCardProps {
   ownerId?: number;
   ownerImage?: string | null;
   userType?: string | null;
-  collegeName?: string | null;
   isVerified?: boolean;
   time: string;
   content?: string;
@@ -40,15 +39,13 @@ interface PostCardProps {
   onReact?: (reaction: string | null) => void | Promise<void>;
   imageUrl?: string;
   videoUrl?: string;
-  locationName?: string;
-  distance?: string;
   originalPost?: any;
   onUserPress?: () => void;
   onPraise: () => void;
   onComment: () => void;
   onShoutout: () => void;
   onShare: () => void;
-  onOptions: () => void;
+  onDelete: () => void;
   onSave?: () => void;
 }
 
@@ -87,18 +84,19 @@ export default function PostCard(props: PostCardProps) {
       Animated.timing(burst, { toValue: 2, duration: 230, useNativeDriver: true }),
     ]).start();
   };
-  const [menu, setMenu] = useState<'more' | 'reactions' | null>(null);
+  const [menu, setMenu] = useState<'more' | 'reactions' | 'delete' | null>(null);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { userData } = useAuth();
   const squad = useJoinSquad(props.category === 'collab' ? props.postId : undefined);
-  const canMessage = props.ownerId && String(props.ownerId) !== String(userData?.user_id);
+  const isOwner = !!props.ownerId && String(props.ownerId) === String(userData?.user_id);
+  const canMessage = !!props.ownerId && !isOwner;
   const columns = actionColumns(cardWidth, fontScale, canMessage ? 4 : 3);
   const activity = props.originalPost ? 'shoutout' : props.category === 'collab' ? 'collab' : props.videoUrl ? 'clip' : props.imageUrl ? 'photo'
     : /\b(collab|collaboration)\b/i.test(props.content || '') ? 'collab'
     : /\b(idea|project)\b/i.test(props.content || '') ? 'idea' : 'vibe';
   const glyph: Record<string, string> = { idea: "💡", collab: "🚀", vibe: "🔥", photo: "📷", clip: "▶", shoutout: "↗" };
-  const metadata = [`${glyph[activity]} ${activity}`, props.campusOnly ? 'campus only' : null, props.distance || props.collegeName || props.locationName, props.time.replace(/ ago$/, '').replace('Just now', 'now')].filter(Boolean).join(' · ');
+  const metadata = [`${glyph[activity]} ${activity}`, props.time.replace(/ ago$/, '').replace('Just now', 'now')].filter(Boolean).join(' · ');
   const original = props.originalPost;
   const run = (action: () => void) => { setMenu(null); action(); };
 
@@ -153,14 +151,17 @@ export default function PostCard(props: PostCardProps) {
           : <Flame size={sizes.iconSmall} color={props.isLiked ? colors.reaction : colors.muted} fill={props.isLiked ? colors.reaction : 'none'} />} />
       <PostAction columns={columns} label="Reply" count={props.comments} onPress={props.onComment} icon={<MessageCircle size={sizes.iconSmall} color={colors.muted} />} />
       <PostAction columns={columns} label="Shoutout" count={props.shoutouts} onPress={props.onShoutout} icon={<Repeat2 size={sizes.iconSmall} color={colors.muted} />} />
-      {canMessage ? <PostAction columns={columns} label={`Collab with @${props.username}`} onPress={() => navigation.navigate('Chat', { otherUserId: props.ownerId, otherUsername: props.username })} icon={<Send size={sizes.iconSmall} color={colors.muted} />} /> : null}
+      {canMessage ? <PostAction columns={columns} label={`Message @${props.username}`} onPress={() => navigation.navigate('Chat', { otherUserId: props.ownerId, otherUsername: props.username })} icon={<Send size={sizes.iconSmall} color={colors.muted} />} /> : null}
     </View>
 
     <Modal transparent visible={menu !== null} animationType="fade" onRequestClose={() => setMenu(null)}>
       <View style={[styles.overlay, { paddingTop: insets.top + space.gutter, paddingBottom: insets.bottom + space.gutter }]}>
         <TouchableOpacity accessibilityLabel="Dismiss post options" style={StyleSheet.absoluteFillObject} onPress={() => setMenu(null)} />
         <ScrollView accessibilityViewIsModal keyboardShouldPersistTaps="handled" style={[styles.sheet, { maxHeight: height - insets.top - insets.bottom - space.xl }]}>
-          {menu === 'reactions' ? <>
+          {menu === 'delete' ? <>
+            <Text style={[typography.label, { textAlign: 'center' }]}>Delete this post?</Text>
+            <TouchableOpacity style={styles.option} onPress={() => run(props.onDelete)}><Text style={{ color: colors.danger }}>Confirm delete</Text></TouchableOpacity>
+          </> : menu === 'reactions' ? <>
             <View style={styles.reactions}>{Object.entries(reactions).map(([key, emoji]) =>
               <TouchableOpacity key={key} accessibilityLabel={key} accessibilityState={{ selected: key === props.myReaction }} onPress={() => run(() => props.onReact?.(key))} style={styles.option}>
                 <Text style={typography.brand}>{emoji}</Text>
@@ -170,7 +171,13 @@ export default function PostCard(props: PostCardProps) {
             {props.onSave && <TouchableOpacity style={styles.option} onPress={() => run(() => props.onSave?.())}><Text>{props.isSaved ? 'unsave' : 'save'}</Text></TouchableOpacity>}
             {props.onReact && <TouchableOpacity style={styles.option} onPress={() => setMenu('reactions')}><Text>choose vibe</Text></TouchableOpacity>}
             <TouchableOpacity style={styles.option} onPress={() => run(props.onShare)}><Text>share</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.option} onPress={() => run(props.onOptions)}><Text>more options</Text></TouchableOpacity>
+            {isOwner && <TouchableOpacity style={styles.option} onPress={() => setMenu('delete')}><Text style={{ color: colors.danger }}>Delete</Text></TouchableOpacity>}
+            {!isOwner && !!props.postId && <TouchableOpacity style={styles.option} onPress={() => run(() => navigation.navigate('Safety', {
+              target: { type: 'post', id: props.postId, label: 'post' },
+            }))}><Text>Report</Text></TouchableOpacity>}
+            {canMessage && <TouchableOpacity style={styles.option} onPress={() => run(() => navigation.navigate('Safety', {
+              blockOnly: true, target: { type: 'user', id: props.ownerId, label: `@${props.username}` },
+            }))}><Text style={{ color: colors.danger }}>Block author</Text></TouchableOpacity>}
           </>}
           <TouchableOpacity style={styles.option} onPress={() => setMenu(null)}><Text style={{ color: colors.link }}>close</Text></TouchableOpacity>
         </ScrollView>

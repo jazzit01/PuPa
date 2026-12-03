@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import { useFeedLocation } from '../hooks/useFeedLocation';
-import { Flame, LocateFixed, MapPin, Radar, Tag } from 'lucide-react-native';
+import { Flame, LocateFixed, Radar, Tag } from 'lucide-react-native';
 import axios from 'axios';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
@@ -102,15 +102,11 @@ export default function HotspotScreen() {
     }
   }, [center?.lat, center?.lng]);
 
-  const distance = (km: number | null) => km === null ? '' : `${km.toFixed(1)} km`;
   return <SafeAreaView style={styles.screen}>
-    <BrandHeader location={location} />
+    <BrandHeader />
     <View style={styles.header}>
       <Radar size={sizes.icon} color={colors.link} />
       <Text accessibilityRole="header" style={styles.heading}>Live radar</Text>
-      <TouchableOpacity accessibilityLabel="Use my location" onPress={() => void location.locate(true)} style={styles.icon}>
-        <LocateFixed size={sizes.icon} color={colors.link} />
-      </TouchableOpacity>
     </View>
     <View style={styles.map}>
       {data && <MapView ref={map} provider={PROVIDER_GOOGLE} style={StyleSheet.absoluteFillObject} userInterfaceStyle={dark ? 'dark' : 'light'}
@@ -125,8 +121,11 @@ export default function HotspotScreen() {
           coordinate={{ latitude: deal.latitude, longitude: deal.longitude }} title={deal.title} pinColor={colors.accent}
           onPress={() => navigation.navigate('Deals', { deal })} />)}
       </MapView>}
-      {data && <View pointerEvents="none" style={styles.badge}>
-        <Text style={styles.badgeText}>{data.expanding ? 'expanding to your area soon' : `${selected?.active_count ?? data.active_count} active nearby`}</Text>
+      <TouchableOpacity accessibilityLabel="Use my location" onPress={() => void location.locate(true)} style={[styles.locate, { backgroundColor: colors.surface }]}>
+        <LocateFixed size={sizes.icon} color={colors.link} />
+      </TouchableOpacity>
+      {data && !data.expanding && <View pointerEvents="none" style={styles.badge}>
+        <Text style={styles.badgeText}>{`${selected?.active_count ?? data.active_count} active now`}</Text>
       </View>}
       {!data && <Text style={styles.loading}>{error ? 'radar unavailable' : 'finding activity…'}</Text>}
     </View>
@@ -139,17 +138,15 @@ export default function HotspotScreen() {
         <View style={styles.section}><Flame size={18} color={colors.link} /><Text style={styles.title}>{data?.expanding ? 'Live elsewhere' : 'Live Nearby'}</Text></View>
         {data?.posts.map(post => <TouchableOpacity key={post.id} onPress={() => navigation.navigate('PostDetails', { postId: post.id })} style={styles.row}>
           <Text numberOfLines={2}>{post.content || (post.category === 'collab' ? 'collab' : 'media post')}</Text>
-          <Text style={styles.meta}>{[distance(post.distance_km), post.area].filter(Boolean).join(' · ')}</Text>
         </TouchableOpacity>)}
         {data && !data.posts.length && <Text style={styles.meta}>quiet nearby</Text>}
         <View style={styles.section}><Tag size={18} color={colors.link} /><Text style={styles.title}>Flash Deals</Text></View>
         {data?.flash_deals?.map(deal => <TouchableOpacity key={`flash-${deal.id}`} onPress={() => navigation.navigate('Deals', { deal })} style={styles.deal}>
           <Text style={styles.title}>{deal.title}</Text>
-          <Text style={styles.meta}>{deal.discount_label} · {deal.distance_km.toFixed(1)} km</Text>
+          <Text style={styles.meta}>{deal.discount_label}</Text>
         </TouchableOpacity>)}
         {data?.deals.map(deal => <TouchableOpacity key={deal.id} onPress={() => navigation.navigate('CommunityDetail', { entryId: deal.id })} style={styles.deal}>
           <Text numberOfLines={2}>{deal.title}</Text>
-          <View style={styles.section}><MapPin size={13} color={colors.muted} /><Text style={styles.meta}>{distance(deal.distance_km) || 'offer'}</Text></View>
         </TouchableOpacity>)}
         {data && !data.deals.length && !data.flash_deals?.length && <Text style={styles.meta}>no live deals</Text>}
       </ScrollView>
@@ -166,6 +163,7 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   screen: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.gutter, minHeight: sizes.header },
   heading: { ...typography.title, flex: 1 },
+  locate: { position: 'absolute', top: space.sm, right: space.sm, borderRadius: radius.round, alignItems: 'center' },
   icon: { alignItems: 'center' },
   map: { flex: 1, minHeight: 75, backgroundColor: colors.raised },
   loading: { margin: space.gutter, color: colors.muted },

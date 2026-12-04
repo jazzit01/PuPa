@@ -42,10 +42,10 @@ def test_radius_and_single_use_qr(api):
     assert radar.status_code == 200, radar.text
     pin, = radar.json()['flash_deals']
     assert pin['id'] == near['id'] and pin['latitude'] == PUNE['latitude'] and pin['distance_km'] == 0
-    assert client.post(f"/deals/{far['id']}/claim", headers=student, json=PUNE).status_code == 409
+    assert client.get(f"/deals/{far['id']}", headers=student).json()['id'] == far['id']
+    assert client.post(f"/deals/{far['id']}/claim", headers=student, json=PUNE).status_code == 201
     claim_path = f"/deals/{near['id']}/claim"
-    assert client.post(claim_path, headers=business, json=PUNE).status_code == 403
-    first = client.post(claim_path, headers=student, json=PUNE)
+    first = client.post(claim_path, headers=student)
     assert first.status_code == 201, first.text
     assert client.post(claim_path, headers=student, json=PUNE).json() == first.json()
     assert client.post(claim_path, headers=other, json=PUNE).status_code == 409
@@ -69,7 +69,7 @@ def test_radius_and_single_use_qr(api):
         statuses = [redeem(0), redeem(1)]
     assert sorted(statuses) == [200, 409]
     claim_activity = client.get('/notifications/', headers=business).json()
-    assert [item['type'] for item in claim_activity] == ['deal_claimed']
+    assert [item['type'] for item in claim_activity] == ['deal_claimed', 'deal_claimed']
     redeemed_activity = client.get('/notifications/', headers=student).json()
     assert [item['type'] for item in redeemed_activity] == ['deal_redeemed']
     notification_id = redeemed_activity[0]['id']

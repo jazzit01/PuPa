@@ -36,7 +36,17 @@ def test_migrations_preserve_legacy_data_and_are_repeatable(tmp_path, backend):
             connection.execute(text('INSERT INTO user_settings (user_id,is_private,show_college_public,allow_message_requests) VALUES (1,true,true,true)'))
             connection.execute(text('INSERT INTO follows (follower_id,followed_id) VALUES (2,1)'))
             connection.execute(text('INSERT INTO posts (user_id, location_lat, location_long) VALUES (1, 18.5, 73.9)'))
+        migrate('upgrade', '0016')
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO deals (id,business_id,title,discount_label,latitude,longitude,radius_km,expires_at,max_claims,claims_count,squad_size) VALUES (1,1,'Legacy offer','30% off',18.5,73.9,1,'2030-01-01',3,1,3)"))
+            connection.execute(text("INSERT INTO deal_groups (code,deal_id) VALUES ('pending',1)"))
+            connection.execute(text("INSERT INTO deal_group_members (deal_id,user_id,code) VALUES (1,1,'pending')"))
+            connection.execute(text("INSERT INTO deal_claims (deal_id,user_id,qr_token) VALUES (1,2,'existing-qr')"))
         migrate('upgrade', 'head'); migrate('upgrade', 'head'); migrate('check')
+        with engine.connect() as connection:
+            assert connection.execute(text('SELECT claims_count FROM deals WHERE id=1')).scalar_one() == 1
+            assert connection.execute(text('SELECT qr_token FROM deal_claims WHERE deal_id=1 AND user_id=2')).scalar_one() == 'existing-qr'
+        assert 'deal_groups' not in inspect(engine).get_table_names()
         with engine.connect() as connection:
             user = connection.execute(text('SELECT username,role,session_version,onboarding_complete FROM users WHERE id=1')).one()
             assert tuple(user) == ('legacy', 'user', 0, False)

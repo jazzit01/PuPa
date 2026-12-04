@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { LocateFixed, Ticket } from 'lucide-react-native';
 import axios from 'axios';
+import ShareDealButton from '../components/ShareDealButton';
 import BrandHeader from '../components/BrandHeader';
 import { useFeedLocation } from '../hooks/useFeedLocation';
 import { useAuth } from '../context/AuthContext';
@@ -65,11 +66,13 @@ export default function HotspotScreen() {
         <Text numberOfLines={3}>{post.content || 'Media post'}</Text>
       </TouchableOpacity>)}
       {tab === 'vibes' && data && !data.posts.length && <Text>Quiet here</Text>}
-      {tab === 'deals' && data?.flash_deals.map(deal => <TouchableOpacity key={deal.id}
-        style={[styles.card, { backgroundColor: colors.raised }]} onPress={() => navigation.navigate('Deals', { deal })}>
-        <Text style={typography.section}>{deal.title}</Text>
-        <Text style={{ color: colors.link }}>{deal.discount_label}{deal.squad_size > 1 ? ` · ${deal.squad_size} friends` : ''}</Text>
-      </TouchableOpacity>)}
+      {tab === 'deals' && data?.flash_deals.map(deal => <View key={deal.id} style={[styles.card, { backgroundColor: colors.raised }]}>
+        <TouchableOpacity onPress={() => navigation.navigate('Deals', { deal })}>
+          <Text style={typography.section}>{deal.title}</Text>
+          <Text style={{ color: colors.link }}>{deal.discount_label}</Text>
+        </TouchableOpacity>
+        <ShareDealButton deal={deal} />
+      </View>)}
       {tab === 'deals' && data?.deals.map(deal => <TouchableOpacity key={deal.id}
         style={[styles.card, { backgroundColor: colors.raised }]} onPress={() => navigation.navigate('CommunityDetail', { entryId: deal.id })}>
         <Text>{deal.title}</Text>

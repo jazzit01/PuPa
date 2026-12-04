@@ -45,13 +45,13 @@ def main():
         from database import SessionLocal
         from models import User
         from routers.auth import get_password_hash
-        from datetime import date
+        from datetime import date, datetime, timedelta, timezone
         subprocess.run([sys.executable, '-m', 'alembic', '-c', str(root / 'backend/alembic.ini'), 'upgrade', 'head'], check=True)
         with SessionLocal() as db:
             for name in ['recipient', 'sender', 'business']:
                 db.add(User(username=name, email=f'{name}@example.com', full_name=name,
                             dob=date(2000, 1, 1), gender='Other', user_type='partner' if name == 'business' else 'normal', partner_details='Category: Food & Cafe' if name == 'business' else None, onboarding_complete=True,
-                            college_name='Test Campus' if name == 'recipient' else None,
+                            college_name='Test Campus' if name == 'recipient' else None, is_verified_partner=name == 'business',
                             password_hash=get_password_hash('BrowserTest123')))
             db.commit()
         processes = []
@@ -150,6 +150,34 @@ def main():
                     expect(commented).to_be_visible()
                     run_account_checks(page)
                     assert not errors, errors
+                    deal = request('/deals', business, {
+                        'title': 'Coffee for friends', 'discount_label': '30% off', 'latitude': 18.5204,
+                        'longitude': 73.8567, 'radius_km': 1, 'max_claims': 2,
+                        'expires_at': (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+                    })
+                    path = f"/deals/{deal['id']}"
+                    passes = []
+                    for username in ('recipient', 'sender'):
+                        visitor = browser.new_page(permissions=[])
+                        visitor.add_init_script("window.open = url => { window.wsonSharedDeal = url; };")
+                        visitor.goto(web_url + path, timeout=60000)
+                        visitor.get_by_placeholder('Username or email', exact=True).fill(username)
+                        visitor.get_by_placeholder('Password', exact=True).fill('BrowserTest123')
+                        visitor.get_by_role('button', name='Sign in', exact=True).click()
+                        expect(visitor.get_by_text(deal['title'], exact=True)).to_be_visible(timeout=20000)
+                        visitor.get_by_role('button', name='Share to WhatsApp').click()
+                        shared = urllib.parse.urlsplit(visitor.evaluate('window.wsonSharedDeal'))
+                        assert shared.netloc == 'wa.me'
+                        assert f'https://wson.app{path}' in urllib.parse.parse_qs(shared.query)['text'][0]
+                        with visitor.expect_response(lambda response: response.url == api_url + path + '/claim') as claimed:
+                            visitor.get_by_role('button', name='claim deal', exact=True).click()
+                        expect(visitor.get_by_label('Show this single-use QR pass at checkout')).to_be_visible()
+                        result = claimed.value.json()
+                        assert result['deal_id'] == deal['id']
+                        passes.append(result['qr_token'])
+                        visitor.close()
+                    assert len(set(passes)) == 2
+                    print('PASS: shared deal opens after sign-in and each visitor claims their own QR without GPS.')
                     browser.close()
                 print('PASS: Activity loads likes/comments, filters, retries failures, and confirms read state.')
             except Exception:

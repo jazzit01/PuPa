@@ -25,7 +25,8 @@
       },
       "edgeToEdgeEnabled": true,
       "intentFilters": [{ "action": "VIEW", "autoVerify": true,
-        "data": [{ "scheme": "https", "host": "wson.app", "pathPrefix": "/p/" }],
+        "data": [{ "scheme": "https", "host": "wson.app", "pathPrefix": "/p/" },
+          { "scheme": "https", "host": "wson.app", "pathPrefix": "/deals/" }],
         "category": ["BROWSABLE", "DEFAULT"] }],
       "predictiveBackGestureEnabled": false,
       "icon": "./assets/icon.png"

@@ -25,7 +25,7 @@ if (Platform.OS !== 'web') void SplashScreen.preventAutoHideAsync().catch(() => 
 const Stack = createStackNavigator();
 const paymentLinking = {
   prefixes: ['wson://', 'https://wson.app'],
-  config: { screens: { PayUCheckout: 'payment-return', PostDetails: { path: 'p/:postId', parse: { postId: Number } }, UserProfile: { path: 'u/:userId', parse: { userId: Number } }, Deals: 'deals/:dealId?' } },
+  config: { initialRouteName: 'HomeTabs' as const, screens: { HomeTabs: '', PayUCheckout: 'payment-return', PostDetails: { path: 'p/:postId', parse: { postId: Number } }, UserProfile: { path: 'u/:userId', parse: { userId: Number } }, Deals: { path: 'deals/:dealId?', parse: { dealId: Number } } } },
 };
 
 // --- 2. The Main Stack Logic ---
@@ -55,7 +55,7 @@ function AppNavigator() {
   return (
     <>
     {connectionMessage && <View pointerEvents="none" style={{ position: 'absolute', bottom: insets.bottom + sizes.navigation + space.gutter, left: space.gutter, right: space.gutter, padding: space.gutter, borderRadius: 12, backgroundColor: colors.raised, zIndex: 1000 }}><Text accessibilityLiveRegion="polite">{connectionMessage}</Text></View>}
-    <NavigationContainer linking={!userToken || !onboardingComplete ? undefined : paymentLinking} theme={{ dark, colors: { primary: colors.accent, background: colors.background, card: colors.surface, text: colors.text, border: colors.line, notification: colors.danger }, fonts: { regular: { fontFamily: 'System', fontWeight: '400' }, medium: { fontFamily: 'System', fontWeight: '500' }, bold: { fontFamily: 'System', fontWeight: '700' }, heavy: { fontFamily: 'System', fontWeight: '800' } } }}>
+    <NavigationContainer key={userToken && onboardingComplete ? 'signed-in' : 'entry'} linking={!userToken || !onboardingComplete ? undefined : paymentLinking} theme={{ dark, colors: { primary: colors.accent, background: colors.background, card: colors.surface, text: colors.text, border: colors.line, notification: colors.danger }, fonts: { regular: { fontFamily: 'System', fontWeight: '400' }, medium: { fontFamily: 'System', fontWeight: '500' }, bold: { fontFamily: 'System', fontWeight: '700' }, heavy: { fontFamily: 'System', fontWeight: '800' } } }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {userToken == null ? (
           // AUTH STACK

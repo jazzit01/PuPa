@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from models import CatalogItem, PulseStory, User
 from test_security_foundation import pair
 from test_phase1_infra import png, upload, uploads
-from test_phase4 import PUNE, launch, setup_business
+from test_phase4 import launch, setup_business
 
 
 def test_pulse_expiry_views_and_owner_deletion(api, uploads):
@@ -60,26 +60,36 @@ def test_poll_quote_and_feed_tabs(api):
     assert any(post['original_post'] and post['original_post']['id'] == post_id and not post['content'] for post in own_posts)
 
 
-def test_squad_deal_unlocks_distinct_passes(api):
+def test_shared_deal_claims_are_independent_and_respect_stock_and_expiry(api):
+    from models import Deal
     from test_auth import signup
     from test_security_foundation import headers
 
-    client, _, student, business = setup_business(api)
+    client, factory, student, business = setup_business(api)
     signup(client, username='friend', email='friend@example.com')
     friend = headers(client, 'friend')
-    deal = launch(client, business, squad_size=2, max_claims=2)
+    signup(client, username='third', email='third@example.com')
+    third = headers(client, 'third')
+
+    # Legacy merchant clients may still send the retired field.
+    deal = launch(client, business, squad_size=3, max_claims=2)
     path = f"/deals/{deal['id']}"
-    assert client.post(path + '/claim', headers=student, json=PUNE).status_code == 409
-    started = client.post(path + '/squad', headers=student, json=PUNE)
-    assert started.status_code == 200, started.text
-    assert started.json()['pass'] is None
-    assert client.get('/deals/wallet', headers=student).json() == []
-    joined = client.post(path + '/squad', headers=friend, json={**PUNE, 'invite_code': started.json()['invite_code']})
-    assert joined.status_code == 200, joined.text
-    founder = client.get(path + '/squad', headers=student).json()
-    assert founder['joined'] == 2
-    assert founder['pass']['qr_token'] != joined.json()['pass']['qr_token']
-    assert client.post('/deals/redeem', headers=business, json={'qr_token': founder['pass']['qr_token']}).status_code == 200
+    assert 'squad_size' not in deal
+    assert client.get(path, headers=friend).json()['claims_count'] == 0
+    first = client.post(path + '/claim', headers=student)
+    second = client.post(path + '/claim', headers=friend)
+    assert first.status_code == second.status_code == 201
+    assert first.json()['qr_token'] != second.json()['qr_token']
+    assert client.get('/deals/wallet', headers=friend).json() == [second.json()]
+    assert client.post(path + '/claim', headers=third).status_code == 409
+    assert client.post(path + '/claim', headers=student).json() == first.json()
+    assert client.post('/deals/redeem', headers=business, json={'qr_token': first.json()['qr_token']}).status_code == 200
+
+    expiring = launch(client, business)
+    with factory.begin() as db:
+        db.get(Deal, expiring['id']).expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    assert client.get(f"/deals/{expiring['id']}", headers=friend).status_code == 404
+    assert client.post(f"/deals/{expiring['id']}/claim", headers=friend).status_code == 409
 
 
 def test_campus_scope_and_push_tokens_are_account_bound(api):

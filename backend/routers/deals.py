@@ -12,9 +12,9 @@ from sqlalchemy.orm import Session
 
 import config
 from database import get_db
-from models import City, Deal, DealClaim, DealGroup, DealGroupMember, Notification, User
+from models import City, Deal, DealClaim, Notification, User
 from routers.auth import get_current_user
-from services.geo import EARTH_RADIUS_KM, distance_fraction, within_km
+from services.geo import distance_fraction, within_km
 from services.policy import blocked_clause
 
 router = APIRouter(prefix='/deals', tags=['Deals'])
@@ -31,7 +31,6 @@ class DealCreate(Coordinates):
     radius_km: float = Field(gt=0, le=10)
     expires_at: datetime
     max_claims: int = Field(ge=1, le=10000)
-    squad_size: int = Field(default=1, ge=1, le=3)
 
     @field_validator('title', 'discount_label', mode='before')
     @classmethod
@@ -75,7 +74,7 @@ def nearby_deals(db, user, latitude, longitude, radius_km, now):
 def pack_deal(deal, *, redeemed_count=None):
     row = {'id': deal.id, 'title': deal.title, 'discount_label': deal.discount_label,
            'city_id': deal.city_id, 'radius_km': deal.radius_km, 'expires_at': utc(deal.expires_at),
-           'max_claims': deal.max_claims, 'squad_size': deal.squad_size, 'claims_count': deal.claims_count, 'is_boosted': deal.is_boosted or (config.PAYU_ENV == 'test' and deal.is_test_boosted),
+           'max_claims': deal.max_claims, 'claims_count': deal.claims_count, 'is_boosted': deal.is_boosted or (config.PAYU_ENV == 'test' and deal.is_test_boosted),
            'status': 'expired' if deal.status == 'active' and utc(deal.expires_at) <= datetime.now(timezone.utc) else deal.status}
     if redeemed_count is not None:
         row['redeemed_count'] = redeemed_count
@@ -92,8 +91,6 @@ def nearby(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180
 @router.post('', status_code=201)
 def create(payload: DealCreate, db: Session = Depends(get_db), user: User = Depends(verified_business)):
     now = datetime.now(timezone.utc)
-    if payload.max_claims < payload.squad_size:
-        raise HTTPException(422, 'Claim limit must fit one squad')
     if payload.expires_at.tzinfo is None or not now < payload.expires_at <= now + timedelta(days=7):
         raise HTTPException(422, 'Choose an expiry in the next seven days')
     lat, lng = payload.latitude, payload.longitude
@@ -144,25 +141,20 @@ def wallet(db: Session = Depends(get_db), user: User = Depends(get_current_user)
 
 
 @router.post('/{deal_id}/claim', status_code=201)
-def claim(deal_id: int, location: Coordinates, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    if user.user_type != 'normal':
-        raise HTTPException(403, 'Student account required')
+def claim(deal_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     existing = db.query(DealClaim).filter_by(deal_id=deal_id, user_id=user.id).first()
     if existing:
         return pass_data(existing, db.get(Deal, deal_id))
     now = datetime.now(timezone.utc)
-    # Search from the user's location and compare against the venue radius in SQL.
-    separation = distance_fraction(Deal.latitude, Deal.longitude, location.latitude, location.longitude)
     result = db.execute(update(Deal).where(
-        Deal.id == deal_id, Deal.squad_size == 1, *open_deal(now), Deal.claims_count < Deal.max_claims,
+        Deal.id == deal_id, *open_deal(now), Deal.claims_count < Deal.max_claims,
         ~blocked_clause(user.id, Deal.business_id),
-        separation <= func.pow(func.sin(Deal.radius_km / (2 * EARTH_RADIUS_KM)), 2),
     ).values(claims_count=Deal.claims_count + 1))
     if not result.rowcount:
         existing = db.query(DealClaim).filter_by(deal_id=deal_id, user_id=user.id).first()
         if existing:
             return pass_data(existing, db.get(Deal, deal_id))
-        raise HTTPException(409, 'Deal unavailable or outside range')
+        raise HTTPException(409, 'Deal unavailable or sold out')
     business_id = db.query(Deal.business_id).filter_by(id=deal_id).scalar()
     row = DealClaim(deal_id=deal_id, user_id=user.id, qr_token=make_qr_token())
     db.add(row)
@@ -198,64 +190,11 @@ def redeem(payload: RedeemInput, db: Session = Depends(get_db), user: User = Dep
     db.commit()
     return {'status': 'redeemed', 'title': deal.title, 'redeemed_at': now}
 
-class GroupInput(Coordinates):
-    invite_code: str | None = Field(default=None, max_length=32)
 
-
-def group_status(db, group, deal, user_id):
-    count = db.query(DealGroupMember).filter_by(code=group.code).count()
-    claim = db.query(DealClaim).filter_by(deal_id=deal.id, user_id=user_id).first() if group.unlocked else None
-    return {'invite_code': group.code, 'joined': count, 'squad_size': deal.squad_size,
-            'pass': pass_data(claim, deal) if claim else None}
-
-
-@router.get('/{deal_id}/squad')
-def get_group(deal_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    member = db.get(DealGroupMember, (deal_id, user.id))
-    if not member:
-        raise HTTPException(404, 'Squad not found')
-    return group_status(db, db.get(DealGroup, member.code), db.get(Deal, deal_id), user.id)
-
-
-@router.post('/{deal_id}/squad')
-def join_group(deal_id: int, payload: GroupInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    if user.user_type != 'normal':
-        raise HTTPException(403, 'Student account required')
-    now = datetime.now(timezone.utc)
-    # Serialize membership and stock changes on this deal in PostgreSQL.
-    deal = db.query(Deal).filter(Deal.id == deal_id, Deal.squad_size > 1, *open_deal(now),
-        ~blocked_clause(user.id, Deal.business_id)).with_for_update().first()
+@router.get('/{deal_id}')
+def get_deal(deal_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    deal = db.query(Deal).filter(Deal.id == deal_id, *open_deal(datetime.now(timezone.utc)),
+                                ~blocked_clause(user.id, Deal.business_id)).first()
     if not deal:
-        raise HTTPException(404, 'Squad deal unavailable')
-    existing = db.get(DealGroupMember, (deal_id, user.id))
-    if existing:
-        if payload.invite_code and existing.code != payload.invite_code:
-            raise HTTPException(409, 'Already in a squad for this deal')
-        return group_status(db, db.get(DealGroup, existing.code), deal, user.id)
-    import math
-    separation = distance_fraction(deal.latitude, deal.longitude, payload.latitude, payload.longitude, math)
-    if separation > math.sin(deal.radius_km / (2 * EARTH_RADIUS_KM)) ** 2:
-        raise HTTPException(409, 'Deal unavailable or outside range')
-    if deal.max_claims - deal.claims_count < deal.squad_size:
-        raise HTTPException(409, 'Not enough passes left')
-    group = db.get(DealGroup, payload.invite_code) if payload.invite_code else None
-    if payload.invite_code and (not group or group.deal_id != deal_id or group.unlocked):
-        raise HTTPException(404, 'Invite unavailable')
-    if not group:
-        group = DealGroup(code=secrets.token_urlsafe(16), deal_id=deal_id)
-        db.add(group)
-        db.flush()
-    members = db.query(DealGroupMember.user_id).filter_by(code=group.code).all()
-    if members and db.query(User.id).filter(User.id.in_([item.user_id for item in members]),
-        or_(User.is_active == False, blocked_clause(user.id, User.id), blocked_clause(deal.business_id, User.id))).first():
-        raise HTTPException(409, 'Squad unavailable')
-    db.add(DealGroupMember(code=group.code, user_id=user.id, deal_id=deal_id))
-    if len(members) + 1 == deal.squad_size:
-        deal.claims_count += deal.squad_size
-        group.unlocked = True
-        for member_id in [item.user_id for item in members] + [user.id]:
-            db.add(DealClaim(deal_id=deal_id, user_id=member_id, qr_token=make_qr_token()))
-            db.add(Notification(type='deal_claimed', sender_id=member_id, receiver_id=deal.business_id))
-            db.add(Notification(type='deal_unlocked', sender_id=deal.business_id, receiver_id=member_id))
-    db.commit()
-    return group_status(db, group, deal, user.id)
+        raise HTTPException(404, 'Deal unavailable')
+    return pack_deal(deal)

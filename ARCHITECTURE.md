@@ -100,7 +100,7 @@ GitHub Actions -> tests / container or Android builds
 
 ## 3. Database Schema & State Shape
 
-The following maps all ORM tables from [models.py](backend/models.py). Composite keys are given in parentheses. The migration chain is `0001`–`0016`. It adds security/privacy, message idempotency, short video, community/catalog, reactions and soft-delete flags, private follow consent, community saves, daily engagement, contact details, community notifications, historical database media, geo and upload metadata, project squads, student verification, Flash Deals, claims and payments. [Migration revisions](backend/migrations/versions/) · [Alembic environment](backend/migrations/env.py)
+The following maps all ORM tables from [models.py](backend/models.py). Composite keys are given in parentheses. The migration chain is `0001`–`0017`. It adds security/privacy, message idempotency, short video, community/catalog, reactions and soft-delete flags, private follow consent, community saves, daily engagement, contact details, community notifications, historical database media, geo and upload metadata, project squads, student verification, Flash Deals, claims and payments. [Migration revisions](backend/migrations/versions/) · [Alembic environment](backend/migrations/env.py)
 
 | Table(s) | Principal fields and relationships |
 | --- | --- |
@@ -196,8 +196,8 @@ The following maps all ORM tables from [models.py](backend/models.py). Composite
 
 ### 5.7 Flash Deals, QR wallet and payment settlement
 
-1. A verified partner opens Business Deals from their profile. The app requests device location and submits `POST /deals` with coordinates, discount, radius, UTC expiry and claim capacity. The API checks the nearest configured launch city and rejects inactive areas. Expiries are capped at seven days and claim radii at 10 km.
-2. Students browse through Explore or tap venue pins on Radar. The app inserts a pending pass locally as soon as the student taps Claim. The claim POST checks live capacity, expiry, active city and merchant, blocks, and the position reported by the client. A conditional stock update and a unique deal/student claim row commit together. Retries return the existing pass. Failures remove the pending pass and show a toast.
+1. A verified partner opens Business Deals from their profile. The app requests device location and submits `POST /deals` with coordinates, discount, radius, UTC expiry and claim capacity. The API checks the nearest configured launch city and rejects inactive areas. Expiries are capped at seven days and venue radii at 10 km.
+2. Nearby discovery still uses location. A WhatsApp share opens the deal by ID via `GET /deals/{deal_id}`. An authenticated user taps Claim Deal, and `POST /deals/{deal_id}/claim` issues their wallet QR pass in the same transaction as the stock decrement and merchant notification. Repeating a claim returns the existing pass.
 3. The wallet displays a QR from the signed random claim token. The owning business scans it and calls `POST /deals/redeem`. The API verifies the signature and ownership, then conditionally stamps `redeemed_at` once. The business and student views refresh on focus and every ten seconds while focused. Claim and redemption transactions also write Activity notifications for the business and pass holder, respectively. Staff can refresh commerce totals for succeeded live PayU payments, active deals and completed redemptions.
 4. Checkout reads server prices, sends the selected plan and phone to `POST /payments/payu/initiate`, then opens an expiring signed browser handoff. The server posts a SHA-512 signed request to PayU Hosted Checkout. `/webhook` and the browser `/return` validate the reverse hash and persisted transaction fields. Live success additionally requires confirmed capture from the PayU Verify Payment API. A transaction updates the payment and extends Pro by 30 days or applies the boost. Test entitlements are separate from live entitlements and revenue. The app verifies status with the API after browser return.
 5. Admin-only queues handle Student ID and business decisions. Launch-city toggles are audited. Staff can read commerce totals.
@@ -206,12 +206,11 @@ The following maps all ORM tables from [models.py](backend/models.py). Composite
 
 **Asynchronous and event-driven behavior.** Recovery mail runs as a FastAPI background task inside the API process. Video is offloaded to a thread pool within an upload request. Chat uses ping/pong and client HTTP resync. The broker delivers local events in-process and, with Redis configured, relays them to other workers through a deployment-scoped Pub/Sub channel. Pub/Sub is best effort and has no history. UnreadContext polls every 15 seconds while active and refreshes on foregrounding. Inbox polls every 6 seconds and TrendingPill every 60 seconds. Staging startup applies migrations under a PostgreSQL advisory lock. Engagement and rate bucket pruning are request-driven. The source has no registered cron or external queue worker. PayU delivers signed form webhooks. The deploy script makes an outbound Render hook call and polls readiness. [Mail task](backend/routers/auth.py) · [Upload](backend/routers/posts.py) · [Unread context](frontend/src/context/UnreadContext.tsx) · [Inbox](frontend/src/screens/InboxScreen.tsx) · [Trending](frontend/src/components/TrendingPill.tsx) · [Engagement](backend/services/engagement.py) · [Throttling](backend/services/security.py) · [Deployment hook](deployment/deploy-staging.cjs)
 
-### 5.8 Pulse, polls and squad deals
+### 5.8 Pulse and polls
 
 - Pulse attaches verified media through the existing upload grant flow. Private-account visibility, blocks and expiration apply to both the strip and media access. View receipts do not extend the expiration.
 - Free-form posts accept up to four signed photo grants or one short video. Quotes keep the original visibility checks. Polls store one vote per account and notify the author at voter milestones.
-- A squad deal holds no inventory before it fills. Each member checks in through the venue radius. The final join allocates all passes in one transaction, and each member receives a distinct token in the wallet.
-- Native push registration requires an Expo project ID via `EXPO_PUBLIC_EAS_PROJECT_ID` or EAS config, and configured FCM/APNs credentials. The API sends best-effort generic alerts after a notification commits when `EXPO_PUSH_ACCESS_TOKEN` is set. The HTTPS post links require hosting at `wson.app` and valid app association files for native routing.
+- Native push registration requires an Expo project ID via `EXPO_PUBLIC_EAS_PROJECT_ID` or EAS config, and configured FCM/APNs credentials. The API sends best-effort generic alerts after a notification commits when `EXPO_PUSH_ACCESS_TOKEN` is set. The HTTPS post and deal links require hosting at `wson.app` and valid app association files for native routing.
 
 ## 6. External Integrations & Environment Variables
 

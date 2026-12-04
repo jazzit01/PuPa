@@ -424,7 +424,6 @@ class Deal(Base):
     radius_km = Column(Float, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
     max_claims = Column(Integer, nullable=False)
-    squad_size = Column(Integer, nullable=False, server_default='1')
     claims_count = Column(Integer, nullable=False, server_default='0')
     is_boosted = Column(Boolean, nullable=False, server_default=false())
     is_test_boosted = Column(Boolean, nullable=False, server_default=false())
@@ -506,17 +505,3 @@ class PushToken(Base):
     token = Column(String(255), primary_key=True)
     session_version = Column(Integer, nullable=False)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
-
-
-class DealGroup(Base):
-    __tablename__ = 'deal_groups'
-    code = Column(String(32), primary_key=True)
-    deal_id = Column(Integer, ForeignKey('deals.id'), nullable=False, index=True)
-    unlocked = Column(Boolean, nullable=False, server_default=false())
-
-
-class DealGroupMember(Base):
-    __tablename__ = 'deal_group_members'
-    deal_id = Column(Integer, ForeignKey('deals.id'), primary_key=True)
-    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
-    code = Column(String(32), ForeignKey('deal_groups.code'), nullable=False, index=True)

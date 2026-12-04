@@ -101,12 +101,22 @@ def accessible_message(db, user, message_id):
     return message
 
 
+def squad_unread(db, user):
+    from models import Post, SquadMember, SquadMessage
+    from services.policy import visible_user_clause, post_visibility_clause
+
+    return db.query(SquadMessage).join(SquadMember, SquadMember.post_id == SquadMessage.post_id).join(
+        User, User.id == SquadMessage.sender_id).join(Post, Post.id == SquadMessage.post_id).filter(
+        SquadMember.user_id == user.id, SquadMessage.id > SquadMember.last_read_id,
+        SquadMessage.sender_id != user.id, visible_user_clause(user.id), post_visibility_clause(user.id))
+
+
 @router.get('/unread_count')
 def unread(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     count = db.query(Message).filter(Message.receiver_id == current_user.id, Message.is_read == False,
         Message.deleted_by_receiver == False, ~blocked_clause(current_user.id, Message.sender_id),
         Message.sender_id.in_(db.query(User.id).filter(User.is_active == True))).count()
-    return {'count': count}
+    return {'count': count + squad_unread(db, current_user).count()}
 
 
 @router.get('/inbox', response_model=List[InboxItem])
@@ -171,7 +181,17 @@ def squad_inbox(db: Session = Depends(get_db), user: User = Depends(get_current_
 
     posts = visible_posts(db, user).join(SquadMember, SquadMember.post_id == Post.id).filter(
         SquadMember.user_id == user.id).order_by(Post.id.desc()).limit(100)
-    return [{'id': post.id, 'title': (post.content or 'Project squad')[:70]} for post in posts]
+    from models import SquadMessage
+    from services.policy import visible_user_clause
+    rows = []
+    for post in posts:
+        latest = db.query(SquadMessage).join(User, User.id == SquadMessage.sender_id).filter(
+            SquadMessage.post_id == post.id, visible_user_clause(user.id)).order_by(SquadMessage.id.desc()).first()
+        rows.append({'id': post.id, 'title': (post.content or 'Project squad')[:70],
+                     'last_message': latest.content if latest else None,
+                     'timestamp': pack_squad_message(latest, '')['timestamp'] if latest else None,
+                     'unread_count': squad_unread(db, user).filter(SquadMessage.post_id == post.id).count()})
+    return rows
 
 
 @router.get('/{other_user_id}', response_model=List[MessageResponse])
@@ -292,3 +312,24 @@ def send_squad_message(post_id: int, message: SquadMessageInput, db: Session = D
     result = pack_squad_message(saved, user.username)
     db.commit()
     return result
+
+
+class SquadReadInput(BaseModel):
+    message_id: int = Field(gt=0)
+
+
+@router.post('/squads/{post_id}/read')
+def mark_squad_read(post_id: int, payload: SquadReadInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from models import SquadMember, SquadMessage
+    from services.policy import visible_user_clause
+    from services.squads import require_squad
+    from sqlalchemy import update
+
+    require_squad(db, user, post_id)
+    if not db.query(SquadMessage.id).join(User, User.id == SquadMessage.sender_id).filter(
+        SquadMessage.id == payload.message_id, SquadMessage.post_id == post_id, visible_user_clause(user.id)).first():
+        raise HTTPException(404, 'Message not found')
+    db.execute(update(SquadMember).where(SquadMember.user_id == user.id, SquadMember.post_id == post_id,
+               SquadMember.last_read_id < payload.message_id).values(last_read_id=payload.message_id))
+    db.commit()
+    return {'status': 'read'}

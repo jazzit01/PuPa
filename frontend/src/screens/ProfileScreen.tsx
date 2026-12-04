@@ -33,7 +33,7 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
 
-type ProfileTab = 'posts' | 'wallet' | 'saved';
+type ProfileTab = 'posts' | 'media' | 'wallet' | 'saved';
 
 function getInitials(name?: string, username?: string) {
   const source = (name || username || 'P').trim();
@@ -131,11 +131,18 @@ export default function ProfileScreen({ route }: any) {
 
   const handleShareProfile = async () => {
     setMenuVisible(false);
+    if (!profile || !targetUserId) return;
+    const message = `Check out @${profile.username} on WSON. https://wson.app/u/${targetUserId}`;
     try {
-      await Share.share({
-        message: `Check out @${profile?.username} on WSON.`,
-      });
-    } catch {}
+      if (Platform.OS !== 'web') await Share.share({ message });
+      else if (navigator.share) await navigator.share({ text: message });
+      else {
+        await navigator.clipboard.writeText(message);
+        toast('link copied');
+      }
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) toast('could not share');
+    }
   };
 
   const handleFollow = async () => {
@@ -149,7 +156,7 @@ export default function ProfileScreen({ route }: any) {
 
   const profilePosts = profile?.posts || [];
   const canViewFullProfile = isMe || profile?.can_view_full_profile !== false;
-  const activeData = activeTab === 'saved' ? savedPosts : activeTab === 'wallet' ? passes : profilePosts;
+  const activeData = activeTab === 'saved' ? savedPosts : activeTab === 'wallet' ? passes : activeTab === 'media' ? profilePosts.filter((entry: any) => entry.image_url || entry.video_url) : profilePosts;
 
   const menuOptions = isMe
     ? [
@@ -190,7 +197,8 @@ export default function ProfileScreen({ route }: any) {
     const tabs: { key: ProfileTab; icon: React.ReactNode; label: string }[] = [
       { key: 'posts', icon: <AlignLeft size={sizes.icon} color={colors.link} />, label: 'Posts' },
     ];
-    if (isMe) tabs.push({ key: 'wallet', icon: <Ticket size={sizes.icon} color={colors.link} />, label: 'Saved Deals' });
+    tabs.push({ key: 'media', icon: <Bookmark size={sizes.icon} color={colors.link} />, label: 'Media' });
+    if (isMe) tabs.push({ key: 'wallet', icon: <Ticket size={sizes.icon} color={colors.link} />, label: 'Saved Passes' });
     if (activeTab === 'saved') tabs.push({ key: 'saved', icon: <Bookmark size={sizes.icon} color={colors.link} />, label: 'Saved Posts' });
 
     return (
@@ -242,9 +250,12 @@ export default function ProfileScreen({ route }: any) {
         </View>
       </View>
 
+      <View style={{ height: 132, marginHorizontal: space.gutter, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.raised }}>
+        {!!profile?.cover_image_url && <Image source={{ uri: API_URL + profile.cover_image_url }} style={{ width: '100%', height: '100%' }} />}
+      </View>
       <View style={styles.heroCard}>
         <View style={[styles.heroTop, { gap: space.gutter }, stackStats && { flexDirection: 'column', alignItems: 'flex-start' }]}>
-          <View style={styles.avatarShell}>
+          <View style={[styles.avatarShell, { marginTop: -54, backgroundColor: colors.surface, borderRadius: radius.round, padding: 3 }]}>
             {profile?.profile_image_url ? (
               <Image source={{ uri: `${API_URL}${profile.profile_image_url}` }} style={styles.avatar} />
             ) : (
@@ -256,8 +267,8 @@ export default function ProfileScreen({ route }: any) {
 
           <View style={[styles.statsWrap, stackStats && { flex: 0, width: '100%' }, statsColumns === 1 && { flexDirection: 'column' }]}>
             <View style={[styles.statCard, statsColumns === 1 && { flex: 0, paddingVertical: space.sm }]} accessible accessibilityLabel={`${profile?.stats?.posts || 0} posts`}>
-              <Text style={styles.statValue}>{compactCount(profile?.stats?.posts || 0)}</Text>
-              <Text style={styles.statLabel}>Posts</Text>
+              <Text style={styles.statValue}>{compactCount(profile?.karma || 0)}</Text>
+              <Text style={styles.statLabel}>Karma</Text>
             </View>
             <TouchableOpacity
               style={[styles.statCard, statsColumns === 1 && { flex: 0, paddingVertical: space.sm }]} accessibilityLabel={`${profile?.stats?.followers || 0} followers`}
@@ -286,6 +297,8 @@ export default function ProfileScreen({ route }: any) {
           </View>}
         </View>
 
+        {!!profile?.mutual_username && <Text style={styles.topSubline}>Followed by @{profile.mutual_username}
+          {profile.mutual_count > 1 ? ' and ' + (profile.mutual_count - 1) + ' others' : ''}</Text>}
         <Text style={styles.bioText}>{profile?.bio || ''}</Text>
         {!!profile?.partner_details && <Text style={styles.bioText}>{profile.user_type === 'partner' ? accountDescription(profile.partner_details) : profile.partner_details}</Text>}
         {!!profile?.contact_details && <Text style={styles.bioText}>{profile.contact_details}</Text>}
@@ -330,6 +343,9 @@ export default function ProfileScreen({ route }: any) {
               onPress={() => navigation.navigate('EditProfile', { existingProfile: profile })}
             >
               <Text style={styles.primaryActionText}>Edit Profile</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionButton} onPress={handleShareProfile}>
+              <Text style={styles.secondaryActionText}>Share Profile</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.actionButton}
@@ -381,7 +397,7 @@ export default function ProfileScreen({ route }: any) {
 
   const renderItem = ({ item }: { item: any }) => {
     if (activeTab === 'wallet') return <DealPassCard pass={item} />;
-    if (activeTab === 'saved') {
+    if (activeTab === 'saved' || activeTab === 'media') {
       return (
         <TouchableOpacity
           style={styles.gridItem} testID="profile-grid-item" accessibilityLabel={item.video_url ? 'Open video post' : item.image_url ? 'Open photo post' : `Open post: ${item.content || ''}`}
@@ -433,7 +449,7 @@ export default function ProfileScreen({ route }: any) {
       <FlatList
         data={canViewFullProfile ? activeData : []}
         keyExtractor={(item) => `${activeTab}-${activeTab === 'wallet' ? item.deal_id : item.id}`}
-        numColumns={activeTab === 'saved' ? 3 : 1}
+        numColumns={activeTab === 'saved' || activeTab === 'media' ? 3 : 1}
         key={activeTab}
         renderItem={renderItem}
         ListHeaderComponent={ListHeader}

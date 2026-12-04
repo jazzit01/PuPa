@@ -1,4 +1,5 @@
-import React, { useCallback, useRef, useState } from 'react';
+import { useUnread } from '../context/UnreadContext';
+import React, { useEffect, useCallback, useRef, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import axios from 'axios';
@@ -16,8 +17,11 @@ type SquadMessage = SyncMessage & { content: string; sender_id: number; sender_u
 export default function SquadChatScreen({ route, navigation }: any) {
   const { colors } = useTheme();
   const toast = useToast();
+  const { refreshUnread } = useUnread();
+  const lastRead = useRef(0);
   const { userData, userToken } = useAuth();
   const url = `${API_URL}/chat/squads/${route.params.squadId}/messages`;
+  useEffect(() => { lastRead.current = 0; }, [url]);
   const [title, setTitle] = useState('Squad');
   const [messages, setMessages] = useState<SquadMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -42,6 +46,14 @@ export default function SquadChatScreen({ route, navigation }: any) {
         setTitle(data.title);
         if (olderBoundary.current === undefined) setHasOlder(data.messages.length === 100);
         setMessages(current => mergeMessages(data.messages, current, 'snapshot', olderBoundary.current));
+        const last = data.messages.at(-1)?.id;
+        if (typeof last === 'number' && last > lastRead.current) {
+          await axios.post(url.replace(/messages$/, 'read'), { message_id: last }, {
+            headers: { Authorization: 'Bearer ' + userToken }, signal: controller.signal,
+          });
+          lastRead.current = last;
+          refreshUnread();
+        }
       } catch (error) {
         if (!controller.signal.aborted && axios.isAxiosError(error) && [403, 404].includes(error.response?.status || 0)) {
           setMessages([]); setTitle('Squad'); setUnavailable(true);
@@ -51,7 +63,7 @@ export default function SquadChatScreen({ route, navigation }: any) {
     void load();
     const timer = setInterval(load, 2500);
     return () => { clearInterval(timer); controller.abort(); };
-  }, [url, userToken]));
+  }, [refreshUnread, url, userToken]));
 
   async function send(content: string, clientId = `squad-${Date.now()}-${Math.random().toString(36).slice(2)}`) {
     if (!userData || !userToken || unavailable || pending.current.has(clientId)) return;

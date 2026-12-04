@@ -10,7 +10,7 @@ import { usePostActions } from '../hooks/usePostActions';
 import Image from '../components/MediaImage';
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  StyleSheet, View, FlatList, Platform, ActivityIndicator, RefreshControl, Alert, Share } from 'react-native';
+  StyleSheet, View, FlatList, Platform, ActivityIndicator, RefreshControl, Alert } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import {
   Search,
@@ -232,32 +232,9 @@ export default function ExploreScreen() {
   };
 
   const actions = usePostActions((id, patch) => syncPosts(current => current.map(post => post.id === id ? { ...post, ...patch } : post)));
-  const handleShoutout = async (postId: number) => {
-    Alert.alert('Shoutout', 'Repost this?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Yes',
-        onPress: async () => {
-          try {
-            await axios.post(
-              `${API_URL}/posts/${postId}/shoutout`,
-              {},
-              { headers: { Authorization: `Bearer ${userToken}` } }
-            );
-            fetchExplore();
-          } catch (error) {
-            Alert.alert('Error', 'Could not repost this.');
-          }
-        },
-      },
-    ]);
-  };
 
-  const handleShare = async (content: string) => {
-    try {
-      await Share.share({ message: `Check this out: ${content}` });
-    } catch {}
-  };
+
+
 
   const renderPost = (post: any) => {
     let formattedOriginal = null;
@@ -270,12 +247,12 @@ export default function ExploreScreen() {
 
     return (
       <PostCard
-                  postId={post.id} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
+                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
         key={post.id}
         username={post.owner.username}
         ownerImage={post.owner.profile_image_url}
         ownerId={post.owner.id} userType={post.owner.user_type}
-        isVerified={!!post.owner.is_verified_partner}
+        isVerified={!!(post.owner.is_verified_partner || post.owner.student_verified)}
         time={timeAgo(post.created_at)}
         content={post.content}
         originalPost={formattedOriginal}
@@ -295,8 +272,6 @@ export default function ExploreScreen() {
         onPraise={() => actions.react(post, post.is_liked ? null : 'like')}
         // @ts-ignore
         onComment={() => navigation.navigate('Comments', { postId: post.id })}
-        onShoutout={() => handleShoutout(post.id)}
-        onShare={() => handleShare(post.content || 'Check this out!')}
         onSave={() => actions.save(post)}
       />
     );
@@ -321,6 +296,8 @@ export default function ExploreScreen() {
         <View style={styles.userChip}>
           <Text style={styles.userChipText}>View Profile</Text>
         </View>
+        {!!item.student_verified && <BadgeCheck size={sizes.metadata} color={colors.link} accessibilityLabel="Verified student" />}
+        {!!item.mutual_username && <Text style={styles.searchMeta}>Followed by @{item.mutual_username}{item.mutual_count > 1 ? ' and ' + (item.mutual_count - 1) + ' others' : ''}</Text>}
         <TouchableOpacity style={styles.followChip} onPress={() => handleFollowAccount(item.id, 'suggested_users')}>
           <Text style={styles.followChipText}>Follow</Text>
         </TouchableOpacity>

@@ -5,7 +5,7 @@ import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
 import { usePostActions } from '../hooks/usePostActions';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Alert, RefreshControl, Share, StyleSheet, View } from 'react-native';
+  ActivityIndicator, Alert, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import axios from 'axios';
 import { ArrowLeft, Flame, MapPin, Sparkles, TrendingUp } from 'lucide-react-native';
@@ -94,32 +94,9 @@ export default function HotspotAreaScreen() {
   };
 
   const actions = usePostActions((id, patch) => syncPosts(current => current.map(post => post.id === id ? { ...post, ...patch } : post)));
-  const handleShoutout = async (postId: number) => {
-    Alert.alert('Shoutout', 'Repost this?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Yes',
-        onPress: async () => {
-          try {
-            await axios.post(
-              `${API_URL}/posts/${postId}/shoutout`,
-              {},
-              { headers: { Authorization: `Bearer ${userToken}` } }
-            );
-            fetchArea();
-          } catch {
-            Alert.alert('Error', 'Could not repost this.');
-          }
-        },
-      },
-    ]);
-  };
 
-  const handleShare = async (content: string) => {
-    try {
-      await Share.share({ message: `Check this out: ${content}` });
-    } catch {}
-  };
+
+
 
   const renderPost = (post: any) => {
     const formattedOriginal = post.original_post
@@ -131,12 +108,12 @@ export default function HotspotAreaScreen() {
 
     return (
       <PostCard
-                  postId={post.id} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
+                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
         key={post.id}
         username={post.owner.username}
         ownerImage={post.owner.profile_image_url}
         ownerId={post.owner.id} userType={post.owner.user_type}
-        isVerified={!!post.owner.is_verified_partner}
+        isVerified={!!(post.owner.is_verified_partner || post.owner.student_verified)}
         time={timeAgo(post.created_at)}
         content={post.content}
         originalPost={formattedOriginal}
@@ -158,8 +135,6 @@ export default function HotspotAreaScreen() {
           // @ts-ignore
           navigation.navigate('Comments', { postId: post.id });
         }}
-        onShoutout={() => handleShoutout(post.id)}
-        onShare={() => handleShare(post.content || 'Check this out!')}
         onSave={() => actions.save(post)}
       />
     );

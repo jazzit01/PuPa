@@ -45,6 +45,7 @@ class User(Base):
     student_email = Column(String(254))
     __table_args__ = (UniqueConstraint('student_email', name='uq_users_student_email'),)
     profile_image_url = Column(String, nullable=True)
+    cover_image_url = Column(String(500))
     bio = Column(String, nullable=True)
     settings = relationship("UserSettings", back_populates="user", uselist=False, cascade="all, delete-orphan")
 
@@ -61,6 +62,10 @@ class User(Base):
         back_populates="receiver", 
         foreign_keys="Notification.receiver_id"
     )
+
+    @property
+    def student_verified(self):
+        return bool(self.student_verified_at and self.public_college_name)
 
     @property
     def public_college_name(self):
@@ -393,6 +398,7 @@ class SquadMember(Base):
     __tablename__ = 'squad_members'
     post_id = Column(Integer, ForeignKey('project_squads.post_id'), primary_key=True)
     user_id = Column(Integer, ForeignKey('users.id'), primary_key=True, index=True)
+    last_read_id = Column(Integer, nullable=False, server_default='0')
 
 
 class SquadMessage(Base):
@@ -418,6 +424,7 @@ class Deal(Base):
     radius_km = Column(Float, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
     max_claims = Column(Integer, nullable=False)
+    squad_size = Column(Integer, nullable=False, server_default='1')
     claims_count = Column(Integer, nullable=False, server_default='0')
     is_boosted = Column(Boolean, nullable=False, server_default=false())
     is_test_boosted = Column(Boolean, nullable=False, server_default=false())
@@ -453,3 +460,63 @@ class Payment(Base):
 Index('uq_pending_deal_checkout', Payment.deal_id, Payment.environment, unique=True,
       postgresql_where=(Payment.status == 'pending') & Payment.deal_id.is_not(None),
       sqlite_where=(Payment.status == 'pending') & Payment.deal_id.is_not(None))
+
+
+class PulseStory(Base):
+    __tablename__ = 'pulse_stories'
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    text_content = Column(String(280))
+    media_url = Column(String(500))
+    bg_style = Column(String(20), nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    owner = relationship('User')
+
+
+class PulseView(Base):
+    __tablename__ = 'pulse_views'
+    story_id = Column(Integer, ForeignKey('pulse_stories.id', ondelete='CASCADE'), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+
+
+class PostPoll(Base):
+    __tablename__ = 'post_polls'
+    post_id = Column(Integer, ForeignKey('posts.id'), primary_key=True)
+    question = Column(String(280))
+    options = Column(JSON, nullable=False)
+
+
+class PostPollVote(Base):
+    __tablename__ = 'post_poll_votes'
+    post_id = Column(Integer, ForeignKey('post_polls.post_id'), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    option_index = Column(Integer, nullable=False)
+
+
+class PostPhoto(Base):
+    __tablename__ = 'post_photos'
+    post_id = Column(Integer, ForeignKey('posts.id'), primary_key=True)
+    position = Column(Integer, primary_key=True)
+    url = Column(String(500), nullable=False, index=True)
+
+
+class PushToken(Base):
+    __tablename__ = 'push_tokens'
+    token = Column(String(255), primary_key=True)
+    session_version = Column(Integer, nullable=False)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+
+
+class DealGroup(Base):
+    __tablename__ = 'deal_groups'
+    code = Column(String(32), primary_key=True)
+    deal_id = Column(Integer, ForeignKey('deals.id'), nullable=False, index=True)
+    unlocked = Column(Boolean, nullable=False, server_default=false())
+
+
+class DealGroupMember(Base):
+    __tablename__ = 'deal_group_members'
+    deal_id = Column(Integer, ForeignKey('deals.id'), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    code = Column(String(32), ForeignKey('deal_groups.code'), nullable=False, index=True)

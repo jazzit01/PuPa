@@ -72,8 +72,14 @@ app.include_router(admin_router)
 # --- CONNECT ROUTERS ---
 app.include_router(auth_router)
 app.include_router(users_router)
+from routers.pulse import router as pulse_router
+app.include_router(pulse_router)
 app.include_router(posts_router)
+from routers.posts import get_feed
+from schemas.post_schema import PostResponse
+app.add_api_route("/feed", get_feed, methods=["GET"], response_model=list[PostResponse], tags=["Posts"])
 app.include_router(chat_router)
+from services import push  # Register transaction hooks for Expo delivery.
 app.include_router(notifications_router)
 app.include_router(radar_router)
 app.include_router(deals_router)

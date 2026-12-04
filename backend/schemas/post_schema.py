@@ -12,6 +12,7 @@ class UserOut(BaseModel):
     user_type: Optional[str] = None
     college_name: Optional[str] = Field(default=None, validation_alias="public_college_name")
     is_verified_partner: bool = False
+    student_verified: bool = False
     selected_plan: Optional[str] = None
     
     class Config:
@@ -46,6 +47,19 @@ class CommentResponse(BaseModel):
         from_attributes = True
 
 # 3. Posts
+class PollInput(BaseModel):
+    question: str | None = Field(default=None, max_length=280)
+    options: list[str] = Field(min_length=2, max_length=4)
+
+    @field_validator('options')
+    @classmethod
+    def clean_options(cls, values):
+        options = [value.strip() for value in values]
+        if any(not option or len(option) > 80 for option in options) or len({o.casefold() for o in options}) != len(options):
+            raise ValueError('Choose two to four distinct options of at most 80 characters')
+        return options
+
+
 class PostCreate(GeoFields):
     category: Literal['general', 'collab'] = 'general'
     roles_needed: list[str] = Field(default_factory=list, max_length=8)
@@ -59,6 +73,8 @@ class PostCreate(GeoFields):
             raise ValueError('Use short role names')
         return list(dict.fromkeys(roles))
 
+    poll: PollInput | None = None
+    media_keys: list[str] = Field(default_factory=list, max_length=4)
     content: Optional[str] = Field(default=None, max_length=5000)
     image_url: Optional[str] = None
     video_url: Optional[str] = None
@@ -97,6 +113,8 @@ class PostResponse(BaseModel):
     owner_is_followed: bool = False
     same_college: bool = False
     engagement_score: int = 0
+    photo_urls: list[str] = Field(default_factory=list)
+    poll: dict | None = None
     
     # Allow recursion for reposts, but make it optional
     original_post: Optional['PostResponse'] = None

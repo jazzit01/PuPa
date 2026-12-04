@@ -16,15 +16,19 @@ def visible_user_clause(viewer_id):
     return and_(User.is_active == True, ~blocked_clause(viewer_id, User.id))
 
 
+def profile_audience_clause(owner_id, viewer_id, public_only=False):
+    private = exists(select(UserSettings.user_id).where(
+        UserSettings.user_id == owner_id, UserSettings.is_private == True))
+    if public_only:
+        return ~private
+    follows = exists(select(Follow.follower_id).where(
+        Follow.follower_id == viewer_id, Follow.followed_id == owner_id, Follow.private_access_granted == True))
+    return or_(~private, owner_id == viewer_id, follows)
+
+
 def basic_post_clause(post, viewer_id, public_only=False):
     owner = aliased(User)
-    private = exists(select(UserSettings.user_id).where(
-        UserSettings.user_id == post.user_id, UserSettings.is_private == True))
-    allowed = ~private
-    if not public_only:
-        follows = exists(select(Follow.follower_id).where(
-            Follow.follower_id == viewer_id, Follow.followed_id == post.user_id, Follow.private_access_granted == True))
-        allowed = or_(allowed, post.user_id == viewer_id, follows)
+    allowed = profile_audience_clause(post.user_id, viewer_id, public_only)
     return and_(post.is_hidden == False, post.is_deleted == False,
         exists(select(owner.id).where(owner.id == post.user_id, owner.is_active == True)),
         ~blocked_clause(viewer_id, post.user_id), allowed)

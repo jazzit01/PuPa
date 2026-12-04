@@ -50,6 +50,7 @@ async def get_unread_notif_count(
     return {"count": count}
 
 # --- 2. [PuPa FIX] MARK ALL AS READ (Clears Badge) ---
+@router.post("/read-all")
 @router.post("/mark_all_read")
 async def mark_all_read(
     db: Session = Depends(get_db), 

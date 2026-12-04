@@ -1,12 +1,13 @@
-from services.squads import join_squad
+from services.squads import insert_once, join_squad
 from services.engagement import record as record_activity
 from services.policy import accepted_follow_clause
 from fastapi import APIRouter, HTTPException, Depends, Query, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func, desc, and_
+from sqlalchemy import func, desc, and_, or_
 from typing import List, Literal
 from config import UPLOAD_DIR
-from models import MediaAsset, PostReaction
+from models import MediaAsset, PostReaction, PostPhoto, PostPoll, PostPollVote
 from sqlalchemy.exc import IntegrityError
 from services.policy import visible_posts, require_post, post_visibility_clause, blocked_clause, require_user
 from services.media import validate_media_reference
@@ -34,6 +35,27 @@ def extract_topics(content: str | None):
     if not content:
         return []
     return [tag.lower() for tag in re.findall(r"#(\w+)", content)]
+
+def poll_state(db, poll, user_id):
+    counts = [0] * len(poll.options)
+    for index, count in db.query(PostPollVote.option_index, func.count()).filter_by(
+        post_id=poll.post_id).group_by(PostPollVote.option_index):
+        counts[index] = count
+    vote = db.get(PostPollVote, (poll.post_id, user_id))
+    return {'question': poll.question, 'options': poll.options, 'total': sum(counts),
+            'counts': counts if vote else None, 'my_vote': vote.option_index if vote else None}
+
+
+def add_attachments(posts, db, user_id):
+    by_id = {post.id: post for post in posts}
+    by_id.update({post.original_post.id: post.original_post for post in posts if post.original_post})
+    for post in by_id.values():
+        post.photo_urls = []
+    for photo in db.query(PostPhoto).filter(PostPhoto.post_id.in_(by_id)).order_by(PostPhoto.position):
+        by_id[photo.post_id].photo_urls.append(photo.url)
+    for poll in db.query(PostPoll).filter(PostPoll.post_id.in_(by_id)):
+        by_id[poll.post_id].poll = poll_state(db, poll, user_id)
+
 
 def decorate_posts(posts: list[Post], db: Session, current_user: User):
     saved_ids = {s.post_id for s in db.query(SavedPost.post_id).filter(SavedPost.user_id == current_user.id).all()}
@@ -67,6 +89,7 @@ def decorate_posts(posts: list[Post], db: Session, current_user: User):
         bucket[reaction] = bucket.get(reaction, 0) + count
     my_reactions = {row.post_id: row.reaction for row in db.query(PostReaction).filter(PostReaction.user_id == current_user.id, PostReaction.post_id.in_(post_ids)).all()}
     now = datetime.utcnow()
+    add_attachments(posts, db, current_user.id)
     results = []
     for p in posts:
         p.likes_count = len(p.likes)
@@ -221,7 +244,7 @@ async def upload_pending(request: Request, user: User = Depends(get_current_user
 @router.post("", response_model=PostResponse, include_in_schema=False)
 @router.post("/", response_model=PostResponse)
 async def create_post(post: PostCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    if sum(value is not None for value in (post.media_key, post.image_url, post.video_url)) > 1:
+    if sum(bool(value) for value in (post.media_key, post.media_keys, post.image_url, post.video_url)) > 1:
         raise HTTPException(422, 'Choose one media attachment')
     legacy_asset = validate_media_reference(db, current_user, post.image_url, directory=UPLOAD_DIR)
     if post.video_url:
@@ -231,7 +254,7 @@ async def create_post(post: PostCreate, db: Session = Depends(get_db), current_u
         original = require_post(db, current_user, post.repost_of_id)
         if original.repost_of_id:
             original = require_post(db, current_user, original.repost_of_id)
-    if not (post.content and post.content.strip()) and not (post.image_url or post.video_url or post.media_key or original):
+    if not (post.content and post.content.strip()) and not (post.image_url or post.video_url or post.media_key or post.media_keys or original or (post.poll and post.poll.question and post.poll.question.strip())):
         raise HTTPException(422, 'A post needs text or media')
     if post.roles_needed and post.category != 'collab':
         raise HTTPException(422, 'Roles require a collab post')
@@ -244,6 +267,8 @@ async def create_post(post: PostCreate, db: Session = Depends(get_db), current_u
             raise HTTPException(403, 'Verify your student account first')
         if post.campus_id is not None and post.campus_id != campus_id:
             raise HTTPException(422, 'Choose your verified campus')
+    if post.poll and not ((post.poll.question or '').strip() or (post.content or '').strip()):
+        raise HTTPException(422, 'Add a poll question')
     city_id = post.city_id or current_user.city_id or 'pune'
     active_city(db, city_id)
     asset = None
@@ -263,7 +288,21 @@ async def create_post(post: PostCreate, db: Session = Depends(get_db), current_u
                     category=post.category, roles_needed=post.roles_needed, campus_only=post.campus_only,
                     media_key=legacy_asset.filename if legacy_asset else None,
                     user_id=current_user.id, repost_of_id=original.id if original else None)
+    photos = []
+    grants = []
     try:
+        for key in dict.fromkeys(post.media_keys):
+            photo_grant = post_media.validate_grant(current_user, key)
+            if photo_grant['mime'] in post_media.VIDEO_TYPES:
+                raise HTTPException(422, 'Albums only support photos')
+            if db.query(MediaAsset.filename).filter_by(upload_id=photo_grant['key']).first():
+                raise HTTPException(409, 'Upload already used')
+            photos.append(await run_in_threadpool(post_media.prepare_post_media, photo_grant, current_user.id))
+            grants.append(photo_grant)
+        if photos:
+            new_post.image_url = f'/uploads/{photos[0].filename}'
+            new_post.media_key = photos[0].filename
+            db.add_all(photos)
         if asset:
             new_post.media_key = asset.filename
             url = f'/uploads/{asset.filename}'
@@ -274,11 +313,22 @@ async def create_post(post: PostCreate, db: Session = Depends(get_db), current_u
             db.add(asset)
         db.add(new_post)
         db.flush()
+        for position, photo in enumerate(photos):
+            db.add(PostPhoto(post_id=new_post.id, position=position, url=f'/uploads/{photo.filename}'))
+        if post.poll:
+            db.add(PostPoll(post_id=new_post.id, question=(post.poll.question or '').strip() or None, options=post.poll.options))
         if original and original.user_id != current_user.id:
-            db.add(Notification(type='shoutout', receiver_id=original.user_id, sender_id=current_user.id, post_id=new_post.id))
+            db.add(Notification(type='quote' if post.content and post.content.strip() else 'shoutout', receiver_id=original.user_id, sender_id=current_user.id, post_id=new_post.id))
         db.commit()
     except Exception as error:
         db.rollback()
+        for photo in photos:
+            try:
+                await run_in_threadpool(post_media.discard_media, photo)
+            except Exception:
+                logging.getLogger(__name__).warning('Could not remove uncommitted photo', exc_info=True)
+        if photos and isinstance(error, IntegrityError):
+            raise HTTPException(409, 'Upload already used') from error
         if asset:
             try:
                 await run_in_threadpool(post_media.discard_media, asset)
@@ -292,13 +342,20 @@ async def create_post(post: PostCreate, db: Session = Depends(get_db), current_u
             await run_in_threadpool(post_media.discard_pending, grant)
         except Exception:
             logging.getLogger(__name__).warning('Could not remove pending post media', exc_info=True)
+    for photo_grant in grants:
+        try:
+            await run_in_threadpool(post_media.discard_pending, photo_grant)
+        except Exception:
+            logging.getLogger(__name__).warning('Could not remove pending photo', exc_info=True)
     db.refresh(new_post)
+    add_attachments([new_post], db, current_user.id)
     return new_post
 
 
 # 2. Get Feed
 @router.get("/feed", response_model=List[PostResponse])
 async def get_feed(
+    tab: Literal['for_you', 'following', 'campus'] | None = None,
     mode: Literal['for_you', 'following'] = Query('for_you'),
     before_id: int | None = Query(None, gt=0), limit: int = Query(30, ge=1, le=50),
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user), geo: GeoFilter = Depends(geo_filter)
@@ -307,13 +364,37 @@ async def get_feed(
         joinedload(Post.owner).joinedload(User.settings), joinedload(Post.likes),
         joinedload(Post.comments), joinedload(Post.original_post).joinedload(Post.owner).joinedload(User.settings))
     query = geo.apply(query, Post)
+    mode = tab or mode
+    if mode == 'campus':
+        if not current_user.student_verified_at or not current_user.student_campus_id:
+            return []
+        query = query.filter(Post.user_id.in_(db.query(User.id).filter(
+            User.student_verified_at.is_not(None), User.student_campus_id == current_user.student_campus_id)))
     if mode == 'following':
         query = query.filter(Post.user_id.in_(db.query(Follow.followed_id).filter(Follow.follower_id == current_user.id, accepted_follow_clause())))
+    chronological = tab in ('following', 'campus')
     if before_id:
-        query = query.filter(Post.id < before_id)
-    posts = query.order_by(Post.id.desc()).limit(limit).all()
+        if chronological:
+            anchor = visible_posts(db, current_user).filter(Post.id == before_id).with_entities(
+                Post.created_at).correlate(None).scalar_subquery()
+            query = query.filter(or_(Post.created_at < anchor,
+                and_(Post.created_at == anchor, Post.id < before_id)))
+        else:
+            query = query.filter(Post.id < before_id)
+    order = (Post.created_at.desc(), Post.id.desc()) if chronological else (Post.id.desc(),)
+    posts = query.order_by(*order).limit(limit).all()
     decorated = decorate_posts(posts, db, current_user)
-    return sorted(decorated, key=lambda post: post.id, reverse=True) if mode == 'following' else decorated
+    if chronological:
+        return sorted(decorated, key=lambda post: (post.created_at, post.id), reverse=True)
+    if tab is None:
+        return sorted(decorated, key=lambda post: post.id, reverse=True) if mode == 'following' else decorated
+    now = datetime.utcnow()
+    def score(post):
+        hours = max(0, (now - post.created_at.replace(tzinfo=None)).total_seconds() / 3600)
+        peer = (current_user.student_verified_at and current_user.student_campus_id and
+                post.owner.student_verified_at and post.owner.student_campus_id == current_user.student_campus_id)
+        return (post.engagement_score / (hours + 2) + 2 / (hours + 1) + (1 if peer else 0), post.id)
+    return sorted(decorated, key=score, reverse=True)
 
 # 2.1 Get Saved Posts
 @router.get("/saved", response_model=List[PostResponse])
@@ -830,3 +911,27 @@ def join_project_squad(post_id: int, db: Session = Depends(get_db), user: User =
         raise HTTPException(404, 'Squad not found')
     join_squad(db, post, user.id)
     return {'squad_id': post.id}
+
+
+class VoteInput(BaseModel):
+    option_index: int = Field(ge=0, le=3)
+
+
+@router.post('/{post_id}/vote')
+def vote(post_id: int, payload: VoteInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    post = require_post(db, user, post_id)
+    poll = db.query(PostPoll).filter_by(post_id=post_id).with_for_update().first()
+    if not poll:
+        raise HTTPException(404, 'Poll not found')
+    if payload.option_index >= len(poll.options):
+        raise HTTPException(422, 'Invalid option')
+    inserted = insert_once(db, PostPollVote, {'post_id': post_id, 'user_id': user.id,
+                                            'option_index': payload.option_index}, ['post_id', 'user_id'])
+    if not inserted.rowcount:
+        existing = db.get(PostPollVote, (post_id, user.id))
+        if existing.option_index != payload.option_index:
+            raise HTTPException(409, 'Already voted')
+    elif post.user_id != user.id and db.query(PostPollVote).filter_by(post_id=post_id).count() in (5, 10, 25, 50, 100):
+        db.add(Notification(type='poll_milestone', sender_id=user.id, receiver_id=post.user_id, post_id=post_id))
+    db.commit()
+    return poll_state(db, poll, user.id)

@@ -23,8 +23,6 @@ type ActivityItem =
 function getSectionLabel(rawDate: string) {
   const date = new Date(rawDate);
   const now = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(now.getDate() - 1);
 
   const isSameDay = (a: Date, b: Date) =>
     a.getDate() === b.getDate() &&
@@ -32,7 +30,6 @@ function getSectionLabel(rawDate: string) {
     a.getFullYear() === b.getFullYear();
 
   if (isSameDay(date, now)) return 'Today';
-  if (isSameDay(date, yesterday)) return 'Yesterday';
   return 'Earlier';
 }
 
@@ -106,7 +103,7 @@ export default function NotificationsScreen({ navigation }: any) {
     }
 
     if (currentToken.current !== userToken) return;
-    if (item.type === 'deal_claimed' || item.type === 'deal_redeemed') {
+    if (['deal_claimed', 'deal_redeemed', 'deal_unlocked'].includes(item.type)) {
       navigation.navigate('Deals', item.type === 'deal_claimed' ? { merchant: true } : { wallet: true });
       return;
     }
@@ -143,7 +140,7 @@ export default function NotificationsScreen({ navigation }: any) {
       if (filter === 'unread') return !item.is_read;
       if (filter === 'likes') return item.type === 'like';
       if (filter === 'comments') return ['comment', 'community_reply'].includes(item.type);
-      if (filter === 'deals') return ['deal_claimed', 'deal_redeemed'].includes(item.type);
+      if (filter === 'deals') return ['deal_claimed', 'deal_redeemed', 'deal_unlocked'].includes(item.type);
       if (filter === 'follows') return ['follow', 'follow_request'].includes(item.type);
       return true;
     });
@@ -177,12 +174,15 @@ export default function NotificationsScreen({ navigation }: any) {
   };
 
   const getMessage = (item: any) => {
+    if (item.type === 'poll_milestone') return 'helped your poll reach a milestone';
+    if (item.type === 'deal_unlocked') return 'unlocked your squad pass';
     if (item.type === 'deal_claimed') return 'claimed your deal';
     if (item.type === 'deal_redeemed') return 'redeemed your pass';
     if (item.type === 'community_reply') return 'replied to your campus post';
     if (item.type === 'follow_request') return 'requested to follow you';
     if (item.type === 'like') return 'liked your post';
     if (item.type === 'comment') return 'commented on your post';
+    if (item.type === 'quote') return 'quoted your post';
     if (item.type === 'shoutout') return 'shared your post';
     if (item.type === 'follow') return 'started following you';
     return 'interacted with you';

@@ -1,10 +1,14 @@
 import { useJoinSquad } from '../hooks/useJoinSquad';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import React, { useContext, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { Animated, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { BadgeCheck, Bookmark, Ellipsis, Flame, Heart, MessageCircle, Repeat2, Send } from 'lucide-react-native';
+import { BadgeCheck, Bookmark, Ellipsis, Heart, MessageCircle, Repeat2, Send, Share2 } from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
+import axios from 'axios';
+import PostPollCard, { type Poll } from './PostPollCard';
+import { useToast } from '../context/ToastContext';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { Avatar, Text, TouchableOpacity } from '../design/primitives';
@@ -24,6 +28,9 @@ interface PostCardProps {
   rolesNeeded?: string[];
   campusOnly?: boolean;
   username: string;
+  displayName?: string;
+  photoUrls?: string[];
+  poll?: Poll | null;
   ownerId?: number;
   ownerImage?: string | null;
   userType?: string | null;
@@ -43,8 +50,6 @@ interface PostCardProps {
   onUserPress?: () => void;
   onPraise: () => void;
   onComment: () => void;
-  onShoutout: () => void;
-  onShare: () => void;
   onDelete: () => void;
   onSave?: () => void;
 }
@@ -61,16 +66,24 @@ export default function PostCard(props: PostCardProps) {
   const styles = useStyles(createStyles);
   const { width, height, fontScale } = useWindowDimensions();
   const [cardWidth, setCardWidth] = useState(width);
-  const lastPhotoPress = useRef(0);
+  const pendingTap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [photo, setPhoto] = useState<string>();
+  const [photoZoomed, setPhotoZoomed] = useState(false);
+  const closePhoto = () => {
+    setPhoto(undefined);
+    setPhotoZoomed(false);
+  };
   const burst = useRef(new Animated.Value(0)).current;
   const reduced = useReducedMotion();
-  const photoPress = () => {
-    const now = Date.now();
-    if (now - lastPhotoPress.current >= 300) {
-      lastPhotoPress.current = now;
+  useEffect(() => () => clearTimeout(pendingTap.current), []);
+  const haptic = () => { if (Platform.OS !== 'web') void Haptics.selectionAsync().catch(() => {}); };
+  const photoPress = (uri: string) => {
+    if (!pendingTap.current) {
+      pendingTap.current = setTimeout(() => { pendingTap.current = undefined; setPhoto(uri); }, 280);
       return;
     }
-    lastPhotoPress.current = 0;
+    clearTimeout(pendingTap.current); pendingTap.current = undefined;
+    haptic();
     if (!props.isLiked) {
       if (props.onReact) void props.onReact('like');
       else props.onPraise();
@@ -84,19 +97,48 @@ export default function PostCard(props: PostCardProps) {
       Animated.timing(burst, { toValue: 2, duration: 230, useNativeDriver: true }),
     ]).start();
   };
-  const [menu, setMenu] = useState<'more' | 'reactions' | 'delete' | null>(null);
+  const [menu, setMenu] = useState<'more' | 'reactions' | 'delete' | 'repost' | null>(null);
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
-  const { userData } = useAuth();
+  const { userData, userToken } = useAuth();
+  const toast = useToast();
   const squad = useJoinSquad(props.category === 'collab' ? props.postId : undefined);
   const isOwner = !!props.ownerId && String(props.ownerId) === String(userData?.user_id);
   const canMessage = !!props.ownerId && !isOwner;
-  const columns = actionColumns(cardWidth, fontScale, canMessage ? 4 : 3);
-  const activity = props.originalPost ? 'shoutout' : props.category === 'collab' ? 'collab' : props.videoUrl ? 'clip' : props.imageUrl ? 'photo'
-    : /\b(collab|collaboration)\b/i.test(props.content || '') ? 'collab'
-    : /\b(idea|project)\b/i.test(props.content || '') ? 'idea' : 'vibe';
-  const glyph: Record<string, string> = { idea: "💡", collab: "🚀", vibe: "🔥", photo: "📷", clip: "▶", shoutout: "↗" };
-  const metadata = [`${glyph[activity]} ${activity}`, props.time.replace(/ ago$/, '').replace('Just now', 'now')].filter(Boolean).join(' · ');
+  const columns = actionColumns(cardWidth, fontScale, canMessage ? 5 : 4);
+  const photos = props.photoUrls?.length ? props.photoUrls.map(url => API_URL + url) : props.imageUrl ? [props.imageUrl] : [];
+  const [reposts, setReposts] = useState(0);
+  const reposting = useRef(false);
+  async function repost() {
+    if (!props.postId || reposting.current) return;
+    reposting.current = true;
+    setReposts(count => count + 1);
+    try {
+      await axios.post(`${API_URL}/posts/${props.postId}/shoutout`, {}, { headers: { Authorization: `Bearer ${userToken}` } });
+      toast('reposted');
+    } catch { setReposts(count => count - 1); toast('repost failed'); }
+    finally { reposting.current = false; }
+  }
+  async function share(whatsapp = false) {
+    if (!props.postId) return;
+    const message = [props.content?.trim(), `https://wson.app/p/${props.postId}`].filter(Boolean).join('\n\n');
+    try {
+      if (whatsapp) await Linking.openURL('https://wa.me/?text=' + encodeURIComponent(message));
+      else if (Platform.OS !== 'web') await Share.share({ message });
+      else if (navigator.share) await navigator.share({ text: message });
+      else { await navigator.clipboard.writeText(message); toast('link copied'); }
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) toast('share unavailable');
+    }
+  }
+  async function openMention(mention: string) {
+    try {
+      const { data } = await axios.get(`${API_URL}/users/by-username/${encodeURIComponent(mention)}`, {
+        headers: { Authorization: `Bearer ${userToken}` },
+      });
+      navigation.navigate('UserProfile', { userId: data.id });
+    } catch { toast('account unavailable'); }
+  }
   const original = props.originalPost;
   const run = (action: () => void) => { setMenu(null); action(); };
 
@@ -106,11 +148,11 @@ export default function PostCard(props: PostCardProps) {
         {props.ownerImage ? <MediaImage source={{ uri: `${API_URL}${props.ownerImage}` }} style={styles.avatar} /> : <Avatar name={props.username} />}
         <View style={styles.identity}>
           <View style={styles.handle}>
-            <Text numberOfLines={1} style={styles.username}>@{props.username}</Text>
+            <Text numberOfLines={1} style={styles.username}>{props.displayName || `@${props.username}`}</Text>
             <AccountCategoryIcon userId={props.ownerId} userType={props.userType} />
             {props.isVerified && <View accessible accessibilityLabel="Verified account"><BadgeCheck size={sizes.metadata} color={colors.link} /></View>}
           </View>
-          <Text numberOfLines={1} style={styles.pill}>{metadata}</Text>
+          <Text numberOfLines={1} style={styles.pill}>{props.time}</Text>
         </View>
       </TouchableOpacity>
       <TouchableOpacity accessibilityLabel="Post options" onPress={() => setMenu('more')} style={styles.options}>
@@ -118,14 +160,25 @@ export default function PostCard(props: PostCardProps) {
         <Ellipsis size={sizes.icon} color={colors.muted} />
       </TouchableOpacity>
     </View>
-    {!!props.content && <Text style={styles.content}>{props.content}</Text>}
-    {props.imageUrl && <Pressable accessible={false} style={styles.media} onPress={photoPress}>
-      <FeedPhoto key={props.imageUrl} uri={props.imageUrl} />
+    {!!props.content && <Text style={styles.content}>{props.content.split(/([#@][\p{L}\p{N}_.]+[\p{L}\p{N}_]|[#@][\p{L}\p{N}_])/u).map((part, index) =>
+      /^[@#]/.test(part) && index % 2 === 1 ? <Text key={index} accessibilityRole="link" style={{ color: colors.link, fontWeight: '700' }}
+        onPress={() => part[0] === '#' ? navigation.navigate('TopicFeed', { topicName: part.slice(1) }) : void openMention(part.slice(1))}>{part}</Text> : part)}</Text>}
+    {photos.length > 0 && <View style={styles.media}>
+      {photos.length === 1 ? <Pressable accessibilityLabel="Open photo" onPress={() => photoPress(photos[0])}>
+        <FeedPhoto key={photos[0]} uri={photos[0]} />
+      </Pressable> : <View style={styles.album}>
+        {photos.map((uri, index) => <Pressable key={uri} accessibilityLabel={`Open photo ${index + 1}`}
+          onPress={() => photoPress(uri)} style={{ width: '50%', height: photos.length === 2 || (photos.length === 3 && index === 0) ? '100%' : '50%',
+            position: photos.length === 3 && index === 2 ? 'absolute' : 'relative', right: photos.length === 3 && index === 2 ? 0 : undefined, bottom: photos.length === 3 && index === 2 ? 0 : undefined }}>
+          <MediaImage source={{ uri }} resizeMode="cover" style={StyleSheet.absoluteFillObject} />
+        </Pressable>)}
+      </View>}
       <Animated.View pointerEvents="none" style={[styles.burst, {
         opacity: burst.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }),
         transform: [{ scale: burst.interpolate({ inputRange: [0, 1, 2], outputRange: [.45, 1, 1.28] }) }],
       }]}><Heart size={84} color="white" fill={colors.reaction} strokeWidth={1.8} /></Animated.View>
-    </Pressable>}
+    </View>}
+    {props.poll && props.postId && <PostPollCard key={props.postId} id={props.postId} poll={props.poll} />}
     {props.videoUrl && <View style={styles.media}><Clip uri={props.videoUrl} /></View>}
     {original && <View style={styles.quote}>
       <View style={styles.handle}>
@@ -144,21 +197,40 @@ export default function PostCard(props: PostCardProps) {
       </TouchableOpacity>
     </View>}
     <View testID="post-actions" style={styles.footer}>
-      <PostAction columns={columns} label={props.isLiked ? 'Remove vibe' : 'Vibe'} count={props.likes} onPress={props.onPraise}
+      <PostAction columns={columns} label={props.isLiked ? 'Remove vibe' : 'Vibe'} count={props.likes} onPress={() => { haptic(); props.onPraise(); }}
         onLongPress={props.onReact ? () => setMenu('reactions') : undefined}
         icon={props.myReaction && props.myReaction !== 'like'
           ? <Text style={{ fontSize: sizes.iconSmall }}>{reactions[props.myReaction]}</Text>
-          : <Flame size={sizes.iconSmall} color={props.isLiked ? colors.reaction : colors.muted} fill={props.isLiked ? colors.reaction : 'none'} />} />
+          : <Heart size={sizes.iconSmall} color={props.isLiked ? colors.reaction : colors.muted} fill={props.isLiked ? colors.reaction : 'none'} />} />
       <PostAction columns={columns} label="Reply" count={props.comments} onPress={props.onComment} icon={<MessageCircle size={sizes.iconSmall} color={colors.muted} />} />
-      <PostAction columns={columns} label="Shoutout" count={props.shoutouts} onPress={props.onShoutout} icon={<Repeat2 size={sizes.iconSmall} color={colors.muted} />} />
+      <PostAction columns={columns} label="Repost or quote" count={props.shoutouts + reposts} onPress={() => setMenu('repost')} icon={<Repeat2 size={sizes.iconSmall} color={colors.muted} />} />
       {canMessage ? <PostAction columns={columns} label={`Message @${props.username}`} onPress={() => navigation.navigate('Chat', { otherUserId: props.ownerId, otherUsername: props.username })} icon={<Send size={sizes.iconSmall} color={colors.muted} />} /> : null}
+      <PostAction columns={columns} label="Share post" onPress={() => void share()} icon={<Share2 size={sizes.iconSmall} color={colors.muted} />} />
     </View>
 
+    <Modal visible={!!photo} animationType="fade" onRequestClose={closePhoto}>
+      <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom, backgroundColor: colors.background }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: space.gutter }}>
+          <TouchableOpacity accessibilityRole="button" onPress={closePhoto}><Text>Close photo</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setPhotoZoomed(value => !value)}><Text>{photoZoomed ? 'Zoom out' : 'Zoom in'}</Text></TouchableOpacity>
+        </View>
+        {!!photo && <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+          <ScrollView horizontal scrollEnabled={photoZoomed}>
+            <MediaImage source={{ uri: photo }} resizeMode="contain" style={{ width: width * (photoZoomed ? 2 : 1), height: height * (photoZoomed ? 1.56 : .78) }} />
+          </ScrollView>
+        </ScrollView>}
+      </View>
+    </Modal>
     <Modal transparent visible={menu !== null} animationType="fade" onRequestClose={() => setMenu(null)}>
       <View style={[styles.overlay, { paddingTop: insets.top + space.gutter, paddingBottom: insets.bottom + space.gutter }]}>
         <TouchableOpacity accessibilityLabel="Dismiss post options" style={StyleSheet.absoluteFillObject} onPress={() => setMenu(null)} />
         <ScrollView accessibilityViewIsModal keyboardShouldPersistTaps="handled" style={[styles.sheet, { maxHeight: height - insets.top - insets.bottom - space.xl }]}>
-          {menu === 'delete' ? <>
+          {menu === 'repost' ? <>
+            <TouchableOpacity style={styles.option} onPress={() => run(() => void repost())}><Text>Repost</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.option} onPress={() => run(() => navigation.navigate('CreatePost', {
+              quote: { id: props.postId, username: props.username, content: props.content },
+            }))}><Text>Quote Post</Text></TouchableOpacity>
+          </> : menu === 'delete' ? <>
             <Text style={[typography.label, { textAlign: 'center' }]}>Delete this post?</Text>
             <TouchableOpacity style={styles.option} onPress={() => run(props.onDelete)}><Text style={{ color: colors.danger }}>Confirm delete</Text></TouchableOpacity>
           </> : menu === 'reactions' ? <>
@@ -170,7 +242,8 @@ export default function PostCard(props: PostCardProps) {
           </> : <>
             {props.onSave && <TouchableOpacity style={styles.option} onPress={() => run(() => props.onSave?.())}><Text>{props.isSaved ? 'unsave' : 'save'}</Text></TouchableOpacity>}
             {props.onReact && <TouchableOpacity style={styles.option} onPress={() => setMenu('reactions')}><Text>choose vibe</Text></TouchableOpacity>}
-            <TouchableOpacity style={styles.option} onPress={() => run(props.onShare)}><Text>share</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.option} onPress={() => run(() => void share())}><Text>share</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.option} onPress={() => run(() => void share(true))}><Text>Share to WhatsApp</Text></TouchableOpacity>
             {isOwner && <TouchableOpacity style={styles.option} onPress={() => setMenu('delete')}><Text style={{ color: colors.danger }}>Delete</Text></TouchableOpacity>}
             {!isOwner && !!props.postId && <TouchableOpacity style={styles.option} onPress={() => run(() => navigation.navigate('Safety', {
               target: { type: 'post', id: props.postId, label: 'post' },
@@ -194,10 +267,11 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   handle: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   username: { ...typography.label, fontWeight: '700' },
   avatar: { width: sizes.avatar.feed, height: sizes.avatar.feed, borderRadius: radius.round, backgroundColor: colors.raised },
-  pill: { ...typography.caption, color: colors.muted, backgroundColor: colors.raised, alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: space.sm, borderRadius: radius.round },
+  pill: { ...typography.caption, color: colors.muted },
   options: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
-  content: { fontSize: 17, lineHeight: 25, paddingHorizontal: space.gutter },
-  media: { marginHorizontal: space.gutter },
+  content: { fontSize: 15, lineHeight: 21.75, paddingHorizontal: space.gutter },
+  media: { marginHorizontal: space.gutter, overflow: 'hidden', borderRadius: 14 },
+  album: { flexDirection: 'row', flexWrap: 'wrap', aspectRatio: 16 / 9 },
   burst: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
   quote: { borderLeftWidth: 1, borderColor: colors.line, marginHorizontal: space.gutter, paddingLeft: space.md, gap: space.sm },
   quoteAuthor: { ...typography.label, color: colors.muted },

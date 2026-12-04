@@ -19,7 +19,7 @@ export default function InboxScreen({ navigation }: any) {
 
   const { userToken, userData } = useAuth();
 
-  const [squads, setSquads] = useState<{id: number; title: string}[]>([]);
+  const [squads, setSquads] = useState<{id: number; title: string; unread_count?: number; last_message?: string; timestamp?: string}[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -171,7 +171,9 @@ export default function InboxScreen({ navigation }: any) {
       {squads.length > 0 && <View style={{ paddingHorizontal: space.gutter, maxHeight: 112 }}>
         <FlatList data={squads} horizontal keyExtractor={item => String(item.id)} renderItem={({ item }) =>
           <TouchableOpacity accessibilityLabel={`Squad: ${item.title}`} onPress={() => navigation.navigate('SquadChat', { squadId: item.id })} style={{ backgroundColor: colors.raised, borderRadius: radius.round, paddingHorizontal: space.md, marginRight: space.sm, maxWidth: 220 }}>
-            <Text numberOfLines={1} style={typography.label}># {item.title}</Text>
+            <Text numberOfLines={1} style={typography.label}># {item.title}{item.unread_count ? ' · ' + item.unread_count : ''}</Text>
+            {!!item.last_message && <Text numberOfLines={1}>{item.last_message}</Text>}
+            {!!item.timestamp && <Text style={{ ...typography.caption, color: colors.muted }}>{timeAgo(item.timestamp)}</Text>}
           </TouchableOpacity>} />
       </View>}
       <FlatList

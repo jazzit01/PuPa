@@ -91,6 +91,7 @@ GitHub Actions -> tests / container or Android builds
 | `/chat` | Inbox, unread, history/send, explicit read receipts, message mutations, WebSocket |
 | `/notifications` | Visible activity list, unread badge and read mutations |
 | `/safety` | Block list, blocks, follow requests, reports |
+| `/pulse` | Active 24-hour status stories, publication, view receipts and owner deletion |
 | `/hotspots` | Radar including active nearby Flash Deals |
 | `/deals` | Nearby browse, merchant publishing and counts, student wallet and claims, merchant redemption |
 | `/payments/payu` | Plans, checkout handoff, merchant payment history/status, signed provider callbacks |
@@ -99,7 +100,7 @@ GitHub Actions -> tests / container or Android builds
 
 ## 3. Database Schema & State Shape
 
-The following maps all ORM tables from [models.py](backend/models.py). Composite keys are given in parentheses. The migration chain is `0001`–`0015`. It adds security/privacy, message idempotency, short video, community/catalog, reactions and soft-delete flags, private follow consent, community saves, daily engagement, contact details, community notifications, historical database media, geo and upload metadata, project squads, student verification, Flash Deals, claims and payments. [Migration revisions](backend/migrations/versions/) · [Alembic environment](backend/migrations/env.py)
+The following maps all ORM tables from [models.py](backend/models.py). Composite keys are given in parentheses. The migration chain is `0001`–`0016`. It adds security/privacy, message idempotency, short video, community/catalog, reactions and soft-delete flags, private follow consent, community saves, daily engagement, contact details, community notifications, historical database media, geo and upload metadata, project squads, student verification, Flash Deals, claims and payments. [Migration revisions](backend/migrations/versions/) · [Alembic environment](backend/migrations/env.py)
 
 | Table(s) | Principal fields and relationships |
 | --- | --- |
@@ -157,7 +158,7 @@ The following maps all ORM tables from [models.py](backend/models.py). Composite
 
 1. The composer requests `POST /posts/media/presign` with the MIME type, exact byte count, and clip duration if known. It sends bytes in a raw PUT to the short-lived R2 URL or the authenticated local endpoint. The signed grant is tied to the account and session, and the PUT has no database attachment.
 2. `POST /posts` accepts the opaque `media_key`. The API reads the bounded upload, validates and re-encodes JPEG or video, and measures actual video duration against the strict 15-second cap. It writes the verified object under a server-only key. A single SQL transaction registers metadata, creates the post, and writes any shoutout notification. A unique upload ID prevents reattachment of the same grant. On a failed transaction, the API attempts to remove the final object. Compatibility multipart routes and avatar uploads stage verified files with expiring owner receipts. The post or profile mutation registers their metadata in its own transaction.
-3. Home fetches the main feed from `GET /posts/feed`. Explore searches visible posts, people, tags and campuses. Hotspot handles proximity separately. Feed paging uses the existing `before_id` cursor. The query applies visibility and decorates results. Media is read through the authenticated API for both local and R2 bytes. View activity is sent separately to `POST /users/me/activity`.
+3. Home fetches For You, Following and Campus from `GET /posts/feed?tab=...`. Verified campus membership drives the Campus tab. Explore searches visible posts, people, tags and campuses. Hotspot handles proximity separately. Feed paging uses the existing `before_id` cursor. The query applies visibility and decorates results. Media is read through the authenticated API for both local and R2 bytes. View activity is sent separately to `POST /users/me/activity`.
 4. Reactions, saves and comments call their post routes. A first positive reaction can create a like notification. Comment and notification rows commit together. Activity applies visibility when listing or counting notifications and supports marking one or all as read.
 
 [Composer](frontend/src/screens/CreatePostScreen.tsx) · [Home](frontend/src/screens/HomeScreen.tsx) · [Posts](backend/routers/posts.py) · [Media validation](backend/services/media.py) · [Video](backend/services/video.py) · [Notifications](backend/routers/notifications.py)
@@ -204,6 +205,13 @@ The following maps all ORM tables from [models.py](backend/models.py). Composite
 [Deals API](backend/routers/deals.py) · [PayU API](backend/routers/payments.py) · [PayU protocol](backend/services/payu.py) · [Wallet](frontend/src/screens/DealsScreen.tsx) · [Scanner](frontend/src/screens/DealScanScreen.tsx) · [Checkout](frontend/src/screens/PayUCheckoutScreen.tsx) · [Admin API](backend/routers/admin.py)
 
 **Asynchronous and event-driven behavior.** Recovery mail runs as a FastAPI background task inside the API process. Video is offloaded to a thread pool within an upload request. Chat uses ping/pong and client HTTP resync. The broker delivers local events in-process and, with Redis configured, relays them to other workers through a deployment-scoped Pub/Sub channel. Pub/Sub is best effort and has no history. UnreadContext polls every 15 seconds while active and refreshes on foregrounding. Inbox polls every 6 seconds and TrendingPill every 60 seconds. Staging startup applies migrations under a PostgreSQL advisory lock. Engagement and rate bucket pruning are request-driven. The source has no registered cron or external queue worker. PayU delivers signed form webhooks. The deploy script makes an outbound Render hook call and polls readiness. [Mail task](backend/routers/auth.py) · [Upload](backend/routers/posts.py) · [Unread context](frontend/src/context/UnreadContext.tsx) · [Inbox](frontend/src/screens/InboxScreen.tsx) · [Trending](frontend/src/components/TrendingPill.tsx) · [Engagement](backend/services/engagement.py) · [Throttling](backend/services/security.py) · [Deployment hook](deployment/deploy-staging.cjs)
+
+### 5.8 Pulse, polls and squad deals
+
+- Pulse attaches verified media through the existing upload grant flow. Private-account visibility, blocks and expiration apply to both the strip and media access. View receipts do not extend the expiration.
+- Free-form posts accept up to four signed photo grants or one short video. Quotes keep the original visibility checks. Polls store one vote per account and notify the author at voter milestones.
+- A squad deal holds no inventory before it fills. Each member checks in through the venue radius. The final join allocates all passes in one transaction, and each member receives a distinct token in the wallet.
+- Native push registration requires an Expo project ID via `EXPO_PUBLIC_EAS_PROJECT_ID` or EAS config, and configured FCM/APNs credentials. The API sends best-effort generic alerts after a notification commits when `EXPO_PUSH_ACCESS_TOKEN` is set. The HTTPS post links require hosting at `wson.app` and valid app association files for native routing.
 
 ## 6. External Integrations & Environment Variables
 

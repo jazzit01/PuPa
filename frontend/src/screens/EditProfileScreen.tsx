@@ -11,6 +11,7 @@ import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../context/AuthContext';
+import { uploadMedia } from '../api/media';
 import { API_URL } from '../config';
 
 const COLLEGES = ["MIT Pune", "COEP", "Symbiosis", "Sinhgad", "PICT", "VIIT", "Modern College", "Other"];
@@ -38,6 +39,8 @@ export default function EditProfileScreen({ route, navigation }: any) {
     existingProfile?.profile_image_url ? `${API_URL}${existingProfile.profile_image_url}` : null
   );
 
+  const [avatarAsset, setAvatarAsset] = useState<ImagePicker.ImagePickerAsset>();
+  const [coverAsset, setCoverAsset] = useState<ImagePicker.ImagePickerAsset>();
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
 
@@ -65,14 +68,17 @@ export default function EditProfileScreen({ route, navigation }: any) {
     return () => clearTimeout(delayDebounceFn);
   }, [username]);
 
-  const pickImage = async () => {
+  const pickImage = async (cover = false) => {
     let result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
-      aspect: [1, 1],
+      aspect: cover ? [3, 1] : [1, 1],
       quality: 0.5,
     });
-    if (!result.canceled) setImage(result.assets[0].uri);
+    if (!result.canceled) {
+      if (cover) setCoverAsset(result.assets[0]);
+      else { setAvatarAsset(result.assets[0]); setImage(result.assets[0].uri); }
+    }
   };
 
   const handleSave = async () => {
@@ -83,29 +89,16 @@ export default function EditProfileScreen({ route, navigation }: any) {
 
     setLoading(true);
     try {
-      let serverImageUrl = existingProfile?.profile_image_url;
-
-      if (image && image.startsWith('file')) {
-        const formData = new FormData();
-        // @ts-ignore
-        formData.append('file', { uri: image, name: 'profile.jpg', type: 'image/jpeg' });
-
-        // [PuPa Note] Ensure backend has /posts/upload or /users/upload
-        const uploadRes = await axios.post(`${API_URL}/posts/upload`, formData, {
-          headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${userToken}` }
-        });
-        serverImageUrl = uploadRes.data.url;
-      }
-
-      // [PuPa FIX] Use PUT /users/me to update
+      const avatar_media_key = avatarAsset ? await uploadMedia(avatarAsset, userToken) : undefined;
+      const cover_media_key = coverAsset ? await uploadMedia(coverAsset, userToken) : undefined;
       await axios.put(`${API_URL}/users/me`, {
         full_name: fullName,
         username: username,
         bio: bio,
-        college_name: college === 'Select Campus' ? null : college,
+        ...(!existingProfile?.student_verified ? { college_name: college === 'Select Campus' ? null : college } : {}),
         partner_details: course,
         ...(isBusiness ? { address, contact_details: contactDetails } : {}),
-        profile_image_url: serverImageUrl
+        avatar_media_key, cover_media_key
       }, { headers: { Authorization: `Bearer ${userToken}` } });
 
       Alert.alert("Glow Up ✨", "Profile updated successfully!");
@@ -134,9 +127,14 @@ export default function EditProfileScreen({ route, navigation }: any) {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{flex: 1}}>
         <ScrollView contentContainerStyle={styles.content}>
 
+          <TouchableOpacity accessibilityLabel="Change cover photo" onPress={() => void pickImage(true)}>
+            {(coverAsset || existingProfile?.cover_image_url) && <Image source={{ uri: coverAsset?.uri ?? API_URL + existingProfile.cover_image_url }}
+              style={{ width: '100%', aspectRatio: 3, borderRadius: radius.control }} />}
+            <Text style={{ color: colors.link, paddingVertical: space.sm }}>Change cover photo</Text>
+          </TouchableOpacity>
           {/* AVATAR */}
           <View style={styles.avatarSection}>
-            <TouchableOpacity onPress={pickImage} style={styles.avatarWrapper}>
+            <TouchableOpacity onPress={() => void pickImage()} style={styles.avatarWrapper}>
               {image ? (
                 <Image source={{ uri: image }} style={styles.avatar} />
               ) : (
@@ -203,7 +201,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
             {/* CAMPUS */}
             <View style={styles.inputGroup}>
                 <Text style={styles.label}>Campus</Text>
-                <TouchableOpacity style={styles.dropdown} onPress={() => setModalVisible(true)}>
+                <TouchableOpacity style={styles.dropdown} disabled={existingProfile?.student_verified} onPress={() => setModalVisible(true)}>
                     <Text style={[styles.dropdownText, college === 'Select Campus' && {color: colors.muted}]}>{college}</Text>
                     <Ionicons name="chevron-down" size={sizes.icon} color={colors.muted} />
                 </TouchableOpacity>

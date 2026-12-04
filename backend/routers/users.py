@@ -12,7 +12,7 @@ import hmac
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
-from pydantic import EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 import config
 
@@ -164,7 +164,7 @@ async def get_discovery_overview(
         if user.id in followed_ids:
             continue
 
-        score = 0
+        score = 100 if user.student_verified else 0
         if current_user.college_name and user.public_college_name == current_user.college_name:
             score += 120
         if user.public_college_name in related_colleges:
@@ -181,10 +181,13 @@ async def get_discovery_overview(
                 "full_name": user.full_name,
                 "college_name": user.public_college_name,
                 "profile_image_url": user.profile_image_url,
-                "score": score
+                "score": score,
+                "student_verified": user.student_verified,
             })
 
     suggested_users.sort(key=lambda item: item["score"], reverse=True)
+    for item in suggested_users[:10]:
+        item.update(mutual_context(db, current_user, item['id']))
 
     business_candidates = db.query(User).filter(visible_user_clause(current_user.id)).filter(
         User.id != current_user.id,
@@ -236,7 +239,7 @@ async def global_discovery_search(query: str, db: Session = Depends(get_db), cur
     from sqlalchemy import exists, select, and_
     from models import CatalogItem, CommunityEntry
     from routers.community import entries_query
-    term = query.strip()
+    term = query.strip().lstrip('@')
     empty = {"people": [], "topics": [], "colleges": [], "businesses": [], "places": [], "campus_colleges": [], "opportunities": [], "posts": []}
     if len(term) < 2: return empty
     if len(term) > 100: raise HTTPException(422, 'Search must be at most 100 characters')
@@ -267,6 +270,34 @@ async def global_discovery_search(query: str, db: Session = Depends(get_db), cur
     }
 
 # --- 1. SEARCH ---
+class PushTokenInput(BaseModel):
+    token: str = Field(max_length=255, pattern=r'^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$')
+
+
+@router.post('/push-token')
+def register_push(payload: PushTokenInput, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from models import PushToken
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+    from services.security import throttle
+
+    throttle(db, 'push-token', str(user.id), 20, 3600)
+    insert = pg_insert if db.get_bind().dialect.name == 'postgresql' else sqlite_insert
+    values = {'user_id': user.id, 'session_version': user.session_version}
+    db.execute(insert(PushToken).values(token=payload.token, **values).on_conflict_do_update(
+        index_elements=['token'], set_=values))
+    db.commit()
+    return {'registered': True}
+
+
+@router.get('/by-username/{username}')
+def user_by_username(username: str, db: Session = Depends(get_db), viewer: User = Depends(get_current_user)):
+    user_id = db.query(User.id).filter(func.lower(User.username) == username.lower(), visible_user_clause(viewer.id)).scalar()
+    if not user_id:
+        raise HTTPException(404, 'Account unavailable')
+    return {'id': user_id}
+
+
 @router.get("/search/{query}")
 async def search_users(query: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     users = db.query(User).filter(visible_user_clause(current_user.id)).filter(
@@ -288,6 +319,25 @@ def student_verification_status(db: Session = Depends(get_db), user: User = Depe
             'campus_id': user.student_campus_id or (request.campus_id if request else None)}
 
 
+def social_context(db, viewer, target):
+    from models import Like, DealClaim
+    from sqlalchemy import select
+    post_ids = select(Post.id).where(Post.user_id == target.id, post_visibility_clause(viewer.id))
+    karma = (db.query(Post.id).filter(Post.id.in_(post_ids)).count()
+             + db.query(Like).filter(Like.post_id.in_(post_ids), Like.user_id != target.id).count()
+             + db.query(DealClaim).filter_by(user_id=target.id).filter(DealClaim.redeemed_at.is_not(None)).count())
+    return {'karma': karma, **mutual_context(db, viewer, target.id)}
+
+
+def mutual_context(db, viewer, target_id):
+    mutual = db.query(User).join(Follow, Follow.follower_id == User.id).filter(
+        Follow.followed_id == target_id, accepted_follow_clause(), visible_user_clause(viewer.id),
+        User.id.in_(select(Follow.followed_id).where(Follow.follower_id == viewer.id, accepted_follow_clause())))
+    first = mutual.order_by(User.id).first()
+    return {'mutual_count': mutual.count(), 'mutual_username': first.username if first else None}
+
+
+
 @router.get("/me")
 async def read_users_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     settings = user_settings(db, current_user.id)
@@ -305,6 +355,7 @@ async def read_users_me(current_user: User = Depends(get_current_user), db: Sess
         "latitude": current_user.latitude, "longitude": current_user.longitude,
         "college": current_user.college_name, "college_name": current_user.college_name,
         "bio": current_user.bio, "profile_image_url": current_user.profile_image_url,
+        "cover_image_url": current_user.cover_image_url, **social_context(db, current_user, current_user),
         "user_type": current_user.user_type,
         "partner_details": current_user.partner_details,
         "contact_details": current_user.contact_details if current_user.user_type == "partner" else None,
@@ -350,7 +401,6 @@ async def update_my_settings(
     db.refresh(settings)
     return serialize_settings(settings)
 
-from pydantic import BaseModel, Field
 
 
 class OnboardingInput(BaseModel):
@@ -414,6 +464,9 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
         "id": user.id, "username": user.username, "full_name": user.full_name,
         "college": user.college_name if can_show_college else None, "college_name": user.college_name if can_show_college else None,
         "bio": user.bio, "profile_image_url": user.profile_image_url,
+        "cover_image_url": user.cover_image_url if can_view_full_profile else None,
+        "student_verified": bool(user.student_verified_at and can_show_college),
+        **(social_context(db, current_user, user) if can_view_full_profile else {}),
         "user_type": user.user_type,
         "partner_details": user.partner_details if can_view_full_profile else None,
         "contact_details": user.contact_details if user.user_type == "partner" and can_view_full_profile else None,
@@ -484,7 +537,10 @@ async def update_user_me(
     current_user: User = Depends(get_current_user)
 ):
     validate_media_reference(db, current_user, user_update.profile_image_url)
+    validate_media_reference(db, current_user, user_update.cover_image_url)
     if user_update.model_fields_set & {'campus_id'} and current_user.student_verified_at and user_update.campus_id != current_user.student_campus_id:
+        raise HTTPException(403, 'Your campus is verified')
+    if current_user.student_verified_at and 'college_name' in user_update.model_fields_set and user_update.college_name != current_user.college_name:
         raise HTTPException(403, 'Your campus is verified')
     active_city(db, user_update.city_id)
     for name in {'city_id', 'campus_id', 'latitude', 'longitude'} & user_update.model_fields_set:
@@ -497,17 +553,45 @@ async def update_user_me(
 
     if {'address', 'contact_details'} & user_update.model_fields_set and current_user.user_type != 'partner':
         raise HTTPException(403, 'Business address requires a partner account')
-    for name in ('bio', 'profile_image_url', 'college_name', 'partner_details', 'address', 'contact_details'):
+    for name in ('bio', 'profile_image_url', 'cover_image_url', 'college_name', 'partner_details', 'address', 'contact_details'):
         if name in user_update.model_fields_set:
             setattr(current_user, name, getattr(user_update, name) or None)
     if user_update.full_name is not None:
         current_user.full_name = user_update.full_name
-    from sqlalchemy.exc import IntegrityError
+    from models import MediaAsset
+    from services import post_media
+    from starlette.concurrency import run_in_threadpool
+
+    prepared = []
     try:
+        for key, field in ((user_update.avatar_media_key, 'profile_image_url'), (user_update.cover_media_key, 'cover_image_url')):
+            if not key:
+                continue
+            grant = post_media.validate_grant(current_user, key)
+            if grant['mime'] in post_media.VIDEO_TYPES:
+                raise HTTPException(422, 'Use a photo')
+            if db.query(MediaAsset.filename).filter_by(upload_id=grant['key']).first():
+                raise HTTPException(409, 'Upload already used')
+            asset = await run_in_threadpool(post_media.prepare_post_media, grant, current_user.id)
+            prepared.append((asset, grant))
+            db.add(asset)
+            setattr(current_user, field, f'/uploads/{asset.filename}')
         db.commit()
-    except IntegrityError:
+    except Exception as error:
         db.rollback()
-        raise HTTPException(409, 'Username is already registered')
+        for asset, _ in prepared:
+            try:
+                await run_in_threadpool(post_media.discard_media, asset)
+            except Exception:
+                logging.getLogger(__name__).warning('Could not remove uncommitted profile media')
+        if isinstance(error, IntegrityError):
+            raise HTTPException(409, 'Username or upload already used') from error
+        raise
+    for _, grant in prepared:
+        try:
+            await run_in_threadpool(post_media.discard_pending, grant)
+        except Exception:
+            logging.getLogger(__name__).warning('Could not remove pending profile media')
     return {"status": "updated", "username": current_user.username}
 
 @router.put("/password")

@@ -51,7 +51,7 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
         bar = page.get_by_test_id('post-actions').first
         buttons = bar.get_by_role('button').all()
         icons = bar.get_by_test_id('post-action-icon').all()
-        assert len(buttons) == len(icons) and 3 <= len(buttons) <= 4
+        assert len(buttons) == len(icons) and 4 <= len(buttons) <= 5
         assert bar.bounding_box()['height'] <= 60, 'normal-size actions wrapped unexpectedly'
         boxes = [item.bounding_box() for item in icons]
         assert max(box['y'] for box in boxes) - min(box['y'] for box in boxes) < 1.5, 'action glyph baselines drifted'
@@ -72,7 +72,7 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     expect(page.get_by_test_id('feed-location')).to_have_count(0)
     expect(page.get_by_role('heading', name='WSON.', exact=True)).to_be_visible()
     expect(page.get_by_role('button', name='Chats', exact=True)).to_be_visible()
-    names = page.get_by_role('tab').evaluate_all('tabs => tabs.map(tab => tab.getAttribute("data-testid"))')
+    names = page.get_by_role('tab').evaluate_all('tabs => tabs.map(tab => tab.getAttribute("data-testid")).filter(Boolean)')
     assert names == ['tab-Home', 'tab-Explore', 'tab-Create', 'tab-Hotspot', 'tab-Profile']
     for route in ('Home', 'Explore', 'Create', 'Hotspot', 'Profile'):
         expect(page.get_by_test_id(f'tab-{route}')).to_have_text('')
@@ -80,7 +80,7 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     expect(page.get_by_role('button', name='Campus and local highlights', exact=True)).to_have_count(0)
     expect(page.get_by_role('img', name='Account category: Food & Cafe', exact=True).first).to_be_visible()
     page.screenshot(path=str(artifacts / 'home-light-320.png'))
-    for label in ['Vibe', 'Reply', 'Shoutout']:
+    for label in ['Vibe', 'Reply', 'Repost or quote']:
         box = page.get_by_role('button', name=label, exact=True).first.bounding_box()
         assert box and box['width'] >= 48 and box['height'] >= 48, label + ' touch target'
         assert box['x'] >= -1 and box['x'] + box['width'] <= 321, label + ' horizontal overflow'
@@ -193,7 +193,7 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     expect(page.get_by_text('Edit Profile', exact=True)).to_be_visible()
     fits('Profile')
     expect(page.get_by_role('tab', name='Posts', exact=True)).to_be_visible()
-    page.get_by_role('tab', name='Saved Deals', exact=True).click()
+    page.get_by_role('tab', name='Saved Passes', exact=True).click()
     expect(page.get_by_text('No passes yet', exact=True)).to_be_visible()
     page.get_by_role('tab', name='Posts', exact=True).click()
     page.screenshot(path=str(artifacts / 'profile-320.png'))
@@ -304,11 +304,10 @@ def run_squad_and_radar_checks(page, request, recipient, sender):
         'latitude': 18.521, 'longitude': 73.856,
     })
     page.get_by_test_id('tab-Hotspot').click()
-    expect(page.get_by_text('Live Nearby', exact=True)).to_be_visible()
+    expect(page.get_by_role('tab', name='Live Vibes')).to_be_visible()
     expect(page.get_by_text('Build a campus atlas', exact=True)).to_be_visible()
-    expand = page.get_by_role('button', name='Expand radar sheet')
-    expand.click()
-    expect(page.get_by_role('button', name='Collapse radar sheet')).to_be_visible()
+    page.get_by_role('tab', name='Flash Deals').click()
+    expect(page.get_by_role('button', name='My QR Passes')).to_be_visible()
     page.get_by_test_id('tab-Home').click()
     expect(page.get_by_text('design · dev', exact=True)).to_be_visible()
     page.get_by_role('button', name='Join squad', exact=True).click()

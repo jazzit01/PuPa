@@ -1,13 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 from database import get_db
 from config import UPLOAD_DIR
-from models import User, Post, MediaAsset
+from models import User, Post, PostPhoto, MediaAsset, PulseStory
+from routers.pulse import visible_pulses
 from routers.auth import get_current_user
 from services.post_media import unregistered_media
-from services.policy import visible_posts, visible_user_clause
+from services.policy import profile_audience_clause, visible_posts, visible_user_clause
 
 router = APIRouter(tags=['Media'])
 
@@ -24,10 +25,12 @@ def media(filename: str, request: Request, db: Session = Depends(get_db), user: 
     url = f'/uploads/{filename}'
     allowed = filename == 'default.jpg' or (asset and asset.owner_id == user.id)
     if not allowed:
-        allowed = visible_posts(db, user).filter(or_(Post.image_url == url, Post.video_url == url)).first() is not None
+        allowed = visible_posts(db, user).filter(or_(Post.image_url == url, Post.video_url == url, Post.id.in_(db.query(PostPhoto.post_id).filter_by(url=url)))).first() is not None
+    if not allowed:
+        allowed = visible_pulses(db, user).filter(PulseStory.media_url == url).first() is not None
     if not allowed:
         # Avatars are part of the minimal profile, but never cross a block/suspension.
-        allowed = db.query(User.id).filter(visible_user_clause(user.id), User.profile_image_url == url).first() is not None
+        allowed = db.query(User.id).filter(visible_user_clause(user.id), or_(User.profile_image_url == url, and_(User.cover_image_url == url, profile_audience_clause(User.id, user.id)))).first() is not None
     if not allowed:
         raise HTTPException(404, 'Media not found')
     from services.media_storage import serve_media

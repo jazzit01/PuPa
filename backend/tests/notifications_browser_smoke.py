@@ -101,7 +101,7 @@ def main():
                     # RN Android Image supports source.headers; RN web does not. Scope the
                     # browser equivalent to this test API's protected uploads only.
                     page.route(api_url + '/uploads/**', lambda route: route.continue_(headers={**route.request.headers, 'Authorization': 'Bearer ' + recipient}))
-                    page.goto(web_url)
+                    page.goto(web_url, timeout=60000)
                     page.get_by_placeholder('Username or email', exact=True).fill('recipient')
                     page.get_by_placeholder('Password', exact=True).fill('BrowserTest123')
                     page.get_by_role('button', name='Sign in', exact=True).click()

@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, View } from 'react-native';
-import { ImagePlus, Video, X } from 'lucide-react-native';
+import { ImagePlus, ListChecks, Video, X } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import axios from 'axios';
+import { uploadMedia } from '../api/media';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -14,17 +15,17 @@ import PostVideo from '../components/PostVideo';
 
 const MAX_POST_LENGTH = 280;
 
-export default function CreatePostScreen({ navigation }: any) {
+export default function CreatePostScreen({ navigation, route }: any) {
   const { colors } = useTheme();
   const { userToken } = useAuth();
   const toast = useToast();
   const [content, setContent] = useState('');
-  const [attachment, setAttachment] = useState<{ asset: ImagePicker.ImagePickerAsset; isVideo: boolean }>();
+  const [attachments, setAttachments] = useState<ImagePicker.ImagePickerAsset[]>([]);
+  const [isVideo, setIsVideo] = useState(false);
+  const [poll, setPoll] = useState<string[]>();
+  const quote = route?.params?.quote;
   const [loading, setLoading] = useState(false);
   const posting = useRef(false);
-  const image = attachment && !attachment.isVideo ? attachment.asset : undefined;
-  const video = attachment?.isVideo ? attachment.asset : undefined;
-
   async function pickMedia(isVideo: boolean) {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -32,6 +33,8 @@ export default function CreatePostScreen({ navigation }: any) {
         allowsEditing: false,
         videoMaxDuration: 15,
         quality: .65,
+        allowsMultipleSelection: !isVideo,
+        selectionLimit: 4,
       });
       if (result.canceled) return;
       const asset = result.assets[0];
@@ -39,41 +42,25 @@ export default function CreatePostScreen({ navigation }: any) {
         toast('15 seconds max');
         return;
       }
-      setAttachment({ asset, isVideo });
+      setAttachments(result.assets.slice(0, isVideo ? 1 : 4));
+      setIsVideo(isVideo);
     } catch {
       toast('media unavailable');
     }
   }
 
+  const ready = (!!content.trim() || attachments.length > 0) && (!poll || (!!content.trim() && poll.every(option => option.trim())));
   async function handlePost() {
-    if (posting.current || (!content.trim() && !attachment)) return;
+    if (posting.current || !ready) return;
     posting.current = true;
     setLoading(true);
     try {
-      const attachment = image ?? video;
-      let mediaKey: string | undefined;
-      if (attachment) {
-        const blob = attachment.file ?? await (await fetch(attachment.uri)).blob();
-        const contentType = attachment.mimeType || blob.type || (video ? 'video/mp4' : 'image/jpeg');
-        const authorization = { Authorization: `Bearer ${userToken}` };
-        const { data: grant } = await axios.post(`${API_URL}/posts/media/presign`, {
-          content_type: contentType,
-          byte_size: blob.size,
-          duration_seconds: video?.duration ? video.duration / 1000 : undefined,
-        }, { headers: authorization });
-        const local = grant.upload_url.startsWith('/');
-        const uploaded = await fetch(local ? API_URL + grant.upload_url : grant.upload_url, {
-          method: grant.method,
-          headers: local ? { ...grant.headers, ...authorization } : grant.headers,
-          body: blob,
-        });
-        if (!uploaded.ok) throw new Error('Media upload failed');
-        mediaKey = grant.media_key;
-      }
-
+      const keys: string[] = [];
+      for (const asset of attachments) keys.push(await uploadMedia(asset, userToken, isVideo));
       await axios.post(
         `${API_URL}/posts/`,
-        { content: content.trim(), media_key: mediaKey },
+        { content: content.trim(), media_key: isVideo ? keys[0] : undefined, media_keys: isVideo ? [] : keys,
+          repost_of_id: quote?.id, poll: poll ? { options: poll } : undefined },
         { headers: { Authorization: `Bearer ${userToken}` } }
       );
 
@@ -89,8 +76,8 @@ export default function CreatePostScreen({ navigation }: any) {
   }
 
   return <KeyboardScreen>
-    <ScreenHeader title="Create" onBack={navigation.goBack}
-      action={<Button title="Post" busy={loading} disabled={!content.trim() && !attachment} onPress={() => void handlePost()} />} />
+    <ScreenHeader title={quote ? "Quote post" : "Create"} onBack={navigation.goBack}
+      action={<Button title="Post" busy={loading} disabled={!ready} onPress={() => void handlePost()} />} />
     <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.body}>
       <TextInput multiline placeholder="What’s on your mind?" maxLength={MAX_POST_LENGTH} value={content}
         onChangeText={setContent} style={[styles.input, { borderColor: colors.line }]} />
@@ -101,13 +88,30 @@ export default function CreatePostScreen({ navigation }: any) {
         <TouchableOpacity accessibilityLabel="Choose clip, maximum 15 seconds" disabled={loading} onPress={() => void pickMedia(true)} style={styles.tool}>
           <Video size={22} color={colors.link} />
         </TouchableOpacity>
+        <TouchableOpacity accessibilityLabel="Add Poll" accessibilityState={{ selected: !!poll }} disabled={loading}
+          onPress={() => setPoll(current => current ? undefined : ['', ''])} style={styles.tool}>
+          <ListChecks size={22} color={colors.link} />
+        </TouchableOpacity>
         <Text style={[typography.caption, { color: colors.muted, marginLeft: 'auto' }]}>{content.length}/{MAX_POST_LENGTH}</Text>
       </View>
-      {attachment && <View style={styles.preview}>
-        {video ? <PostVideo uri={video.uri} /> : image && <ContentImage accessibilityLabel="Selected photo preview" source={{ uri: image.uri }} style={styles.image} />}
-        <TouchableOpacity accessibilityLabel="Remove attachment" disabled={loading} onPress={() => setAttachment(undefined)}
-          style={[styles.remove, { backgroundColor: colors.overlay }]}><X size={22} color="#fff" /></TouchableOpacity>
+      {quote && <View style={{ borderLeftWidth: 2, borderColor: colors.line, padding: space.md }}>
+        <Text style={typography.label}>@{quote.username}</Text><Text numberOfLines={4}>{quote.content || 'Original post'}</Text>
       </View>}
+      {poll && <View style={{ gap: space.sm }}>
+        {poll.map((option, index) => <View key={index} style={styles.tools}>
+          <TextInput placeholder={`Option ${index + 1}`} value={option} maxLength={80} style={{ flex: 1 }}
+            onChangeText={value => setPoll(current => current?.map((entry, i) => i === index ? value : entry))} />
+          {poll.length > 2 && <TouchableOpacity accessibilityLabel={`Remove option ${index + 1}`}
+            onPress={() => setPoll(current => current?.filter((_, i) => i !== index))}><X size={18} color={colors.muted} /></TouchableOpacity>}
+        </View>)}
+        {poll.length < 4 && <Button title="Add option" secondary onPress={() => setPoll(current => [...(current ?? []), ''])} />}
+      </View>}
+      {attachments.map((asset, index) => <View key={asset.uri + index} style={styles.preview}>
+        {isVideo ? <PostVideo uri={asset.uri} /> : <ContentImage accessibilityLabel="Selected photo preview" source={{ uri: asset.uri }} style={styles.image} />}
+        <TouchableOpacity accessibilityLabel="Remove attachment" disabled={loading}
+          onPress={() => setAttachments(current => current.filter((_, i) => i !== index))}
+          style={[styles.remove, { backgroundColor: colors.overlay }]}><X size={22} color="#fff" /></TouchableOpacity>
+      </View>)}
     </ScrollView>
   </KeyboardScreen>;
 }

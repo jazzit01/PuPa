@@ -5,8 +5,9 @@ import { useTheme, useStyles } from '../design/Theme';
 import { usePostActions } from '../hooks/usePostActions';
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  StyleSheet, View, FlatList, Alert, RefreshControl, ActivityIndicator, Share } from 'react-native';
+  StyleSheet, View, FlatList, Alert, RefreshControl, ActivityIndicator } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import PulseStrip from '../components/PulseStrip';
 import BrandHeader from '../components/BrandHeader';
 import axios from 'axios';
 import PostCard from '../components/PostCard';
@@ -22,6 +23,7 @@ export default function HomeScreen() {
   const { userData, userToken } = useAuth();
   const navigation = useNavigation<any>();
 
+  const [tab, setTab] = useState<'for_you' | 'following' | 'campus'>('for_you');
   const viewport = useFeedViewport();
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -37,7 +39,7 @@ export default function HomeScreen() {
     setFeedError(false);
     try {
       const response = await axios.get(`${API_URL}/posts/feed`, {
-        params: { mode: 'for_you', limit: 30 },
+        params: { tab, limit: 30 },
         headers: { Authorization: `Bearer ${userToken}` }
       });
       if (request !== generation.current) return;
@@ -49,7 +51,7 @@ export default function HomeScreen() {
     } finally {
       if (request === generation.current) { setLoading(false); setRefreshing(false); }
     }
-  }, [userToken]);
+  }, [tab, userToken]);
 
 
   const actions = usePostActions((id, patch) => setPosts(current => current.map(post => post.id === id ? { ...post, ...patch } : post)));
@@ -62,7 +64,7 @@ export default function HomeScreen() {
     const request = generation.current;
     pendingMore.current = true; setLoadingMore(true);
     try {
-      const result = await axios.get(`${API_URL}/posts/feed`, { params: { mode: 'for_you', limit: 30, before_id: Math.min(...posts.map(post => post.id)) }, headers: { Authorization: `Bearer ${userToken}` } });
+      const result = await axios.get(`${API_URL}/posts/feed`, { params: { tab, limit: 30, before_id: tab === 'for_you' ? Math.min(...posts.map(post => post.id)) : posts.at(-1)?.id }, headers: { Authorization: `Bearer ${userToken}` } });
       if (request !== generation.current) return;
       setPosts(previous => [...previous, ...result.data.filter((post: any) => !previous.some(item => item.id === post.id))]);
       setHasMore(result.data.length === 30);
@@ -71,21 +73,7 @@ export default function HomeScreen() {
   };
 
   // --- HANDLERS ---
-  const handleShoutout = async (postId: number) => {
-    Alert.alert("Shoutout", "Repost this?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Yes", onPress: async () => {
-          try {
-            await axios.post(`${API_URL}/posts/${postId}/shoutout`, {}, {
-              headers: { Authorization: `Bearer ${userToken}` }
-            });
-            onRefresh();
-          } catch (e) { Alert.alert("Error", "Failed"); }
-        }
-      }
-    ]);
-  };
+
 
   const handleDelete = async (postId: number) => {
     try {
@@ -96,15 +84,21 @@ export default function HomeScreen() {
     } catch (e) { onRefresh(); }
   };
 
-  const handleShare = async (content: string) => {
-    try { await Share.share({ message: `Check this out: ${content}` }); } catch (e) {}
-  };
+
 
   const openComposer = () => navigation.navigate('CreatePost');
 
   return (
     <SafeAreaView style={styles.container}>
       <BrandHeader />
+      <View style={{ flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line }}>
+        {([['for_you', 'For You'], ['following', 'Following'], ['campus', 'Campus']] as const).map(([key, label]) =>
+          <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: key === tab }} key={key}
+            onPress={() => { if (key !== tab) { setLoading(true); setPosts([]); setTab(key); } }}
+            style={{ flex: 1, alignItems: 'center', borderBottomWidth: 2, borderColor: key === tab ? colors.accent : 'transparent' }}>
+            <Text style={{ fontWeight: key === tab ? '800' : '500' }}>{label}</Text>
+          </TouchableOpacity>)}
+      </View>
 
       {loading ? (
         <View accessibilityLabel="Loading feed" style={{ padding: space.gutter }}><Skeleton style={{ height: 64 }} /><Skeleton style={{ height: 120 }} /><Skeleton style={{ height: 64 }} /></View>
@@ -114,21 +108,22 @@ export default function HomeScreen() {
             <FlatList onScroll={viewport.measure} onContentSizeChange={viewport.measure} scrollEventThrottle={16} data={posts} keyExtractor={post => String(post.id)} contentContainerStyle={styles.feed}
               initialNumToRender={8} maxToRenderPerBatch={8} windowSize={7}
               refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+              ListHeaderComponent={tab === 'for_you' ? PulseStrip : undefined}
               ListEmptyComponent={<View style={styles.emptyState}>
-                <Text style={styles.emptyText}>{feedError ? 'feed unavailable' : 'quiet here'}</Text>
+                <Text style={styles.emptyText}>{feedError ? 'feed unavailable' : tab === 'campus' ? 'No campus posts' : 'quiet here'}</Text>
                 <TouchableOpacity style={styles.emptyButton} onPress={feedError ? fetchPosts : openComposer}>
                   <Text style={styles.emptyButtonText}>{feedError ? 'retry' : 'drop a vibe'}</Text>
                 </TouchableOpacity>
               </View>}
               renderItem={({ item: post }) => (
                 <PostCard
-                  postId={post.id} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
+                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
                   username={post.owner.username}
                   time={timeAgo(post.created_at)}
                   ownerImage={post.owner.profile_image_url}
                   ownerId={post.owner.id}
                   userType={post.owner.user_type}
-                  isVerified={!!post.owner.is_verified_partner}
+                  isVerified={!!(post.owner.is_verified_partner || post.owner.student_verified)}
                   content={post.content}
                   originalPost={post.original_post && {
                     ...post.original_post,
@@ -147,8 +142,6 @@ export default function HomeScreen() {
                   onDelete={() => void handleDelete(post.id)}
                   onPraise={() => actions.react(post, post.is_liked ? null : 'like')}
                   onComment={() => navigation.navigate('Comments', { postId: post.id, commentsOnly: true })}
-                  onShoutout={() => handleShoutout(post.id)}
-                  onShare={() => handleShare(post.content || 'WSON post')}
                   onSave={() => actions.save(post)}
                 />
               )}

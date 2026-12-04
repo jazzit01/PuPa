@@ -48,6 +48,9 @@ class UserUpdate(GeoFields):
     full_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     bio: Optional[str] = Field(default=None, max_length=1000)
     profile_image_url: Optional[str] = None
+    avatar_media_key: str | None = Field(default=None, max_length=512)
+    cover_media_key: str | None = Field(default=None, max_length=512)
+    cover_image_url: Optional[str] = Field(default=None, max_length=500)
     # 👇 NEW FIELDS
     college_name: Optional[str] = Field(default=None, max_length=120)
     partner_details: Optional[str] = Field(default=None, max_length=500) # We will use this for "Course/Year"

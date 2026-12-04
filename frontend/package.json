@@ -11,7 +11,8 @@
     "postinstall": "node tools/metro-image-size-compat.cjs",
     "android:apk": "node tools/build-android-test.cjs",
     "android:staging": "node tools/build-android-staging.cjs",
-    "staging:preflight": "node tools/staging-config.cjs"
+    "staging:preflight": "node tools/staging-config.cjs",
+    "lint": "expo lint"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -27,8 +28,10 @@
     "expo-camera": "~17.0.10",
     "expo-constants": "~18.0.14",
     "expo-font": "~14.0.12",
+    "expo-haptics": "~15.0.8",
     "expo-image-picker": "~17.0.10",
     "expo-location": "~19.0.8",
+    "expo-notifications": "^0.32.17",
     "expo-secure-store": "~15.0.8",
     "expo-splash-screen": "~31.0.13",
     "expo-status-bar": "~3.0.9",
@@ -49,6 +52,8 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~10.0.0",
     "semver": "^7.8.6",
     "typescript": "~5.9.2"
   },

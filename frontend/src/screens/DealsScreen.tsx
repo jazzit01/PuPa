@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Location from 'expo-location';
 import QRCode from 'react-native-qrcode-svg';
@@ -13,7 +13,7 @@ import { space } from '../design/tokens';
 
 export type FlashDeal = {
   id: number; title: string; discount_label: string; expires_at: string;
-  status: string; claims_count: number; max_claims: number; redeemed_count?: number; is_boosted: boolean;
+  status: string; squad_size: number; claims_count: number; max_claims: number; redeemed_count?: number; is_boosted: boolean;
 };
 export type Pass = { deal_id: number; title: string; discount_label: string; qr_token?: string; redeemed_at?: string; expires_at: string; expired?: boolean; pending?: boolean };
 
@@ -47,6 +47,12 @@ export default function DealsScreen({ navigation, route }: any) {
   const [discount, setDiscount] = useState('');
   const [hours, setHours] = useState('2');
   const [radius, setRadius] = useState('1');
+  const [squadSize, setSquadSize] = useState('1');
+  const [group, setGroup] = useState<{ invite_code: string; joined: number; squad_size: number; pass?: Pass }>();
+  const [activeDeal, setActiveDeal] = useState<number | undefined>(route.params?.dealId ? Number(route.params.dealId) : undefined);
+  const [invite, setInvite] = useState<string>(route.params?.code ?? '');
+  const [joining, setJoining] = useState(false);
+  const joinLock = useRef(false);
   const [capacity, setCapacity] = useState('20');
   const claiming = useRef(new Set<number>());
   const launchingRef = useRef(false);
@@ -69,6 +75,42 @@ export default function DealsScreen({ navigation, route }: any) {
     const timer = setInterval(check, 10000);
     return () => clearInterval(timer);
   }, [load]));
+
+  useFocusEffect(useCallback(() => {
+    if (!activeDeal) return;
+    const controller = new AbortController();
+    const check = () => {
+      void axios.get(`${API_URL}/deals/${activeDeal}/squad`, { headers: { Authorization: `Bearer ${userToken}` }, signal: controller.signal })
+        .then(({ data }) => { if (!controller.signal.aborted) setGroup(data); }).catch(() => {});
+    };
+    check();
+    const timer = setInterval(check, 5000);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [activeDeal, userToken]));
+
+  async function joinGroup() {
+    if (!activeDeal || joinLock.current) return;
+    joinLock.current = true;
+    setJoining(true);
+    try {
+      const { data } = await axios.post(`${API_URL}/deals/${activeDeal}/squad`, {
+        ...await locate(), invite_code: invite.trim() || undefined,
+      }, { headers });
+      setGroup(data);
+      if (data.pass) void load();
+    } catch (error) { toast(dealError(error, 'squad unavailable')); }
+    finally { joinLock.current = false; setJoining(false); }
+  }
+
+  async function shareInvite() {
+    if (!group || !activeDeal) return;
+    const message = `Join my WSON deal squad: wson://deals/${activeDeal}?code=${group.invite_code}\nInvite code: ${group.invite_code}`;
+    try {
+      if (Platform.OS !== 'web') await Share.share({ message });
+      else if (navigator.share) await navigator.share({ text: message });
+      else { await navigator.clipboard.writeText(message); toast('invite copied'); }
+    } catch { toast('share unavailable'); }
+  }
 
   async function nearby() {
     setLocating(true);
@@ -111,7 +153,7 @@ export default function DealsScreen({ navigation, route }: any) {
     try {
       const coords = await locate();
       const { data } = await axios.post(`${API_URL}/deals`, {
-        ...coords, title, discount_label: discount, radius_km: Number(radius), max_claims: Number(capacity),
+        ...coords, title, discount_label: discount, radius_km: Number(radius), max_claims: Number(capacity), squad_size: Number(squadSize),
         expires_at: new Date(Date.now() + Number(hours) * 3600000).toISOString(),
       }, { headers });
       setDeals(current => [data, ...current]);
@@ -138,13 +180,13 @@ export default function DealsScreen({ navigation, route }: any) {
         <TextInput accessibilityLabel="Deal title" placeholder="deal title" value={title} onChangeText={setTitle} maxLength={100} />
         <TextInput accessibilityLabel="Discount" placeholder="discount" value={discount} onChangeText={setDiscount} maxLength={40} />
         {([
-          ['radius (km)', radius, setRadius], ['ends in (hours)', hours, setHours], ['claim limit', capacity, setCapacity],
+          ['radius (km)', radius, setRadius], ['ends in (hours)', hours, setHours], ['claim limit', capacity, setCapacity], ['squad size', squadSize, setSquadSize],
         ] as const).map(([label, value, update]) => <View key={label} style={styles.actions}>
           <Text>{label}</Text><TextInput accessibilityLabel={label} keyboardType="decimal-pad" value={value} onChangeText={update} />
         </View>)}
         <Button title="launch deal" busy={launching} disabled={title.trim().length < 3 || discount.trim().length < 2 ||
           !(Number(radius) > 0 && Number(radius) <= 10 && Number(hours) > 0 && Number(hours) <= 168 &&
-          Number.isInteger(Number(capacity)) && Number(capacity) >= 1 && Number(capacity) <= 10000)} onPress={() => void launch()} />
+          [1, 2, 3].includes(Number(squadSize)) && Number.isInteger(Number(capacity)) && Number(capacity) >= Number(squadSize) && Number(capacity) <= 10000)} onPress={() => void launch()} />
       </> : <View style={styles.actions}>
         <Button title="nearby" secondary={tab !== 'nearby'} onPress={() => setTab('nearby')} />
         <Button title="deal wallet" secondary={tab !== 'wallet'} onPress={() => setTab('wallet')} />
@@ -155,12 +197,24 @@ export default function DealsScreen({ navigation, route }: any) {
         <Text style={{ color: colors.accent }}>{deal.discount_label}</Text>
         <Text>{merchant ? `${deal.redeemed_count ?? 0} redeemed · ${deal.claims_count}/${deal.max_claims} claimed` : new Date(deal.expires_at).toLocaleString()}</Text>
         {merchant ? deal.status === 'active' && !deal.is_boosted && <Button title="boost deal" secondary onPress={() => navigation.navigate('PayUCheckout', { plan: 'flash_boost', dealId: deal.id })} />
-          : <Button title={wallet.some(pass => pass.deal_id === deal.id) ? 'view pass' : 'claim deal'} onPress={() => {
+          : <Button title={wallet.some(pass => pass.deal_id === deal.id) ? 'view pass' : deal.squad_size > 1 ? 'squad deal' : 'claim deal'} onPress={() => {
             if (wallet.some(pass => pass.deal_id === deal.id)) setTab('wallet');
+            else if (deal.squad_size > 1) { setGroup(undefined); setInvite(''); setActiveDeal(deal.id); }
             else void claim(deal);
           }} />}
       </View>)}
       {!merchant && tab === 'nearby' && located && !deals.length && <Text>no nearby deals</Text>}
+      {tab === 'nearby' && !!activeDeal && <View style={styles.body}>
+        <Text style={styles.title}>Unlock With Friends</Text>
+        {group?.pass ? <DealPassCard pass={group.pass} /> : group ? <>
+          <Text>{group.joined}/{group.squad_size} joined</Text>
+          <Text selectable>{group.invite_code}</Text>
+          <Button title="Share invite" onPress={() => void shareInvite()} />
+        </> : <>
+          <TextInput placeholder="Invite code" autoCapitalize="none" value={invite} onChangeText={setInvite} />
+          <Button title={invite.trim() ? 'Join squad' : 'Start squad'} busy={joining} onPress={() => void joinGroup()} />
+        </>}
+      </View>}
       {tab === 'wallet' && !wallet.length && <Text>no passes yet</Text>}
       {tab === 'wallet' && wallet.map(pass => <DealPassCard key={pass.deal_id} pass={pass} />)}
     </ScrollView>

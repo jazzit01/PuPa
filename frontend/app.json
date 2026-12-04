@@ -15,6 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
+      "associatedDomains": ["applinks:wson.app"],
       "icon": "./assets/icon.png"
     },
     "android": {
@@ -23,6 +24,9 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
+      "intentFilters": [{ "action": "VIEW", "autoVerify": true,
+        "data": [{ "scheme": "https", "host": "wson.app", "pathPrefix": "/p/" }],
+        "category": ["BROWSABLE", "DEFAULT"] }],
       "predictiveBackGestureEnabled": false,
       "icon": "./assets/icon.png"
     },
@@ -32,6 +36,7 @@
     "plugins": [
       "expo-secure-store",
       "expo-video",
+      "expo-notifications",
       ["expo-camera", { "cameraPermission": "Allow WSON to scan deal passes.", "microphonePermission": false, "recordAudioAndroid": false }],
       [
         "expo-splash-screen",

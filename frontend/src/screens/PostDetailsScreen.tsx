@@ -9,7 +9,7 @@ import type { TextInput as NativeTextInput } from 'react-native';
 import { usePostReply } from '../hooks/usePostReply';
 import { addReply, flattenReplies, type PostReply } from '../utils/postReplies';
 import {
-  StyleSheet, View, Modal, Pressable, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, Share } from 'react-native';
+  StyleSheet, View, Modal, Pressable, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -97,26 +97,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     });
   };
 
-  const handleShoutout = async () => {
-    if (!post) return;
 
-    Alert.alert("Shoutout", "Repost this?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Yes",
-        onPress: async () => {
-          try {
-            await axios.post(`${API_URL}/posts/${post.id}/shoutout`, {}, {
-              headers: { Authorization: `Bearer ${userToken}` }
-            });
-            setPost((prev: any) => prev ? ({ ...prev, shoutouts_count: prev.shoutouts_count + 1 }) : prev);
-          } catch (error) {
-            Alert.alert("Error", "Could not create shoutout.");
-          }
-        }
-      }
-    ]);
-  };
 
   const handleDelete = async () => {
     try {
@@ -125,16 +106,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
     } catch { Alert.alert('Error', 'Could not delete post.'); }
   };
 
-  const handleShare = async () => {
-    if (!post) return;
-    try {
-      await Share.share({
-        message: `Check out this post by @${post.owner?.username}: ${post.content} - via WSON`,
-      });
-    } catch (error) {
-      console.log(error);
-    }
-  };
+
 
   const renderHeader = () => {
       if (!post) return null;
@@ -150,11 +122,11 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       return (
         <View style={{ marginBottom: space.lg }}>
           <PostCard
-                  postId={post.id} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
+                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
             username={post.owner?.username || "User"}
             ownerImage={post.owner?.profile_image_url}
             ownerId={post.owner?.id} userType={post.owner?.user_type}
-            isVerified={!!post.owner?.is_verified_partner}
+            isVerified={!!(post.owner?.is_verified_partner || post.owner?.student_verified)}
             time={timeAgo(post.created_at)}
             content={post.content}
             originalPost={formattedOriginal}
@@ -170,8 +142,6 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             // Interaction Handlers (Simplified for Detail View)
             onComment={() => composer.current?.focus()}
             onPraise={() => actions.react(post, post.is_liked ? null : 'like')}
-            onShoutout={handleShoutout}
-            onShare={handleShare}
             onDelete={handleDelete}
             onSave={() => actions.save(post)}
           />

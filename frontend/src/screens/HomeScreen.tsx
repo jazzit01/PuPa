@@ -9,6 +9,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import PulseStrip from '../components/PulseStrip';
 import BrandHeader from '../components/BrandHeader';
+import CampusBuzz from '../components/CampusBuzz';
 import axios from 'axios';
 import PostCard from '../components/PostCard';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -91,6 +92,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <BrandHeader />
+      <CampusBuzz />
       <View style={{ flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line }}>
         {([['for_you', 'For You'], ['following', 'Following'], ['campus', 'Campus']] as const).map(([key, label]) =>
           <TouchableOpacity accessibilityRole="tab" accessibilityState={{ selected: key === tab }} key={key}
@@ -117,7 +119,7 @@ export default function HomeScreen() {
               </View>}
               renderItem={({ item: post }) => (
                 <PostCard
-                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
+                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} prompt={post.prompt} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
                   username={post.owner.username}
                   time={timeAgo(post.created_at)}
                   ownerImage={post.owner.profile_image_url}

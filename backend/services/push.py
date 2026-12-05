@@ -16,10 +16,10 @@ pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='expo-push')
 slots = BoundedSemaphore(32)
 
 
-def deliver(tokens, credential):
+def deliver(tokens, credential, body):
     try:
         for offset in range(0, len(tokens), 100):
-            payload = [{'to': token, 'title': 'WSON', 'body': 'You have new activity'}
+            payload = [{'to': token, 'title': 'WSON', 'body': body}
                        for token in tokens[offset:offset + 100]]
             request = Request('https://exp.host/--/api/v2/push/send', data=json.dumps(payload).encode(),
                               headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {credential}'})
@@ -29,6 +29,12 @@ def deliver(tokens, credential):
         log.warning('Expo push delivery failed')
     finally:
         slots.release()
+
+
+def submit_push(tokens, body='You have new activity'):
+    credential = os.getenv('EXPO_PUSH_ACCESS_TOKEN')
+    if tokens and credential and slots.acquire(blocking=False):
+        pool.submit(deliver, sorted(tokens), credential, body)
 
 
 @event.listens_for(Session, 'after_flush')
@@ -48,9 +54,7 @@ def dispatch(session):
     if session.in_nested_transaction():
         return
     tokens = session.info.pop('expo_push', set())
-    credential = os.getenv('EXPO_PUSH_ACCESS_TOKEN')
-    if tokens and credential and slots.acquire(blocking=False):
-        pool.submit(deliver, sorted(tokens), credential)
+    submit_push(tokens)
 
 
 @event.listens_for(Session, 'after_rollback')

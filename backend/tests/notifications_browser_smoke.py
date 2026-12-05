@@ -5,6 +5,7 @@ Requires frontend npm dependencies, Playwright and Chromium.
 """
 import json
 import os
+import re
 from pathlib import Path
 import socket
 import subprocess
@@ -43,7 +44,7 @@ def main():
                           APP_ENV='development', UPLOAD_DIR=f'{temp}/uploads', CORS_ORIGINS=web_url)
         sys.path.insert(0, str(root / 'backend'))
         from database import SessionLocal
-        from models import User
+        from models import CatalogItem, User
         from routers.auth import get_password_hash
         from datetime import date, datetime, timedelta, timezone
         subprocess.run([sys.executable, '-m', 'alembic', '-c', str(root / 'backend/alembic.ini'), 'upgrade', 'head'], check=True)
@@ -170,7 +171,7 @@ def main():
                         assert shared.netloc == 'wa.me'
                         assert f'https://wson.app{path}' in urllib.parse.parse_qs(shared.query)['text'][0]
                         with visitor.expect_response(lambda response: response.url == api_url + path + '/claim') as claimed:
-                            visitor.get_by_role('button', name='claim deal', exact=True).click()
+                            visitor.get_by_role('button', name='Grab Pass', exact=True).click()
                         expect(visitor.get_by_label('Show this single-use QR pass at checkout')).to_be_visible()
                         result = claimed.value.json()
                         assert result['deal_id'] == deal['id']
@@ -178,6 +179,48 @@ def main():
                         visitor.close()
                     assert len(set(passes)) == 2
                     print('PASS: shared deal opens after sign-in and each visitor claims their own QR without GPS.')
+                    with SessionLocal.begin() as db:
+                        campus = CatalogItem(kind='college', name='Test Campus')
+                        db.add(campus)
+                        db.flush()
+                        member = db.query(User).filter_by(username='sender').one()
+                        member.student_campus_id = campus.id
+                        member.student_verified_at = datetime.now(timezone.utc)
+                    visitor = browser.new_page()
+                    visitor.goto(web_url, timeout=60000)
+                    visitor.get_by_placeholder('Username or email', exact=True).fill('sender')
+                    visitor.get_by_placeholder('Password', exact=True).fill('BrowserTest123')
+                    visitor.get_by_role('button', name='Sign in', exact=True).click()
+                    badge = visitor.get_by_role('button', name='Test Campus #1, Campus Buzz leaderboard')
+                    badge.click(timeout=20000)
+                    expect(visitor.get_by_role('heading', name='Campus Buzz')).to_be_visible()
+                    visitor.get_by_role('button', name='Done').click()
+                    expect(badge).to_have_count(0)
+                    visitor.get_by_test_id('tab-Create').click()
+                    visitor.get_by_role('button', name='Add Rate').click()
+                    visitor.get_by_placeholder('What should we rate?').fill('Rate the campus cafe')
+                    visitor.get_by_role('button', name='Post', exact=True).click()
+                    expect(visitor.get_by_text('Rate the campus cafe', exact=True)).to_be_visible()
+                    visitor.get_by_role('slider', name='Rate from 1 to 10').click(position={'x': 16, 'y': 20})
+                    expect(visitor.get_by_text(re.compile(r'/10 · 1 rating$'))).to_be_visible()
+                    visitor.get_by_test_id('tab-Create').click()
+                    visitor.get_by_role('button', name='Add Ask').click()
+                    visitor.get_by_placeholder('Ask a question').fill('Best cafe snack?')
+                    visitor.get_by_role('button', name='Post', exact=True).click()
+                    visitor.get_by_placeholder('Your answer').fill('Samosa')
+                    visitor.get_by_role('button', name='Answer', exact=True).click()
+                    expect(visitor.get_by_text('Samosa', exact=True)).to_be_visible()
+                    visitor.get_by_test_id('tab-Create').click()
+                    visitor.get_by_role('button', name='Add Duel').click()
+                    visitor.get_by_placeholder('Question (optional)').fill('Team tea or coffee?')
+                    visitor.get_by_placeholder('Option 1').fill('Tea')
+                    visitor.get_by_placeholder('Option 2').fill('Coffee')
+                    visitor.get_by_role('button', name='Post', exact=True).click()
+                    visitor.get_by_role('button', name='Tea', exact=True).click()
+                    expect(visitor.get_by_text('Tea · 100%', exact=True)).to_be_visible()
+                    print('PASS: Compose and interact with Rate, Ask and Duel attachments.')
+                    visitor.close()
+                    print('PASS: the ephemeral Campus Buzz pill opens the live leaderboard.')
                     browser.close()
                 print('PASS: Activity loads likes/comments, filters, retries failures, and confirms read state.')
             except Exception:

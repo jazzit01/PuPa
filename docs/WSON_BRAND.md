@@ -1,10 +1,10 @@
 # WSON brand lock
 
-The canonical UI brand is the **original teal palette**, recovered from commit `58ce761`, immediately before redesign commit `33a02e0`. The violet substitution in `33a02e0`–`24fba23` was incorrect. Approved app artwork is unchanged and is not a source for inventing replacement UI colors.
+The approved WSON primary is teal `#0D9488`. Supporting teals and approved app artwork retain their existing values.
 
-| Token | Exact recovered value | Historical evidence at 58ce761 |
+| Token | Approved value | Historical evidence at 58ce761 |
 | --- | --- | --- |
-| Primary | `#008080` | Home brand/selected feed tabs; TabNavigator active tint; PostCard actions |
+| Primary | `#0D9488` | Home brand/selected feed tabs; TabNavigator active tint; PostCard actions |
 | Supporting action teal | `#007367` | CommunityFields/CampusHighlights actions; PostCard reaction cancel |
 | Deep teal | `#006D68` | PostCard account-chip text |
 | Teal tint | `#E0F2F1` | PostCard avatar background |
@@ -12,13 +12,13 @@ The canonical UI brand is the **original teal palette**, recovered from commit `
 | Liked reaction | `#E91E63` | PostCard heart and liked count |
 | Unread indicator | `#FF3B30` | Home dot and count badges |
 
-`frontend/src/design/tokens.ts` exports these exact values as a frozen `brand` object. Both themes use the original primary teal for brand fills and large branding/icons. Dark-mode small action/selected text uses the existing original teal tint for legibility; light text uses primary teal. White foreground on primary teal is preserved. Neutral surfaces, typography, layout and accessible error colors remain independently themed. A generic purple replacement is prohibited.
+`frontend/src/design/tokens.ts` exports these exact values as a frozen `brand` object. Both themes use the approved primary teal for brand fills and large branding/icons. Dark-mode small action/selected text uses the existing original teal tint for legibility; light small-link text uses deep teal. Filled teal controls use dark ink to meet AA text contrast. Neutral surfaces, typography, layout and accessible error colors remain independently themed. A generic purple replacement is prohibited.
 
 **Future UX work must not change these brand hex values or substitute another hue unless the owner explicitly requests a brand change.** Import tokens rather than duplicating literals. The immutable-brand and contrast regression tests enforce this rule. Preserve the approved icon/splash artwork and stable signing separately.
 
 ## Home structure
 
-Home contains its header/college pill, composer, For You / Following tabs and feed. Do not restore the “Campus & local +” panel or reserve spacing for it. Campus/local discovery, events, discussions, reviews, projects, services, offers and saved listings remain available through Explore → Campus & local and the existing Community routes/APIs.
+Home contains its wordmark and unread controls, the For You / Following / Campus tabs, and the feed. Campus Buzz appears briefly over the header area without taking up layout space. Do not restore the “Campus & local +” panel or reserve spacing for it. Campus/local discovery, events, discussions, reviews, projects, services, offers and saved listings remain available through Explore → Campus & local and the existing Community routes/APIs.
 
 ## Category icon contract
 

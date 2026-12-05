@@ -122,7 +122,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       return (
         <View style={{ marginBottom: space.lg }}>
           <PostCard
-                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
+                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} prompt={post.prompt} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
             username={post.owner?.username || "User"}
             ownerImage={post.owner?.profile_image_url}
             ownerId={post.owner?.id} userType={post.owner?.user_type}
@@ -146,7 +146,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             onSave={() => actions.save(post)}
           />
           <View style={styles.divider}>
-            <Text style={styles.sectionTitle}>Comments</Text>
+            <Text style={styles.sectionTitle}>Takes</Text>
           </View>
         </View>
       );
@@ -176,16 +176,17 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             const isOwner = post?.owner?.username === item.username;
             return (
             <View style={[styles.commentItem, { marginLeft: Math.min(item.depth, 3) * space.md }]} >
-              <View style={styles.avatarSmall}>
+              <TouchableOpacity accessibilityLabel={`@${item.username} profile`} style={styles.avatarSmall}
+                onPress={() => navigation.navigate('UserProfile', { userId: item.user_id })}>
                 <Text style={styles.avatarTextSmall}>
                   {item.username?.charAt(0).toUpperCase() || "U"}
                 </Text>
-              </View>
+              </TouchableOpacity>
 
               <View style={styles.commentBubble}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: 'center' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={styles.commentUser}>@{item.username}</Text><AccountCategoryIcon userId={item.user_id} />
+                    <Text accessibilityRole="link" onPress={() => navigation.navigate('UserProfile', { userId: item.user_id })} style={styles.commentUser}>@{item.username}</Text><AccountCategoryIcon userId={item.user_id} />
                     {isOwner && (
                       <View style={{ backgroundColor: colors.raised, borderRadius: 4, paddingHorizontal: space.sm, paddingVertical: 2, marginLeft: space.sm }}>
                         <Text style={{ fontSize: typography.caption.fontSize, color: colors.link, fontWeight: 'bold' }}>Author</Text>
@@ -277,12 +278,12 @@ export default function PostDetailsScreen({ route, navigation }: any) {
           <View style={styles.inputBar}><TextInput
             ref={composer}
             style={styles.input}
-            placeholder={replyToUsername ? `Reply to @${replyToUsername}...` : "Add a comment..."}
+            placeholder={replyToUsername ? `Reply to @${replyToUsername}...` : "Add a take…"}
             value={newComment}
             onChangeText={value => { draft.current = value; setNewComment(value); }}
             multiline
           />
-          <TouchableOpacity onPress={handleSendComment} disabled={loading || !!reply.pending || !newComment.trim()} accessibilityLabel="Send comment">
+          <TouchableOpacity onPress={handleSendComment} disabled={loading || !!reply.pending || !newComment.trim()} accessibilityLabel="Send take">
             <Ionicons name="send" size={sizes.icon} color={colors.accent} />
           </TouchableOpacity>
           </View>

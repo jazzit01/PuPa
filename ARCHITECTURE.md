@@ -100,7 +100,7 @@ GitHub Actions -> tests / container or Android builds
 
 ## 3. Database Schema & State Shape
 
-The following maps all ORM tables from [models.py](backend/models.py). Composite keys are given in parentheses. The migration chain is `0001`–`0017`. It adds security/privacy, message idempotency, short video, community/catalog, reactions and soft-delete flags, private follow consent, community saves, daily engagement, contact details, community notifications, historical database media, geo and upload metadata, project squads, student verification, Flash Deals, claims and payments. [Migration revisions](backend/migrations/versions/) · [Alembic environment](backend/migrations/env.py)
+The following maps all ORM tables from [models.py](backend/models.py). Composite keys are given in parentheses. The migration chain is `0001`–`0019`. It adds security/privacy, message idempotency, short video, community/catalog, reactions and soft-delete flags, private follow consent, community saves, daily engagement, contact details, community notifications, historical database media, geo and upload metadata, project squads, student verification, Flash Deals, claims and payments. [Migration revisions](backend/migrations/versions/) · [Alembic environment](backend/migrations/env.py)
 
 | Table(s) | Principal fields and relationships |
 | --- | --- |
@@ -211,6 +211,16 @@ The following maps all ORM tables from [models.py](backend/models.py). Composite
 - Pulse attaches verified media through the existing upload grant flow. Private-account visibility, blocks and expiration apply to both the strip and media access. View receipts do not extend the expiration.
 - Free-form posts accept up to four signed photo grants or one short video. Quotes keep the original visibility checks. Polls store one vote per account and notify the author at voter milestones.
 - Native push registration requires an Expo project ID via `EXPO_PUBLIC_EAS_PROJECT_ID` or EAS config, and configured FCM/APNs credentials. The API sends best-effort generic alerts after a notification commits when `EXPO_PUSH_ACCESS_TOKEN` is set. The HTTPS post and deal links require hosting at `wson.app` and valid app association files for native routing.
+
+### 5.9 Campus Buzz and Hotspot
+
+- `GET /campus/buzz` scores public activity by verified actor campus. It counts three points per distinct actor, two per take and one per current vibe in the trailing two hours. Rank changes compare the previous two-hour window. Historical reactions with unknown timestamps are excluded. The Home pill polls while focused and overlays the feed only when the leading campus changes. [Ranking](backend/services/campus_buzz.py) · [Home pill](frontend/src/components/CampusBuzz.tsx)
+- With `EXPO_PUSH_ACCESS_TOKEN` configured, the API checks Buzz every five minutes. It can alert users whose campus lost the lead or users at other campuses when the winner surges. It sends at most one alert per verified user per day between 9 a.m. and 9 p.m. India time. Delivery is best effort. [Push](backend/services/push.py) · [Migration](backend/migrations/versions/0018_campus_buzz.py)
+- Hotspot shows approximate activity cells on the native map, uses its provider for landmark labels, and opens a solo QR pass sheet from a deal pin. Web and Android builds without a map key show the same offers and nearby content as a list. [Radar API](backend/routers/radar.py) · [Hotspot](frontend/src/screens/HotspotScreen.tsx)
+
+### 5.10 Interactive post attachments
+
+- A post accepts one optional Poll, Duel, Rate or Ask attachment alongside text and media. Duels reuse the two-option poll vote flow. Rate and Ask use editable per-account responses. Ratings expose aggregate scores after the viewer rates. The answer deck prioritizes the viewer and followed accounts, then recent visible answers. Mutating endpoints apply the same visibility rules as the post. [Attachment routes](backend/routers/post_prompts.py) · [Migration](backend/migrations/versions/0019_post_widgets.py)
 
 ## 6. External Integrations & Environment Variables
 

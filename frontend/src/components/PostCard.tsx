@@ -7,6 +7,7 @@ import { useNavigation } from '@react-navigation/native';
 import { BadgeCheck, Bookmark, Ellipsis, Heart, MessageCircle, Repeat2, Send, Share2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import axios from 'axios';
+import PostPromptCard, { type PostPrompt } from './PostPromptCard';
 import PostPollCard, { type Poll } from './PostPollCard';
 import { useToast } from '../context/ToastContext';
 import { API_URL } from '../config';
@@ -30,6 +31,7 @@ interface PostCardProps {
   username: string;
   displayName?: string;
   photoUrls?: string[];
+  prompt?: PostPrompt | null;
   poll?: Poll | null;
   ownerId?: number;
   ownerImage?: string | null;
@@ -144,13 +146,13 @@ export default function PostCard(props: PostCardProps) {
 
   return <View testID="post-card" style={styles.card} onLayout={event => setCardWidth(event.nativeEvent.layout.width)}>
     <View style={styles.header}>
-      <TouchableOpacity accessibilityLabel={`@${props.username}`} style={styles.author} onPress={props.onUserPress}>
+      <TouchableOpacity accessibilityLabel={`@${props.username}`} style={styles.author} onPress={props.onUserPress ?? (props.ownerId ? () => navigation.navigate('UserProfile', { userId: props.ownerId }) : undefined)}>
         {props.ownerImage ? <MediaImage source={{ uri: `${API_URL}${props.ownerImage}` }} style={styles.avatar} /> : <Avatar name={props.username} />}
         <View style={styles.identity}>
           <View style={styles.handle}>
             <Text numberOfLines={1} style={styles.username}>{props.displayName || `@${props.username}`}</Text>
             <AccountCategoryIcon userId={props.ownerId} userType={props.userType} />
-            {props.isVerified && <View accessible accessibilityLabel="Verified account"><BadgeCheck size={sizes.metadata} color={colors.link} /></View>}
+            {props.isVerified && <View accessible accessibilityLabel="Verified account"><BadgeCheck size={sizes.metadata} color={colors.accent} /></View>}
           </View>
           <Text numberOfLines={1} style={styles.pill}>{props.time}</Text>
         </View>
@@ -178,11 +180,12 @@ export default function PostCard(props: PostCardProps) {
         transform: [{ scale: burst.interpolate({ inputRange: [0, 1, 2], outputRange: [.45, 1, 1.28] }) }],
       }]}><Heart size={84} color="white" fill={colors.reaction} strokeWidth={1.8} /></Animated.View>
     </View>}
+    {props.prompt && props.postId && <PostPromptCard key={props.postId} id={props.postId} prompt={props.prompt} />}
     {props.poll && props.postId && <PostPollCard key={props.postId} id={props.postId} poll={props.poll} />}
     {props.videoUrl && <View style={styles.media}><Clip uri={props.videoUrl} /></View>}
     {original && <View style={styles.quote}>
       <View style={styles.handle}>
-        <Text style={styles.quoteAuthor}>@{original.owner.username}</Text>
+        <Text accessibilityRole="link" onPress={() => navigation.navigate('UserProfile', { userId: original.owner.id })} style={styles.quoteAuthor}>@{original.owner.username}</Text>
         <AccountCategoryIcon userId={original.owner.id} userType={original.owner.user_type} />
       </View>
       {!!original.content && <Text style={styles.quoteText}>{original.content}</Text>}
@@ -202,10 +205,10 @@ export default function PostCard(props: PostCardProps) {
         icon={props.myReaction && props.myReaction !== 'like'
           ? <Text style={{ fontSize: sizes.iconSmall }}>{reactions[props.myReaction]}</Text>
           : <Heart size={sizes.iconSmall} color={props.isLiked ? colors.reaction : colors.muted} fill={props.isLiked ? colors.reaction : 'none'} />} />
-      <PostAction columns={columns} label="Reply" count={props.comments} onPress={props.onComment} icon={<MessageCircle size={sizes.iconSmall} color={colors.muted} />} />
-      <PostAction columns={columns} label="Repost or quote" count={props.shoutouts + reposts} onPress={() => setMenu('repost')} icon={<Repeat2 size={sizes.iconSmall} color={colors.muted} />} />
-      {canMessage ? <PostAction columns={columns} label={`Message @${props.username}`} onPress={() => navigation.navigate('Chat', { otherUserId: props.ownerId, otherUsername: props.username })} icon={<Send size={sizes.iconSmall} color={colors.muted} />} /> : null}
-      <PostAction columns={columns} label="Share post" onPress={() => void share()} icon={<Share2 size={sizes.iconSmall} color={colors.muted} />} />
+      <PostAction columns={columns} label="Takes" count={props.comments} onPress={props.onComment} icon={<MessageCircle size={sizes.iconSmall} color={colors.muted} />} />
+      <PostAction columns={columns} label="Shoutout" count={props.shoutouts + reposts} onPress={() => setMenu('repost')} icon={<Repeat2 size={sizes.iconSmall} color={colors.muted} />} />
+      {canMessage ? <PostAction columns={columns} label={`Ping @${props.username}`} onPress={() => navigation.navigate('Chat', { otherUserId: props.ownerId, otherUsername: props.username })} icon={<Send size={sizes.iconSmall} color={colors.muted} />} /> : null}
+      <PostAction columns={columns} label="Share" onPress={() => void share()} icon={<Share2 size={sizes.iconSmall} color={colors.muted} />} />
     </View>
 
     <Modal visible={!!photo} animationType="fade" onRequestClose={closePhoto}>
@@ -226,10 +229,10 @@ export default function PostCard(props: PostCardProps) {
         <TouchableOpacity accessibilityLabel="Dismiss post options" style={StyleSheet.absoluteFillObject} onPress={() => setMenu(null)} />
         <ScrollView accessibilityViewIsModal keyboardShouldPersistTaps="handled" style={[styles.sheet, { maxHeight: height - insets.top - insets.bottom - space.xl }]}>
           {menu === 'repost' ? <>
-            <TouchableOpacity style={styles.option} onPress={() => run(() => void repost())}><Text>Repost</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.option} onPress={() => run(() => void repost())}><Text>Shoutout</Text></TouchableOpacity>
             <TouchableOpacity style={styles.option} onPress={() => run(() => navigation.navigate('CreatePost', {
               quote: { id: props.postId, username: props.username, content: props.content },
-            }))}><Text>Quote Post</Text></TouchableOpacity>
+            }))}><Text>Quote</Text></TouchableOpacity>
           </> : menu === 'delete' ? <>
             <Text style={[typography.label, { textAlign: 'center' }]}>Delete this post?</Text>
             <TouchableOpacity style={styles.option} onPress={() => run(props.onDelete)}><Text style={{ color: colors.danger }}>Confirm delete</Text></TouchableOpacity>

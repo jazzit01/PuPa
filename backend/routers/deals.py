@@ -135,6 +135,7 @@ def pass_data(claim, deal):
 
 
 @router.get('/wallet')
+@router.get('/my-passes')
 def wallet(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return [pass_data(claim, deal) for claim, deal in db.query(DealClaim, Deal).join(Deal).filter(
         DealClaim.user_id == user.id).order_by(DealClaim.id.desc()).limit(100)]

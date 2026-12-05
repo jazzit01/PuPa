@@ -57,6 +57,9 @@ export default function ExploreScreen() {
   const navigation = useNavigation<any>();
 
   const [query, setQuery] = useState('');
+  const [syncLabels, setSyncLabels] = useState<Record<number, 'Sync' | 'Synced' | 'Requested'>>({});
+  const syncPending = useRef(new Set<number>());
+  const [filter, setFilter] = useState<'Trending' | 'Creators' | 'Polls' | 'Media'>('Trending');
   const [searchFocused, setSearchFocused] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -161,35 +164,22 @@ export default function ExploreScreen() {
     }));
   };
 
-  const syncOverviewList = (key: 'suggested_users' | 'recommended_businesses', updater: (items: any[]) => any[]) => {
-    setOverview((prev) => ({
-      ...prev,
-      [key]: updater(prev[key]),
-    }));
-  };
-
   const openTopic = (topicName: string) => {
     // @ts-ignore
     navigation.navigate('TopicFeed', { topicName });
   };
 
-  const handleFollowAccount = async (userId: number, key: 'suggested_users' | 'recommended_businesses') => {
-    const previousItems = overview[key];
-    syncOverviewList(key, (items) => items.filter((item) => item.id !== userId));
-
+  const handleFollowAccount = async (userId: number) => {
+    if (syncPending.current.has(userId)) return;
+    syncPending.current.add(userId);
     try {
-      await axios.post(
-        `${API_URL}/users/${userId}/follow`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
-    } catch (error) {
-      setOverview((prev) => ({
-        ...prev,
-        [key]: previousItems,
-      }));
-      Alert.alert('Error', 'Could not follow this account right now.');
-    }
+      const { data } = await axios.post(`${API_URL}/users/${userId}/follow`, {},
+        { headers: { Authorization: `Bearer ${userToken}` } });
+      const label = data.status === 'followed' ? 'Synced' : data.status === 'requested' ? 'Requested' : 'Sync';
+      setSyncLabels(current => ({ ...current, [userId]: label }));
+    } catch {
+      Alert.alert('Sync', 'Could not update sync.');
+    } finally { syncPending.current.delete(userId); }
   };
 
   const handleTopicToggle = async (topicName: string) => {
@@ -247,7 +237,7 @@ export default function ExploreScreen() {
 
     return (
       <PostCard
-                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
+                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} prompt={post.prompt} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
         key={post.id}
         username={post.owner.username}
         ownerImage={post.owner.profile_image_url}
@@ -296,10 +286,10 @@ export default function ExploreScreen() {
         <View style={styles.userChip}>
           <Text style={styles.userChipText}>View Profile</Text>
         </View>
-        {!!item.student_verified && <BadgeCheck size={sizes.metadata} color={colors.link} accessibilityLabel="Verified student" />}
+        {!!item.student_verified && <BadgeCheck size={sizes.metadata} color={colors.accent} accessibilityLabel="Verified student" />}
         {!!item.mutual_username && <Text style={styles.searchMeta}>Followed by @{item.mutual_username}{item.mutual_count > 1 ? ' and ' + (item.mutual_count - 1) + ' others' : ''}</Text>}
-        <TouchableOpacity style={styles.followChip} onPress={() => handleFollowAccount(item.id, 'suggested_users')}>
-          <Text style={styles.followChipText}>Follow</Text>
+        <TouchableOpacity style={styles.followChip} onPress={event => { event.stopPropagation(); void handleFollowAccount(item.id); }}>
+          <Text style={styles.followChipText}>{syncLabels[item.id] ?? 'Sync'}</Text>
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -329,9 +319,9 @@ export default function ExploreScreen() {
         </View>
         <TouchableOpacity
           style={styles.followChip}
-          onPress={() => handleFollowAccount(item.id, 'recommended_businesses')}
+          onPress={event => { event.stopPropagation(); void handleFollowAccount(item.id); }}
         >
-          <Text style={styles.followChipText}>Follow</Text>
+          <Text style={styles.followChipText}>{syncLabels[item.id] ?? 'Sync'}</Text>
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -432,6 +422,9 @@ export default function ExploreScreen() {
     </TouchableOpacity>
   );
 
+  const filteredPosts = [...new Map([...trendingPosts, ...latestPosts].map(post => [post.id, post])).values()]
+    .filter(post => filter === 'Polls' ? !!post.poll : filter === 'Media' ? !!(post.image_url || post.video_url || post.photos?.length || post.photo_urls?.length) : true);
+
   return (
     <SafeAreaView style={styles.container}>
       <BrandHeader />
@@ -440,7 +433,7 @@ export default function ExploreScreen() {
           <Search size={sizes.icon} color={colors.muted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search WSON" accessibilityLabel="Search people, posts, tags and campuses"
+            placeholder="Search people, posts, or #tags…" accessibilityLabel="Search people, posts, tags and campuses"
             placeholderTextColor={colors.muted}
             value={query}
             onChangeText={handleSearch}
@@ -464,6 +457,13 @@ export default function ExploreScreen() {
       </View>
 
 
+      {!showSearchExperience && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.gutter }}>
+        {(['Trending', 'Creators', 'Polls', 'Media'] as const).map(label => <TouchableOpacity key={label} accessibilityRole="tab"
+          accessibilityState={{ selected: filter === label }} onPress={() => setFilter(label)}
+          style={{ paddingHorizontal: space.md, borderRadius: radius.round, backgroundColor: filter === label ? colors.accent : colors.raised }}>
+          <Text style={{ color: filter === label ? colors.onAccent : colors.text }}>{label}</Text>
+        </TouchableOpacity>)}
+      </View>}
       {searchError && <StateView title="Could not search" message="Check your connection and try again." retry={() => handleSearch(query)} />}
       <FeedScrollView
         keyboardShouldPersistTaps="handled"
@@ -597,42 +597,24 @@ export default function ExploreScreen() {
               </View>
             ) : null}
 
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Suggestions & Recommendations</Text>
+            {(filter === 'Trending' || filter === 'Creators') && <View style={styles.section}>
+              <Text style={styles.subsectionTitle}>Creators</Text>
+              <FlatList horizontal data={overview.suggested_users.filter(user => filter !== 'Creators' || user.student_verified)}
+                renderItem={renderUserCard} keyExtractor={user => String(user.id)}
+                showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalListPad}
+                ListEmptyComponent={<Text style={styles.sectionSubtitle}>No creators yet</Text>} />
+            </View>}
+            {filter === 'Trending' && <>
+              <View style={styles.section}>
+                <Text style={styles.subsectionTitle}>Trending Topics</Text>
+                <FlatList horizontal data={overview.trending_topics} renderItem={renderTopicPill} keyExtractor={item => item.name}
+                  showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalListPad} />
+              </View>
               {!!campuses.length && <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Campuses</Text>
                 {campuses.map(campus => <TouchableOpacity key={campus.id} style={styles.collegeRow}
                   onPress={() => navigation.navigate('Community', { collegeId: campus.id })}><Text style={styles.searchName}>{campus.name}</Text></TouchableOpacity>)}
               </View>}
-              <Text style={styles.sectionSubtitle}>Fresh picks for your next follow or deep dive.</Text>
-            </View>
-
-            <View style={styles.section}>
-              <Text style={styles.subsectionTitle}>Suggested Users</Text>
-              <Text style={styles.subsectionSubtitle}>People close to your circle.</Text>
-              <FlatList
-                horizontal
-                data={overview.suggested_users}
-                renderItem={renderUserCard}
-                keyExtractor={(item) => item.id.toString()}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalListPad}
-              />
-            </View>
-
-            <View style={styles.section}>
-              <Text style={styles.subsectionTitle}>Trending Topics</Text>
-              <Text style={styles.subsectionSubtitle}>Hot hashtags right now.</Text>
-              <FlatList
-                horizontal
-                data={overview.trending_topics}
-                renderItem={renderTopicPill}
-                keyExtractor={(item) => item.name}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalListPad}
-              />
-            </View>
-
             <View style={styles.section}>
               <Text style={styles.subsectionTitle}>Follow Topics</Text>
               <Text style={styles.subsectionSubtitle}>Follow topics to pull them into your feed.</Text>
@@ -659,49 +641,12 @@ export default function ExploreScreen() {
               />
             </View>
 
-            <View style={styles.section}>
-              <View style={styles.feedSectionHeader}>
-                <View>
-                  <Text style={styles.sectionTitle}>Trending Posts</Text>
-                  <Text style={styles.sectionSubtitle}>High-motion posts outside your usual circle.</Text>
-                </View>
-                <View style={styles.sectionTag}>
-                  <Flame size={sizes.metadata} color={colors.accent} />
-                  <Text style={styles.sectionTagText}>Trending</Text>
-                </View>
-              </View>
-
-              {loading ? (
-                <View style={styles.loadingBlock}>
-                  <ActivityIndicator size="large" color={colors.accent} />
-                </View>
-              ) : trendingPosts.length === 0 ? (
-                <View style={styles.emptyState}>
-                  <Flame size={sizes.icon} color={colors.muted} />
-                  <Text style={styles.emptyTitle}>Trending is still warming up.</Text>
-                  <Text style={styles.emptyText}>This section fills up as activity picks up.</Text>
-                </View>
-              ) : (
-                trendingPosts.map(renderPost)
-              )}
-            </View>
-
-            {latestPosts.length > 0 && (
-              <View style={styles.section}>
-                <View style={styles.feedSectionHeader}>
-                <View>
-                  <Text style={styles.sectionTitle}>Latest Fallback</Text>
-                  <Text style={styles.sectionSubtitle}>Fresh by time.</Text>
-                </View>
-                  <View style={styles.sectionTag}>
-                    <Clock3 size={sizes.metadata} color={colors.accent} />
-                    <Text style={styles.sectionTagText}>Latest</Text>
-                  </View>
-                </View>
-
-                {latestPosts.map(renderPost)}
-              </View>
-            )}
+            </>}
+            {filter !== 'Creators' && <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{filter === 'Trending' ? 'Trending Posts' : filter}</Text>
+              {loading ? <ActivityIndicator color={colors.accent} /> : filteredPosts.length
+                ? filteredPosts.map(renderPost) : <Text style={styles.sectionSubtitle}>Nothing here yet</Text>}
+            </View>}
           </View>
         )}
       </FeedScrollView>

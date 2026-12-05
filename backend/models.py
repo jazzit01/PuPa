@@ -356,6 +356,7 @@ class PostReaction(Base):
     user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
     post_id = Column(Integer, ForeignKey('posts.id'), primary_key=True)
     reaction = Column(String(20), nullable=False)
+    buzz_at = Column(DateTime(timezone=True), index=True)
 
 
 class CommunitySave(Base):
@@ -483,6 +484,7 @@ class PostPoll(Base):
     __tablename__ = 'post_polls'
     post_id = Column(Integer, ForeignKey('posts.id'), primary_key=True)
     question = Column(String(280))
+    is_duel = Column(Boolean, nullable=False, server_default=false())
     options = Column(JSON, nullable=False)
 
 
@@ -505,3 +507,33 @@ class PushToken(Base):
     token = Column(String(255), primary_key=True)
     session_version = Column(Integer, nullable=False)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+
+
+class CampusBuzzDelivery(Base):
+    __tablename__ = 'campus_buzz_deliveries'
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    day = Column(Date, primary_key=True)
+
+
+class PostPrompt(Base):
+    __tablename__ = 'post_prompts'
+    post_id = Column(Integer, ForeignKey('posts.id'), primary_key=True)
+    kind = Column(String(10), nullable=False)
+    question = Column(String(280), nullable=False)
+    __table_args__ = (CheckConstraint("kind IN ('rate', 'ask')", name='ck_post_prompt_kind'),)
+
+
+class PostRating(Base):
+    __tablename__ = 'post_ratings'
+    post_id = Column(Integer, ForeignKey('post_prompts.post_id'), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    score = Column(Integer, nullable=False)
+    __table_args__ = (CheckConstraint('score BETWEEN 1 AND 10', name='ck_post_rating_score'),)
+
+
+class PostAnswer(Base):
+    __tablename__ = 'post_answers'
+    post_id = Column(Integer, ForeignKey('post_prompts.post_id'), primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    content = Column(String(600), nullable=False)
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

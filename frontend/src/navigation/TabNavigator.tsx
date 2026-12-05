@@ -24,7 +24,7 @@ export default function TabNavigator() {
       headerShown: false, tabBarHideOnKeyboard: true, tabBarShowLabel: false,
       tabBarAccessibilityLabel: destination.label,
       tabBarButtonTestID: `tab-${route.name}`,
-      tabBarActiveTintColor: colors.link, tabBarInactiveTintColor: colors.text,
+      tabBarActiveTintColor: colors.accent, tabBarInactiveTintColor: colors.text,
       tabBarStyle: {
         width: '94%', marginBottom: space.sm, maxWidth: layout.contentWidth - 32, alignSelf: 'center',
         backgroundColor: colors.surface, borderColor: colors.line, borderWidth: StyleSheet.hairlineWidth,
@@ -34,7 +34,7 @@ export default function TabNavigator() {
         <View style={[styles.composer, { backgroundColor: colors.accent, shadowColor: colors.accent }]}><Plus color={colors.onAccent} size={26} strokeWidth={2.5} /></View>
       ) : (
         <View style={[styles.destination, focused && { backgroundColor: colors.raised, shadowColor: colors.accent, shadowOpacity: .22, shadowRadius: 9, shadowOffset: { width: 0, height: 0 } }]}>
-          {focused && <View style={[styles.indicator, { backgroundColor: colors.link }]} />}
+          {focused && <View style={[styles.indicator, { backgroundColor: colors.accent }]} />}
           <Glyph color={color} size={sizes.icon} strokeWidth={focused ? 2.6 : 1.9} />
         </View>
       ),

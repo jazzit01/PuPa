@@ -72,7 +72,7 @@ export default function PulseStrip() {
   return <>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
       <TouchableOpacity onPress={() => setCompose(true)} style={styles.person}>
-        <View style={[styles.ring, { borderColor: colors.accent }]}><Avatar name="+" /></View><Text>Your Pulse</Text>
+        <View style={[styles.ring, { borderColor: colors.accent }]}><Avatar name="+" /></View><Text>Your Pulse +</Text>
       </TouchableOpacity>
       {stories.filter(story => Date.parse(story.expires_at) > Date.now()).map(story => <TouchableOpacity key={story.id}
         accessibilityLabel={`Pulse by @${story.owner.username}, ${story.viewed ? 'viewed' : 'new'}`}
@@ -114,7 +114,7 @@ export default function PulseStrip() {
               setViewing(undefined); setStories(current => current.filter(item => item.id !== id));
             }).catch(() => toast('delete failed'));
           }} />
-          : <Button title="Reply in DM" onPress={() => {
+          : <Button title="Ping reply" onPress={() => {
             setViewing(undefined);
             navigation.navigate('Chat', { otherUserId: viewing.user_id, otherUsername: viewing.owner.username });
           }} />}</View>

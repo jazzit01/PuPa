@@ -15,17 +15,19 @@ export default function FollowListScreen({ route, navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
 
-  const { userId, type } = route.params; // type: 'followers' | 'following'
+  const { userId } = route.params;
+  const [type, setType] = useState<'followers' | 'following'>(route.params.type);
   const { userToken } = useAuth();
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [userId, type, userToken]);
 
   const fetchUsers = async () => {
     try {
+      setLoading(true);
       const endpoint = type === 'followers' ? 'followers' : 'following';
       const res = await axios.get(`${API_URL}/users/${userId}/${endpoint}`, {
         headers: { Authorization: `Bearer ${userToken}` }
@@ -66,6 +68,12 @@ export default function FollowListScreen({ route, navigation }: any) {
         <View style={{ width: 24 }} />
       </View>
 
+      <View style={styles.header}>
+        {(['followers', 'following'] as const).map(key => <TouchableOpacity key={key} accessibilityRole="tab"
+          accessibilityState={{ selected: type === key }} onPress={() => setType(key)}>
+          <Text style={{ color: type === key ? colors.link : colors.text }}>{key === 'followers' ? 'Synced' : 'Syncing'}</Text>
+        </TouchableOpacity>)}
+      </View>
       {loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color={colors.accent} /></View>
       ) : (

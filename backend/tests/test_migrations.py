@@ -42,8 +42,10 @@ def test_migrations_preserve_legacy_data_and_are_repeatable(tmp_path, backend):
             connection.execute(text("INSERT INTO deal_groups (code,deal_id) VALUES ('pending',1)"))
             connection.execute(text("INSERT INTO deal_group_members (deal_id,user_id,code) VALUES (1,1,'pending')"))
             connection.execute(text("INSERT INTO deal_claims (deal_id,user_id,qr_token) VALUES (1,2,'existing-qr')"))
+            connection.execute(text("INSERT INTO post_polls (post_id, question, options) VALUES (1, 'Legacy poll', '[\"Tea\",\"Coffee\"]')"))
         migrate('upgrade', 'head'); migrate('upgrade', 'head'); migrate('check')
         with engine.connect() as connection:
+            assert not connection.execute(text('SELECT is_duel FROM post_polls WHERE post_id=1')).scalar_one()
             assert connection.execute(text('SELECT claims_count FROM deals WHERE id=1')).scalar_one() == 1
             assert connection.execute(text('SELECT qr_token FROM deal_claims WHERE deal_id=1 AND user_id=2')).scalar_one() == 'existing-qr'
         assert 'deal_groups' not in inspect(engine).get_table_names()

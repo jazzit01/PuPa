@@ -9,7 +9,7 @@ import { useTheme } from '../design/Theme';
 import { space, radius } from '../design/tokens';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 
-export type Poll = { question?: string; options: string[]; counts: number[] | null; total: number; my_vote: number | null };
+export type Poll = { is_duel?: boolean; question?: string; options: string[]; counts: number[] | null; total: number; my_vote: number | null };
 function Bar({ value }: { value: number }) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
@@ -45,15 +45,18 @@ export default function PostPollCard({ id, poll }: { id: number; poll: Poll }) {
   }
   return <View style={{ paddingHorizontal: space.gutter, gap: space.xs }}>
     {current.question && <Text style={{ fontWeight: '700' }}>{current.question}</Text>}
+    {current.is_duel && <Text style={{ color: colors.link, fontWeight: '700' }}>Duel</Text>}
+    <View style={{ flexDirection: current.is_duel ? 'row' : 'column', gap: space.xs }}>
     {current.options.map((option, index) => {
       const percent = current.counts ? Math.round((current.counts[index] / Math.max(1, current.total)) * 100) : 0;
       return <TouchableOpacity key={option} onPress={() => void vote(index)}
         accessibilityState={{ selected: current.my_vote === index }} disabled={current.my_vote !== null}
-        style={{ backgroundColor: colors.raised, opacity: 1, overflow: 'hidden', borderRadius: radius.control, paddingHorizontal: space.md }}>
+        style={{ flex: current.is_duel ? 1 : undefined, backgroundColor: colors.raised, opacity: 1, overflow: 'hidden', borderRadius: radius.control, paddingHorizontal: space.md }}>
         {current.counts && <Bar value={percent} />}
         <Text>{option}{current.counts ? ` · ${percent}%` : ''}</Text>
       </TouchableOpacity>;
     })}
+    </View>
     <Text style={{ color: colors.muted }}>{current.total} {current.total === 1 ? 'vote' : 'votes'}</Text>
   </View>;
 }

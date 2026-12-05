@@ -156,7 +156,7 @@ export default function ProfileScreen({ route }: any) {
 
   const profilePosts = profile?.posts || [];
   const canViewFullProfile = isMe || profile?.can_view_full_profile !== false;
-  const activeData = activeTab === 'saved' ? savedPosts : activeTab === 'wallet' ? passes : activeTab === 'media' ? profilePosts.filter((entry: any) => entry.image_url || entry.video_url) : profilePosts;
+  const activeData = activeTab === 'saved' ? savedPosts : activeTab === 'wallet' ? passes : activeTab === 'media' ? profilePosts.filter((entry: any) => entry.image_url || entry.video_url || entry.photo_urls?.length) : profilePosts;
 
   const menuOptions = isMe
     ? [
@@ -250,7 +250,7 @@ export default function ProfileScreen({ route }: any) {
         </View>
       </View>
 
-      <View style={{ height: 132, marginHorizontal: space.gutter, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.raised }}>
+      <View style={{ height: 132, marginHorizontal: space.gutter, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.accent + '1C' }}>
         {!!profile?.cover_image_url && <Image source={{ uri: API_URL + profile.cover_image_url }} style={{ width: '100%', height: '100%' }} />}
       </View>
       <View style={styles.heroCard}>
@@ -267,8 +267,8 @@ export default function ProfileScreen({ route }: any) {
 
           <View style={[styles.statsWrap, stackStats && { flex: 0, width: '100%' }, statsColumns === 1 && { flexDirection: 'column' }]}>
             <View style={[styles.statCard, statsColumns === 1 && { flex: 0, paddingVertical: space.sm }]} accessible accessibilityLabel={`${profile?.stats?.posts || 0} posts`}>
-              <Text style={styles.statValue}>{compactCount(profile?.karma || 0)}</Text>
-              <Text style={styles.statLabel}>Karma</Text>
+              <Text style={styles.statValue}>{compactCount(profile?.stats?.posts || 0)}</Text>
+              <Text style={styles.statLabel}>Posts</Text>
             </View>
             <TouchableOpacity
               style={[styles.statCard, statsColumns === 1 && { flex: 0, paddingVertical: space.sm }]} accessibilityLabel={`${profile?.stats?.followers || 0} followers`}
@@ -276,16 +276,12 @@ export default function ProfileScreen({ route }: any) {
               onPress={() => navigation.navigate('FollowList', { userId: targetUserId, type: 'followers' })}
             >
               <Text style={styles.statValue}>{compactCount(profile?.stats?.followers || 0)}</Text>
-              <Text style={styles.statLabel}>Followers</Text>
+              <Text style={styles.statLabel}>Synced</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.statCard, statsColumns === 1 && { flex: 0, paddingVertical: space.sm }]} accessibilityLabel={`${profile?.stats?.following || 0} following`}
-              // @ts-ignore
-              onPress={() => navigation.navigate('FollowList', { userId: targetUserId, type: 'following' })}
-            >
-              <Text style={styles.statValue}>{compactCount(profile?.stats?.following || 0)}</Text>
-              <Text style={styles.statLabel}>Following</Text>
-            </TouchableOpacity>
+            <View style={[styles.statCard, statsColumns === 1 && { flex: 0, paddingVertical: space.sm }]} accessible accessibilityLabel={`${profile?.karma || 0} Aura`}>
+              <Text style={styles.statValue}>{compactCount(profile?.karma || 0)}</Text>
+              <Text style={styles.statLabel}>Aura</Text>
+            </View>
           </View>
         </View>
 
@@ -293,13 +289,13 @@ export default function ProfileScreen({ route }: any) {
           <Text style={styles.fullName}>{profile?.full_name}</Text>
           {(profile?.student_verified || profile?.is_verified_partner) && <View accessible accessibilityRole="image"
             accessibilityLabel={profile.student_verified ? 'Verified student' : 'Verified account'}>
-            <BadgeCheck size={sizes.metadata} color={colors.link} strokeWidth={2.4} />
+            <BadgeCheck size={sizes.metadata} color={colors.accent} strokeWidth={2.4} />
           </View>}
         </View>
 
         {!!profile?.mutual_username && <Text style={styles.topSubline}>Followed by @{profile.mutual_username}
           {profile.mutual_count > 1 ? ' and ' + (profile.mutual_count - 1) + ' others' : ''}</Text>}
-        <Text style={styles.bioText}>{profile?.bio || ''}</Text>
+        <Text style={styles.bioText} numberOfLines={2}>{profile?.bio || ''}</Text>
         {!!profile?.partner_details && <Text style={styles.bioText}>{profile.user_type === 'partner' ? accountDescription(profile.partner_details) : profile.partner_details}</Text>}
         {!!profile?.contact_details && <Text style={styles.bioText}>{profile.contact_details}</Text>}
         {!!profile?.address && <Text style={styles.bioText}>📍 {profile.address}</Text>}
@@ -362,7 +358,7 @@ export default function ProfileScreen({ route }: any) {
               onPress={handleFollow}
             >
               <Text style={profile?.is_following ? styles.secondaryActionText : styles.primaryActionText}>
-                {profile?.is_following ? 'Following' : profile?.follow_requested ? 'Requested' : profile?.follows_you ? 'Follow Back' : 'Follow'}
+                {profile?.is_following ? 'Synced' : profile?.follow_requested ? 'Requested' : 'Sync'}
               </Text>
             </TouchableOpacity>
 
@@ -372,7 +368,7 @@ export default function ProfileScreen({ route }: any) {
               // @ts-ignore
               onPress={() => navigation.navigate('Chat', { otherUserId: profile.id, otherUsername: profile.username })}
             >
-              <Text style={styles.secondaryActionText}>{profile?.can_message === false ? 'Messages Closed' : 'Message'}</Text>
+              <Text style={styles.secondaryActionText}>{profile?.can_message === false ? 'Pings Closed' : 'Ping'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('Safety', {
               blockOnly: true, target: { type: 'user', id: Number(targetUserId), label: `@${profile.username}` },
@@ -553,13 +549,13 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   },
   avatarShell: { flexShrink: 0 },
   avatar: {
-    width: sizes.avatar.profile,
-    height: sizes.avatar.profile,
+    width: 76,
+    height: 76,
     borderRadius: radius.round,
   },
   avatarFallback: {
-    width: sizes.avatar.profile,
-    height: sizes.avatar.profile,
+    width: 76,
+    height: 76,
     borderRadius: radius.round,
     backgroundColor: colors.raised,
     alignItems: 'center',

@@ -103,7 +103,7 @@ export default function SquadChatScreen({ route, navigation }: any) {
         ListHeaderComponent={hasOlder && messages.length > 0 ? <TouchableOpacity onPress={loadOlder}><Text style={{ color: colors.link }}>older messages</Text></TouchableOpacity> : null}
         ListEmptyComponent={<Text style={{ color: colors.muted }}>say hey</Text>}
         renderItem={({ item }) => <View style={{ alignSelf: item.sender_id === Number(userData?.user_id) ? 'flex-end' : 'flex-start', padding: space.md, maxWidth: '90%', borderRadius: radius.control, backgroundColor: colors.raised }}>
-          <Text style={{ ...typography.caption, color: colors.link }}>@{item.sender_username}</Text><Text>{item.content}</Text>
+          <Text accessibilityRole="link" onPress={() => navigation.navigate('UserProfile', { userId: item.sender_id })} style={{ ...typography.caption, color: colors.link }}>@{item.sender_username}</Text><Text>{item.content}</Text>
           {item.localStatus === 'failed' && <TouchableOpacity onPress={() => void send(item.content, item.client_id || undefined)}><Text style={{ color: colors.danger }}>retry</Text></TouchableOpacity>}
         </View>} />
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter, borderTopWidth: 1, borderColor: colors.line }}>

@@ -432,7 +432,8 @@ export default function ChatScreen({ route, navigation }: any) {
           <Ionicons name="chevron-back" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
 
-        <View style={styles.headerCenter}>
+        <TouchableOpacity style={styles.headerCenter} accessibilityLabel={`@${otherUsername} profile`}
+          onPress={() => navigation.navigate('UserProfile', { userId: Number(otherUserId) })}>
           <View style={styles.headerAvatar}>
             <Text style={styles.headerAvatarText}>{otherUsername.charAt(0).toUpperCase()}</Text>
           </View>
@@ -450,7 +451,7 @@ export default function ChatScreen({ route, navigation }: any) {
                     : 'Reconnecting…'}
             </Text>
           </View>
-        </View>
+        </TouchableOpacity>
 
         <TouchableOpacity style={styles.headerAction} onPress={() => fetchMessages('refresh')} accessibilityLabel="Refresh messages">
           <Ionicons name="refresh" size={sizes.icon} color={colors.text} />

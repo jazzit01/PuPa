@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, View } from 'react-native';
-import { ImagePlus, ListChecks, Video, X } from 'lucide-react-native';
+import { Gauge, ImagePlus, ListChecks, MessageCircleQuestion, Swords, Video, X } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import axios from 'axios';
 import { uploadMedia } from '../api/media';
@@ -22,7 +22,11 @@ export default function CreatePostScreen({ navigation, route }: any) {
   const [content, setContent] = useState('');
   const [attachments, setAttachments] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [isVideo, setIsVideo] = useState(false);
-  const [poll, setPoll] = useState<string[]>();
+  const [widget, setWidget] = useState<'poll' | 'rate' | 'ask' | 'duel'>();
+  const [poll, setPoll] = useState(['', '']);
+  const [question, setQuestion] = useState('');
+  const voted = widget === 'poll' || widget === 'duel';
+  const prompted = widget === 'rate' || widget === 'ask';
   const quote = route?.params?.quote;
   const [loading, setLoading] = useState(false);
   const posting = useRef(false);
@@ -49,7 +53,17 @@ export default function CreatePostScreen({ navigation, route }: any) {
     }
   }
 
-  const ready = (!!content.trim() || attachments.length > 0) && (!poll || (!!content.trim() && poll.every(option => option.trim())));
+  const options = poll.map(option => option.trim());
+  const ready = (!!content.trim() || attachments.length > 0 || !!question.trim())
+    && (!voted || (!!(question.trim() || content.trim()) && options.every(Boolean)
+      && new Set(options.map(option => option.toLowerCase())).size === options.length))
+    && (!prompted || !!(question.trim() || content.trim()));
+
+  const selectWidget = (kind: typeof widget) => {
+    setWidget(widget === kind ? undefined : kind);
+    setQuestion('');
+    setPoll(['', '']);
+  };
   async function handlePost() {
     if (posting.current || !ready) return;
     posting.current = true;
@@ -60,7 +74,9 @@ export default function CreatePostScreen({ navigation, route }: any) {
       await axios.post(
         `${API_URL}/posts/`,
         { content: content.trim(), media_key: isVideo ? keys[0] : undefined, media_keys: isVideo ? [] : keys,
-          repost_of_id: quote?.id, poll: poll ? { options: poll } : undefined },
+          repost_of_id: quote?.id,
+          poll: voted ? { options, question: question.trim() || undefined, is_duel: widget === 'duel' } : undefined,
+          prompt: prompted ? { kind: widget, question: question.trim() || content.trim() } : undefined },
         { headers: { Authorization: `Bearer ${userToken}` } }
       );
 
@@ -88,23 +104,27 @@ export default function CreatePostScreen({ navigation, route }: any) {
         <TouchableOpacity accessibilityLabel="Choose clip, maximum 15 seconds" disabled={loading} onPress={() => void pickMedia(true)} style={styles.tool}>
           <Video size={22} color={colors.link} />
         </TouchableOpacity>
-        <TouchableOpacity accessibilityLabel="Add Poll" accessibilityState={{ selected: !!poll }} disabled={loading}
-          onPress={() => setPoll(current => current ? undefined : ['', ''])} style={styles.tool}>
-          <ListChecks size={22} color={colors.link} />
-        </TouchableOpacity>
+        {([['poll', 'Add Poll', ListChecks], ['rate', 'Add Rate', Gauge],
+          ['ask', 'Add Ask', MessageCircleQuestion], ['duel', 'Add Duel', Swords]] as const).map(([kind, label, Icon]) =>
+          <TouchableOpacity key={kind} accessibilityLabel={label} accessibilityState={{ selected: widget === kind }} disabled={loading}
+            onPress={() => selectWidget(kind)} style={[styles.tool, widget === kind && { backgroundColor: colors.accent, borderRadius: radius.control }]}>
+            <Icon size={22} color={widget === kind ? colors.onAccent : colors.link} />
+          </TouchableOpacity>)}
         <Text style={[typography.caption, { color: colors.muted, marginLeft: 'auto' }]}>{content.length}/{MAX_POST_LENGTH}</Text>
       </View>
       {quote && <View style={{ borderLeftWidth: 2, borderColor: colors.line, padding: space.md }}>
         <Text style={typography.label}>@{quote.username}</Text><Text numberOfLines={4}>{quote.content || 'Original post'}</Text>
       </View>}
-      {poll && <View style={{ gap: space.sm }}>
+      {!!widget && <TextInput placeholder={prompted ? (widget === 'ask' ? 'Ask a question' : 'What should we rate?') : 'Question (optional)'}
+        value={question} onChangeText={setQuestion} maxLength={280} />}
+      {voted && <View style={{ gap: space.sm }}>
         {poll.map((option, index) => <View key={index} style={styles.tools}>
           <TextInput placeholder={`Option ${index + 1}`} value={option} maxLength={80} style={{ flex: 1 }}
             onChangeText={value => setPoll(current => current?.map((entry, i) => i === index ? value : entry))} />
           {poll.length > 2 && <TouchableOpacity accessibilityLabel={`Remove option ${index + 1}`}
             onPress={() => setPoll(current => current?.filter((_, i) => i !== index))}><X size={18} color={colors.muted} /></TouchableOpacity>}
         </View>)}
-        {poll.length < 4 && <Button title="Add option" secondary onPress={() => setPoll(current => [...(current ?? []), ''])} />}
+        {widget === 'poll' && poll.length < 4 && <Button title="Add option" secondary onPress={() => setPoll(current => [...(current ?? []), ''])} />}
       </View>}
       {attachments.map((asset, index) => <View key={asset.uri + index} style={styles.preview}>
         {isVideo ? <PostVideo uri={asset.uri} /> : <ContentImage accessibilityLabel="Selected photo preview" source={{ uri: asset.uri }} style={styles.image} />}
@@ -119,7 +139,7 @@ export default function CreatePostScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   body: { padding: space.gutter, gap: space.sm },
   input: { minHeight: 180, fontSize: 18, lineHeight: 27, padding: space.md, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
-  tools: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs },
   tool: { alignItems: 'center' },
   preview: { borderRadius: 18, overflow: 'hidden' },
   image: { width: '100%', aspectRatio: 16 / 9 },

@@ -27,8 +27,8 @@ test('image load dimensions work on Android and React Native Web', () => {
   assert.equal(loadedMediaRatio({}), 1);
 });
 
-test('WSON original brand colors are immutable and shared by both themes', () => {
-  assert.deepEqual(brand, {primary:'#008080',action:'#007367',deep:'#006D68',tint:'#E0F2F1',soft:'#EAF7F6',liked:'#E91E63',unread:'#FF3B30'});
+test('WSON approved brand colors are immutable and shared by both themes', () => {
+  assert.deepEqual(brand, {primary:'#0D9488',action:'#007367',deep:'#006D68',tint:'#E0F2F1',soft:'#EAF7F6',liked:'#E91E63',unread:'#FF3B30'});
   assert.ok(Object.isFrozen(brand));
   for (const colors of Object.values(palettes)) {
     assert.equal(colors.accent,brand.primary);assert.equal(colors.reaction,brand.liked);assert.equal(colors.badge,brand.unread);

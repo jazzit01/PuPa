@@ -17,6 +17,9 @@ from routers.notifications import router as notifications_router
 from routers.radar import router as radar_router
 from routers.deals import router as deals_router
 from routers.payments import router as payments_router
+from routers.campus import router as campus_router
+from routers.post_prompts import router as post_prompts_router
+from services.campus_buzz import buzz_lifespan
 
 # Schema changes are applied with Alembic before startup.
 
@@ -24,7 +27,7 @@ print("\n\n STARTING PUPA SERVER \n\n")
 
 @asynccontextmanager
 async def lifespan(app):
-    async with chat_broker.lifespan():
+    async with chat_broker.lifespan(), buzz_lifespan():
         yield
 
 
@@ -75,6 +78,7 @@ app.include_router(users_router)
 from routers.pulse import router as pulse_router
 app.include_router(pulse_router)
 app.include_router(posts_router)
+app.include_router(post_prompts_router)
 from routers.posts import get_feed
 from schemas.post_schema import PostResponse
 app.add_api_route("/feed", get_feed, methods=["GET"], response_model=list[PostResponse], tags=["Posts"])
@@ -82,6 +86,7 @@ app.include_router(chat_router)
 from services import push  # Register transaction hooks for Expo delivery.
 app.include_router(notifications_router)
 app.include_router(radar_router)
+app.include_router(campus_router)
 app.include_router(deals_router)
 app.include_router(payments_router)
 

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import List, Optional, Literal
 from datetime import datetime
 from services.geo import GeoFields
@@ -49,6 +49,7 @@ class CommentResponse(BaseModel):
 # 3. Posts
 class PollInput(BaseModel):
     question: str | None = Field(default=None, max_length=280)
+    is_duel: bool = False
     options: list[str] = Field(min_length=2, max_length=4)
 
     @field_validator('options')
@@ -58,6 +59,36 @@ class PollInput(BaseModel):
         if any(not option or len(option) > 80 for option in options) or len({o.casefold() for o in options}) != len(options):
             raise ValueError('Choose two to four distinct options of at most 80 characters')
         return options
+
+
+    @model_validator(mode='after')
+    def duel_has_two_options(self):
+        if self.is_duel and len(self.options) != 2:
+            raise ValueError('Choose two duel options')
+        return self
+
+
+class PromptInput(BaseModel):
+    kind: Literal['rate', 'ask']
+    question: str = Field(min_length=1, max_length=280)
+
+    @field_validator('question', mode='before')
+    @classmethod
+    def trim(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class RatingInput(BaseModel):
+    score: int = Field(strict=True, ge=1, le=10)
+
+
+class AnswerInput(BaseModel):
+    content: str = Field(min_length=1, max_length=600)
+
+    @field_validator('content', mode='before')
+    @classmethod
+    def trim(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class PostCreate(GeoFields):
@@ -74,6 +105,14 @@ class PostCreate(GeoFields):
         return list(dict.fromkeys(roles))
 
     poll: PollInput | None = None
+    prompt: PromptInput | None = None
+
+    @model_validator(mode='after')
+    def one_interactive_attachment(self):
+        if self.poll and self.prompt:
+            raise ValueError('Choose one interactive attachment')
+        return self
+
     media_keys: list[str] = Field(default_factory=list, max_length=4)
     content: Optional[str] = Field(default=None, max_length=5000)
     image_url: Optional[str] = None
@@ -115,6 +154,7 @@ class PostResponse(BaseModel):
     engagement_score: int = 0
     photo_urls: list[str] = Field(default_factory=list)
     poll: dict | None = None
+    prompt: dict | None = None
     
     # Allow recursion for reposts, but make it optional
     original_post: Optional['PostResponse'] = None

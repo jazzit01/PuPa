@@ -1,4 +1,5 @@
 from services.squads import insert_once, join_squad
+from services.post_prompts import prompt_state
 from services.engagement import record as record_activity
 from services.policy import accepted_follow_clause
 from fastapi import APIRouter, HTTPException, Depends, Query, Request
@@ -7,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, desc, and_, or_
 from typing import List, Literal
 from config import UPLOAD_DIR
-from models import MediaAsset, PostReaction, PostPhoto, PostPoll, PostPollVote
+from models import MediaAsset, PostReaction, PostPhoto, PostPoll, PostPollVote, PostPrompt
 from sqlalchemy.exc import IntegrityError
 from services.policy import visible_posts, require_post, post_visibility_clause, blocked_clause, require_user
 from services.media import validate_media_reference
@@ -23,7 +24,7 @@ from tempfile import TemporaryDirectory
 import os
 import re 
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from database import get_db
 from models import Post, User, Like, Comment, Notification, CommentLike, SavedPost, Follow, TopicFollow
 from schemas.post_schema import PostReactionInput, PostCreate, PostResponse, CommentCreate, CommentResponse, CommentOut
@@ -43,7 +44,7 @@ def poll_state(db, poll, user_id):
         counts[index] = count
     vote = db.get(PostPollVote, (poll.post_id, user_id))
     return {'question': poll.question, 'options': poll.options, 'total': sum(counts),
-            'counts': counts if vote else None, 'my_vote': vote.option_index if vote else None}
+            'counts': counts if vote else None, 'my_vote': vote.option_index if vote else None, 'is_duel': poll.is_duel}
 
 
 def add_attachments(posts, db, user_id):
@@ -55,6 +56,8 @@ def add_attachments(posts, db, user_id):
         by_id[photo.post_id].photo_urls.append(photo.url)
     for poll in db.query(PostPoll).filter(PostPoll.post_id.in_(by_id)):
         by_id[poll.post_id].poll = poll_state(db, poll, user_id)
+    for prompt in db.query(PostPrompt).filter(PostPrompt.post_id.in_(by_id)):
+        by_id[prompt.post_id].prompt = prompt_state(db, prompt, user_id)
 
 
 def decorate_posts(posts: list[Post], db: Session, current_user: User):
@@ -254,7 +257,7 @@ async def create_post(post: PostCreate, db: Session = Depends(get_db), current_u
         original = require_post(db, current_user, post.repost_of_id)
         if original.repost_of_id:
             original = require_post(db, current_user, original.repost_of_id)
-    if not (post.content and post.content.strip()) and not (post.image_url or post.video_url or post.media_key or post.media_keys or original or (post.poll and post.poll.question and post.poll.question.strip())):
+    if not (post.content and post.content.strip()) and not (post.image_url or post.video_url or post.media_key or post.media_keys or original or post.prompt or (post.poll and post.poll.question and post.poll.question.strip())):
         raise HTTPException(422, 'A post needs text or media')
     if post.roles_needed and post.category != 'collab':
         raise HTTPException(422, 'Roles require a collab post')
@@ -316,7 +319,9 @@ async def create_post(post: PostCreate, db: Session = Depends(get_db), current_u
         for position, photo in enumerate(photos):
             db.add(PostPhoto(post_id=new_post.id, position=position, url=f'/uploads/{photo.filename}'))
         if post.poll:
-            db.add(PostPoll(post_id=new_post.id, question=(post.poll.question or '').strip() or None, options=post.poll.options))
+            db.add(PostPoll(post_id=new_post.id, question=(post.poll.question or '').strip() or None, options=post.poll.options, is_duel=post.poll.is_duel))
+        if post.prompt:
+            db.add(PostPrompt(post_id=new_post.id, **post.prompt.model_dump()))
         if original and original.user_id != current_user.id:
             db.add(Notification(type='quote' if post.content and post.content.strip() else 'shoutout', receiver_id=original.user_id, sender_id=current_user.id, post_id=new_post.id))
         db.commit()
@@ -659,6 +664,8 @@ async def toggle_praise(post_id: int, db: Session = Depends(get_db), current_use
     else:
         new_like = Like(user_id=current_user.id, post_id=post_id)
         db.add(new_like)
+        db.add(PostReaction(user_id=current_user.id, post_id=post_id, reaction='like',
+                            buzz_at=datetime.now(timezone.utc)))
         
         # --- NOTIFICATION LOGIC ENABLED ---
         post = visible_posts(db, current_user).filter(Post.id == post_id).first()
@@ -682,8 +689,11 @@ async def set_reaction(post_id: int, payload: PostReactionInput, db: Session = D
             db.add(Like(user_id=current_user.id, post_id=post_id))
             if post.user_id != current_user.id:
                 db.add(Notification(type='like', receiver_id=post.user_id, sender_id=current_user.id, post_id=post_id))
-        if existing: existing.reaction = payload.reaction
-        else: db.add(PostReaction(user_id=current_user.id, post_id=post_id, reaction=payload.reaction))
+        if existing:
+            existing.reaction = payload.reaction
+        else:
+            db.add(PostReaction(user_id=current_user.id, post_id=post_id, reaction=payload.reaction,
+                                buzz_at=datetime.now(timezone.utc)))
     record_activity(db, current_user.id, 'post_interaction')
     db.commit()
     return decorate_posts([post], db, current_user)[0]

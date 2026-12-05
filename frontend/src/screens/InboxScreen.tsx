@@ -118,7 +118,8 @@ export default function InboxScreen({ navigation }: any) {
         onLongPress={() => handleDeleteConversation(item)}
         activeOpacity={0.88}
       >
-        <View style={styles.avatarWrap}>
+        <TouchableOpacity accessibilityLabel={`@${item.username} profile`} style={styles.avatarWrap}
+          onPress={event => { event.stopPropagation(); navigation.navigate('UserProfile', { userId: item.other_user_id }); }}>
           {item.profile_image_url ? (
             <Image source={{ uri: `${API_URL}${item.profile_image_url}` }} style={styles.avatarImage} />
           ) : (
@@ -127,11 +128,11 @@ export default function InboxScreen({ navigation }: any) {
             </View>
           )}
           {isUnread ? <View style={styles.onlineDot} /> : null}
-        </View>
+        </TouchableOpacity>
 
         <View style={styles.threadContent}>
           <View style={styles.threadTopRow}>
-            <Text style={[styles.threadName, isUnread && styles.threadNameUnread]} numberOfLines={1}>
+            <Text accessibilityRole="link" onPress={event => { event.stopPropagation(); navigation.navigate('UserProfile', { userId: item.other_user_id }); }} style={[styles.threadName, isUnread && styles.threadNameUnread]} numberOfLines={1}>
               {item.full_name || `@${item.username}`}
             </Text><AccountCategoryIcon userId={item.other_user_id} />
             <Text style={[styles.threadTime, isUnread && styles.threadTimeUnread]}>{timeAgo(item.timestamp)}</Text>
@@ -159,7 +160,7 @@ export default function InboxScreen({ navigation }: any) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
-        <Text accessibilityRole="header" style={styles.headerTitle}>Messages</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>Pings</Text>
         <TouchableOpacity
           accessibilityLabel="Start a conversation" style={styles.iconButton}
           onPress={() => navigation.navigate('HomeTabs', { screen: 'Explore' })}

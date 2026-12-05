@@ -60,7 +60,7 @@ export default function DealsScreen({ navigation, route }: any) {
   const load = useCallback(async () => {
     const request = ++loadRevision.current;
     const revision = claimRevision.current;
-    const { data } = await axios.get(`${API_URL}/deals/${merchant ? 'mine' : 'wallet'}`, {
+    const { data } = await axios.get(`${API_URL}/deals/${merchant ? 'mine' : 'my-passes'}`, {
       headers: { Authorization: `Bearer ${userToken}` },
     });
     if (request !== loadRevision.current || revision !== claimRevision.current || launchingRef.current) return;
@@ -174,7 +174,7 @@ export default function DealsScreen({ navigation, route }: any) {
         <Text>{merchant ? `${deal.redeemed_count ?? 0} redeemed · ${deal.claims_count}/${deal.max_claims} claimed` : new Date(deal.expires_at).toLocaleString()}</Text>
         <View style={styles.actions}>
           {merchant ? deal.status === 'active' && !deal.is_boosted && <Button title="boost deal" secondary onPress={() => navigation.navigate('PayUCheckout', { plan: 'flash_boost', dealId: deal.id })} />
-            : <Button title={wallet.some(pass => pass.deal_id === deal.id) ? 'view pass' : deal.claims_count >= deal.max_claims ? 'sold out' : 'claim deal'}
+            : <Button title={wallet.some(pass => pass.deal_id === deal.id) ? 'view pass' : deal.claims_count >= deal.max_claims ? 'sold out' : 'Grab Pass'}
                 disabled={!wallet.some(pass => pass.deal_id === deal.id) && deal.claims_count >= deal.max_claims}
                 onPress={() => wallet.some(pass => pass.deal_id === deal.id) ? setTab('wallet') : void claim(deal)} />}
           <ShareDealButton deal={deal} />

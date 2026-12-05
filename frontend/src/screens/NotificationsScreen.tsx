@@ -204,12 +204,13 @@ export default function NotificationsScreen({ navigation }: any) {
         onPress={() => handleOpenNotification(item)}
         activeOpacity={0.88}
       >
-        <View style={styles.avatarWrap}>
+        <TouchableOpacity disabled={!item.sender_id} accessibilityLabel={`@${item.sender_username} profile`} style={styles.avatarWrap}
+          onPress={event => { event.stopPropagation(); navigation.navigate('UserProfile', { userId: item.sender_id }); }}>
           {item.sender_avatar ? <Image source={{ uri: `${API_URL}${item.sender_avatar}` }} style={styles.avatar} /> : <Avatar name={item.sender_username} size={sizes.avatar.feed} />}
           <View style={[styles.iconBadge, { backgroundColor: accent.bg }]}>
             <Ionicons name={accent.icon as any} size={sizes.metadata} color={accent.color} />
           </View>
-        </View>
+        </TouchableOpacity>
 
         <View style={styles.content}>
           <Text style={styles.bodyText}>

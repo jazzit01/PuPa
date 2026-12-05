@@ -108,7 +108,7 @@ export default function HotspotAreaScreen() {
 
     return (
       <PostCard
-                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
+                  postId={post.id} displayName={post.owner?.full_name} photoUrls={post.photo_urls} poll={post.poll} prompt={post.prompt} category={post.category} rolesNeeded={post.roles_needed} campusOnly={post.campus_only}
         key={post.id}
         username={post.owner.username}
         ownerImage={post.owner.profile_image_url}

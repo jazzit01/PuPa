@@ -15,7 +15,7 @@ router = APIRouter(tags=['Media'])
 
 @router.api_route('/uploads/{filename}', methods=['GET', 'HEAD'])
 def media(filename: str, request: Request, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    if '/' in filename or '\\' in filename or filename.startswith('.'):
+    if '/' in filename or '\\' in filename or filename.startswith(('.', 'ping-')):
         raise HTTPException(404, 'Media not found')
     asset = db.get(MediaAsset, filename)
     pending = unregistered_media(filename, UPLOAD_DIR) if not asset else None

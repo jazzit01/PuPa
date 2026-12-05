@@ -100,7 +100,7 @@ GitHub Actions -> tests / container or Android builds
 
 ## 3. Database Schema & State Shape
 
-The following maps all ORM tables from [models.py](backend/models.py). Composite keys are given in parentheses. The migration chain is `0001`–`0019`. It adds security/privacy, message idempotency, short video, community/catalog, reactions and soft-delete flags, private follow consent, community saves, daily engagement, contact details, community notifications, historical database media, geo and upload metadata, project squads, student verification, Flash Deals, claims and payments. [Migration revisions](backend/migrations/versions/) · [Alembic environment](backend/migrations/env.py)
+The following maps all ORM tables from [models.py](backend/models.py). Composite keys are given in parentheses. The migration chain is `0001`–`0020`. It adds security/privacy, message idempotency, short video, community/catalog, reactions and soft-delete flags, private follow consent, community saves, daily engagement, contact details, community notifications, historical database media, geo and upload metadata, project squads, student verification, Flash Deals, claims and payments. [Migration revisions](backend/migrations/versions/) · [Alembic environment](backend/migrations/env.py)
 
 | Table(s) | Principal fields and relationships |
 | --- | --- |
@@ -221,6 +221,14 @@ The following maps all ORM tables from [models.py](backend/models.py). Composite
 ### 5.10 Interactive post attachments
 
 - A post accepts one optional Poll, Duel, Rate or Ask attachment alongside text and media. Duels reuse the two-option poll vote flow. Rate and Ask use editable per-account responses. Ratings expose aggregate scores after the viewer rates. The answer deck prioritizes the viewer and followed accounts, then recent visible answers. Mutating endpoints apply the same visibility rules as the post. [Attachment routes](backend/routers/post_prompts.py) · [Migration](backend/migrations/versions/0019_post_widgets.py)
+
+### 5.11 Ping privacy and media
+
+Direct Pings use a canonical participant pair. The recipient's privacy setting applies to both send routes. A new sender outside the recipient's accepted Sync circle starts a request. Accept moves it into the inbox, Delete declines it, and Block hides the pair and prevents further delivery. Existing legacy threads remain readable. Campus-only requires verified membership in the same campus.
+
+Vanish Mode applies to new Pings. Those messages become inaccessible after 24 hours, and the background sweep removes expired contents and private media while preserving message IDs for retry deduplication. View-once photos are consumed atomically by the recipient and are unavailable through the regular media URL. Voice attachments are server-validated and capped at 15 seconds. The API keeps chat media private in R2, with local storage for development. Streaks count consecutive UTC days on which both participants sent a Ping.
+
+[Chat API](backend/routers/chat.py) · [Migration](backend/migrations/versions/0020_ping_threads.py) · [Chat screen](frontend/src/screens/ChatScreen.tsx)
 
 ## 6. External Integrations & Environment Variables
 

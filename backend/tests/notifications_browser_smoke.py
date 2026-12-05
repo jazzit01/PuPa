@@ -151,6 +151,25 @@ def main():
                     expect(commented).to_be_visible()
                     run_account_checks(page)
                     assert not errors, errors
+                    ping_page = browser.new_page()
+                    ping_page.goto(web_url, timeout=60000)
+                    ping_page.get_by_placeholder('Username or email', exact=True).fill('sender')
+                    ping_page.get_by_placeholder('Password', exact=True).fill('BrowserTest123')
+                    ping_page.get_by_role('button', name='Sign in', exact=True).click()
+                    ping_page.get_by_role('button', name='Chats', exact=True).click()
+                    expect(ping_page.get_by_role('heading', name='Ping Requests')).to_be_visible()
+                    ping_page.get_by_role('button', name='Accept', exact=True).click()
+                    expect(ping_page.get_by_role('heading', name='Ping Requests')).to_have_count(0)
+                    ping_page.get_by_text('UI regression message', exact=True).click()
+                    ping_page.get_by_role('button', name='Vanish mode').click()
+                    expect(ping_page.get_by_text('Vanish · On', exact=True)).to_be_visible()
+                    ping_page.get_by_placeholder('Message…', exact=True).fill('A one-day ping')
+                    with ping_page.expect_response(lambda response: response.url == api_url + '/chats/ping' and response.request.method == 'POST'):
+                        ping_page.get_by_role('button', name='Send message').click()
+                    expect(ping_page.get_by_text('A one-day ping', exact=True)).to_be_visible()
+                    assert next(row for row in request('/chat/1', sender) if row['content'] == 'A one-day ping')['expires_at']
+                    ping_page.close()
+                    print('PASS: Ping Requests accept, chat opens, and Vanish applies to a new ping.')
                     deal = request('/deals', business, {
                         'title': 'Coffee for friends', 'discount_label': '30% off', 'latitude': 18.5204,
                         'longitude': 73.8567, 'radius_km': 1, 'max_claims': 2,

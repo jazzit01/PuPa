@@ -37,6 +37,7 @@
     "plugins": [
       "expo-secure-store",
       "expo-video",
+      ["expo-audio", { "microphonePermission": "Allow WSON to record voice pings." }],
       "expo-notifications",
       ["expo-camera", { "cameraPermission": "Allow WSON to scan deal passes.", "microphonePermission": false, "recordAudioAndroid": false }],
       [

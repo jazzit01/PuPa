@@ -170,7 +170,7 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     message = page.get_by_placeholder('Message…', exact=True)
     expect(message).to_be_visible()
     message.fill('UI regression message')
-    message_path = re.compile(r'/chat/2$')
+    message_path = re.compile(r'/chats/ping$')
     held_messages = []
     def chat_route(route):
         if route.request.method == 'POST':

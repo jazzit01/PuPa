@@ -247,6 +247,7 @@ export default function PostCard(props: PostCardProps) {
             {props.onReact && <TouchableOpacity style={styles.option} onPress={() => setMenu('reactions')}><Text>choose vibe</Text></TouchableOpacity>}
             <TouchableOpacity style={styles.option} onPress={() => run(() => void share())}><Text>share</Text></TouchableOpacity>
             <TouchableOpacity style={styles.option} onPress={() => run(() => void share(true))}><Text>Share to WhatsApp</Text></TouchableOpacity>
+            {props.postId && <TouchableOpacity style={styles.option} onPress={() => run(() => navigation.navigate('Inbox', { sharePing: { shared_post_id: props.postId } }))}><Text>Share via Ping</Text></TouchableOpacity>}
             {isOwner && <TouchableOpacity style={styles.option} onPress={() => setMenu('delete')}><Text style={{ color: colors.danger }}>Delete</Text></TouchableOpacity>}
             {!isOwner && !!props.postId && <TouchableOpacity style={styles.option} onPress={() => run(() => navigation.navigate('Safety', {
               target: { type: 'post', id: props.postId, label: 'post' },

@@ -74,6 +74,7 @@ class UserSettingsUpdate(BaseModel):
     is_private: Optional[bool] = None
     show_college_public: Optional[bool] = None
     allow_message_requests: Optional[bool] = None
+    ping_privacy: Literal['everyone', 'synced', 'campus_only'] | None = None
 
 # --- THE FIX: EVERYTHING IS OPTIONAL ---
 class NotificationResponse(BaseModel):

@@ -15,12 +15,14 @@ type SettingsState = {
   is_private: boolean;
   show_college_public: boolean;
   allow_message_requests: boolean;
+  ping_privacy: 'everyone' | 'synced' | 'campus_only';
 };
 
 const DEFAULT_SETTINGS: SettingsState = {
   is_private: false,
   show_college_public: true,
   allow_message_requests: true,
+  ping_privacy: 'everyone',
 };
 
 export default function SettingsScreen({ navigation, route }: any) {
@@ -65,7 +67,7 @@ export default function SettingsScreen({ navigation, route }: any) {
     fetchSettings();
   }, [fetchSettings]);
 
-  const updateSetting = async (key: keyof SettingsState, value: boolean) => {
+  const updateSetting = async (key: keyof SettingsState, value: boolean | SettingsState['ping_privacy']) => {
     const previous = settings[key];
     setSettings((prev) => ({ ...prev, [key]: value }));
     setSavingKey(key);
@@ -228,20 +230,14 @@ export default function SettingsScreen({ navigation, route }: any) {
 
           <View style={styles.divider} />
 
-          <View style={styles.settingRow}>
-            <View style={styles.settingCopy}>
-              <Text style={styles.rowLabel}>Allow Message Requests</Text>
-              <Text style={styles.rowHint}>Turn this off to accept messages only from your circle.</Text>
-            </View>
-            <View style={styles.switchWrap}>
-              {savingKey === 'allow_message_requests' ? <ActivityIndicator size="small" color={colors.accent} /> : null}
-              <Switch
-                accessibilityLabel="Allow message requests" style={{ minHeight: sizes.control, minWidth: 48 }} value={settings.allow_message_requests}
-                onValueChange={(value) => updateSetting('allow_message_requests', value)}
-                trackColor={{ false: colors.muted, true: colors.accent }}
-                thumbColor={colors.surface}
-              />
-            </View>
+          <Text style={styles.rowLabel}>Ping privacy</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {([['everyone', 'Everyone'], ['synced', 'Synced'], ['campus_only', 'Campus only']] as const).map(([value, label]) =>
+              <TouchableOpacity key={value} accessibilityState={{ selected: settings.ping_privacy === value }}
+                disabled={!!savingKey} onPress={() => void updateSetting('ping_privacy', value)}
+                style={{ paddingHorizontal: space.md, borderRadius: radius.round, backgroundColor: settings.ping_privacy === value ? colors.accent : colors.raised }}>
+                <Text style={{ color: settings.ping_privacy === value ? colors.onAccent : colors.text }}>{label}</Text>
+              </TouchableOpacity>)}
           </View>
         </View>
 

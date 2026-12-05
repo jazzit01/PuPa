@@ -1,18 +1,19 @@
-import { useSendChatMessage, type ChatMessage } from '../hooks/useSendChatMessage';
+import { useSendChatMessage, type ChatMessage, type PingAttachment } from '../hooks/useSendChatMessage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sizes, space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
-import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
+import { Button, SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
-import { ActivityIndicator, AppState, Alert, Clipboard, FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, AppState, Alert, Clipboard, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL, WS_URL } from '../config';
 import { useUnread } from '../context/UnreadContext';
+import { PingMediaBubble, PingMediaComposer } from '../components/PingMedia';
 import { mergeMessages } from '../utils/chatSync';
 
 type ChatItem =
@@ -47,7 +48,8 @@ export default function ChatScreen({ route, navigation }: any) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
 
-  const { otherUserId, otherUsername } = route.params;
+  const { otherUsername } = route.params;
+  const otherUserId = Number(route.params.otherUserId);
   const { userToken, userData } = useAuth();
   const { refreshUnread } = useUnread();
 
@@ -72,17 +74,59 @@ export default function ChatScreen({ route, navigation }: any) {
 
   const flatListRef = useRef<FlatList>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const [pingState, setPingState] = useState<{ state: string; incoming: boolean; vanish_mode: boolean; streak: number }>();
+  const [sharePing, setSharePing] = useState<PingAttachment | undefined>(route.params?.sharePing);
+  const [typing, setTyping] = useState(false);
+  const [clock, setClock] = useState(Date.now());
+  useEffect(() => {
+    const future = messages.map(row => row.expires_at ? Date.parse(row.expires_at) : 0).filter(expiry => expiry > clock);
+    if (!future.length) return;
+    const timeout = setTimeout(() => setClock(Date.now()), Math.max(0, Math.min(...future) - Date.now()) + 25);
+    return () => clearTimeout(timeout);
+  }, [clock, messages]);
+  const remoteTyping = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastTyped = useRef(0);
+  const lastTap = useRef<{ id: number | string; time: number } | undefined>(undefined);
+  const touch = useRef<{ x: number; y: number } | undefined>(undefined);
+  const fetchPingState = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${API_URL}/chat/conversations/${otherUserId}/ping`,
+        { headers: { Authorization: `Bearer ${userToken}` } });
+      setPingState(data);
+    } catch { setPingState(undefined); }
+  }, [otherUserId, userToken]);
+
+  useEffect(() => {
+    setSharePing(route.params?.sharePing);
+    setPingState(undefined);
+    setTyping(false);
+    return () => clearTimeout(remoteTyping.current);
+  }, [otherUserId, route.params?.sharePing]);
+
+  const updatePing = async (action: 'accept' | 'vanish') => {
+    const headers = { Authorization: `Bearer ${userToken}` };
+    try {
+      if (action === 'accept') {
+        await axios.post(`${API_URL}/chat/requests/${otherUserId}/accept`, undefined, { headers });
+        void fetchMessages('silent');
+      } else {
+        await axios.put(`${API_URL}/chat/conversations/${otherUserId}/vanish`, { vanish_mode: !pingState?.vanish_mode }, { headers });
+      }
+      await fetchPingState();
+    } catch { Alert.alert('Ping', 'Could not update this thread.'); }
+  };
+
 
   const markRead = useCallback(async (rows: ChatMessage[]) => {
     const ids = rows.filter((message) => message.sender_id === otherUserId && !message.is_read)
       .map((message) => message.id).filter((id): id is number => typeof id === 'number');
     if (ids.length === 0) return;
     try {
-      await axios.post(`${API_URL}/chat/conversations/${otherUserId}/read`, { message_ids: ids }, {
+      const { data } = await axios.post<{ message_ids: number[] }>(`${API_URL}/chat/conversations/${otherUserId}/read`, { message_ids: ids }, {
         headers: { Authorization: `Bearer ${userToken}` },
       });
       setMessages((previous) => previous.map((message) =>
-        typeof message.id === 'number' && ids.includes(message.id) ? { ...message, is_read: true } : message));
+        typeof message.id === 'number' && data.message_ids.includes(message.id) ? { ...message, is_read: true } : message));
       refreshUnread();
     } catch { /* History stays usable and the next sync retries the receipt. */ }
   }, [otherUserId, refreshUnread, userToken]);
@@ -99,6 +143,8 @@ export default function ChatScreen({ route, navigation }: any) {
         });
         setMessages((prev) => mergeMessages(response.data || [], prev, 'snapshot', historyBoundary.current));
         setLastSyncedAt(new Date());
+        setClock(Date.now());
+        void fetchPingState();
         void markRead(response.data || []);
         refreshUnread();
       } catch (error) {
@@ -112,7 +158,7 @@ export default function ChatScreen({ route, navigation }: any) {
         setSyncing(false);
       }
     },
-    [markRead, otherUserId, refreshUnread, userToken]
+    [fetchPingState, markRead, otherUserId, refreshUnread, userToken]
   );
 
   useFocusEffect(
@@ -144,9 +190,19 @@ export default function ChatScreen({ route, navigation }: any) {
             setMessages((prev) => mergeMessages([payload.message], prev));
             void markRead([payload.message]);
             setLastSyncedAt(new Date());
+            void fetchPingState();
+            setTyping(false);
             refreshUnread();
             return;
           }
+
+          if (payload.event === 'conversation.typing') {
+            clearTimeout(remoteTyping.current);
+            setTyping(true);
+            remoteTyping.current = setTimeout(() => setTyping(false), 2600);
+            return;
+          }
+          if (payload.event === 'conversation.settings') { void fetchPingState(); return; }
 
           if (payload.event === 'conversation.read') {
             setMessages((prev) => prev.map((message) => payload.message_ids?.includes(message.id) ? { ...message, is_read: true } : message));
@@ -156,7 +212,7 @@ export default function ChatScreen({ route, navigation }: any) {
           if (payload.event === 'message.reaction') {
             setMessages((prev) =>
               prev.map((message) =>
-                message.id === payload.message_id ? { ...message, reaction: payload.reaction } : message
+                message.id === payload.message_id ? { ...message, reaction: payload.reaction, reactions: payload.reactions } : message
               )
             );
             return;
@@ -180,11 +236,11 @@ export default function ChatScreen({ route, navigation }: any) {
       };
 
       socket.onclose = () => {
-        setSocketState((current) => (current === 'live' ? 'fallback' : current));
+        setSocketState('fallback');
       };
 
       const interval = setInterval(() => {
-        if (AppState.currentState !== 'active') return;
+        if (AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
         if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }));
         // Reconcile even with a live socket: live delivery is best effort.
         fetchMessages('silent');
@@ -197,7 +253,7 @@ export default function ChatScreen({ route, navigation }: any) {
           socketRef.current = null;
         }
       };
-    }, [fetchMessages, connectionEpoch, markRead])
+    }, [fetchMessages, fetchPingState, connectionEpoch, markRead, otherUserId, refreshUnread, userToken])
   );
 
   const sendMessage = useSendChatMessage(otherUserId, setMessages, setLastSyncedAt);
@@ -217,37 +273,44 @@ export default function ChatScreen({ route, navigation }: any) {
 
   const handleSend = async () => {
     const cleanDraft = draft.trim();
-    if (!cleanDraft) return;
+    if (!cleanDraft && !sharePing) return;
 
     const replyTarget = typeof replyingTo?.id === 'number' ? replyingTo.id : null;
     setDraft('');
     setReplyingTo(null);
     scrollOnUpdate.current = true;
-    await sendMessage(cleanDraft, replyTarget);
+    const attachment = sharePing;
+    setSharePing(undefined);
+    await sendMessage(cleanDraft, replyTarget, undefined, attachment);
+    void fetchPingState();
   };
 
   const handleRetry = async (message: ChatMessage) => {
-    await sendMessage(message.content, message.reply_to_id, String(message.id));
+    await sendMessage(message.content, message.reply_to_id, String(message.id), message.attachment);
   };
 
-  const handleReaction = async (emoji: string) => {
-    if (!selectedMsg) return;
-    const messageId = selectedMsg.id;
-    const nextReaction = selectedMsg.reaction === emoji ? null : emoji;
+  const handleReaction = async (emoji: string, target = selectedMsg) => {
+    if (!target || typeof target.id !== 'number' || pingState?.incoming) return;
+    const messageId = target.id;
+    const userId = Number(userData?.user_id);
+    const nextReaction = target.reactions?.find(item => item.user_id === userId)?.reaction === emoji ? null : emoji;
+    const reactions = (target.reactions ?? []).filter(item => item.user_id !== userId);
+    if (nextReaction) reactions.push({ user_id: userId, reaction: nextReaction });
 
     setMessages((prev) =>
       prev.map((message) =>
-        message.id === messageId ? { ...message, reaction: nextReaction } : message
+        message.id === messageId ? { ...message, reaction: nextReaction, reactions } : message
       )
     );
     setSelectedMsg(null);
 
     try {
-      await axios.post(
+      const { data } = await axios.post(
         `${API_URL}/chat/message/${messageId}/react`,
         { reaction: nextReaction },
         { headers: { Authorization: `Bearer ${userToken}` } }
       );
+      setMessages(previous => previous.map(message => message.id === messageId ? { ...message, reactions: data.reactions, reaction: data.reaction } : message));
     } catch (error) {
       console.log('Reaction error');
       fetchMessages('silent');
@@ -285,22 +348,23 @@ export default function ChatScreen({ route, navigation }: any) {
     }
   };
 
+  const visibleMessages = useMemo(() => messages.filter(row => !row.expires_at || Date.parse(row.expires_at) > clock), [messages, clock]);
   const lastReadOutgoingId = useMemo(() => {
-    const outgoing = messages.filter(
+    const outgoing = visibleMessages.filter(
       (message) =>
         String(message.sender_id) === String(userData?.user_id) &&
         message.is_read &&
         message.localStatus !== 'failed'
     );
     return outgoing.length ? outgoing[outgoing.length - 1].id : null;
-  }, [messages, userData?.user_id]);
+  }, [visibleMessages, userData?.user_id]);
 
   const chatItems = useMemo<ChatItem[]>(() => {
     const items: ChatItem[] = [];
 
-    messages.forEach((message, index) => {
-      const previous = messages[index - 1];
-      const next = messages[index + 1];
+    visibleMessages.forEach((message, index) => {
+      const previous = visibleMessages[index - 1];
+      const next = visibleMessages[index + 1];
       const dayKey = new Date(message.timestamp).toDateString();
       const previousDayKey = previous ? new Date(previous.timestamp).toDateString() : null;
 
@@ -330,15 +394,15 @@ export default function ChatScreen({ route, navigation }: any) {
     });
 
     return items;
-  }, [messages]);
+  }, [visibleMessages]);
 
   const replyLookup = useMemo(() => {
     const map = new Map<string, ChatMessage>();
-    messages.forEach((message) => {
+    visibleMessages.forEach((message) => {
       map.set(String(message.id), message);
     });
     return map;
-  }, [messages]);
+  }, [visibleMessages]);
 
   const renderItem = ({ item }: { item: ChatItem }) => {
     if (item.type === 'day') {
@@ -362,15 +426,17 @@ export default function ChatScreen({ route, navigation }: any) {
           isMe ? styles.messageRowMe : styles.messageRowThem,
           item.groupedTop && styles.messageRowGroupedTop,
         ]}
+        onTouchStart={event => { touch.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY }; }}
+        onTouchEnd={event => {
+          const gesture = touch.current;
+          touch.current = undefined;
+          if (gesture && event.nativeEvent.pageX - gesture.x > 60 && Math.abs(event.nativeEvent.pageY - gesture.y) < 40 && !pingState?.incoming && typeof item.id === 'number') {
+            setReplyingTo(item);
+            lastTap.current = undefined;
+          }
+        }}
       >
-        <TouchableOpacity
-          activeOpacity={item.localStatus === 'failed' ? 0.85 : 0.92}
-          onLongPress={() => setSelectedMsg(item)}
-          onPress={() => {
-            if (item.localStatus === 'failed') {
-              handleRetry(item);
-            }
-          }}
+        <View
           style={[
             styles.messageBubble,
             isMe ? styles.messageBubbleMe : styles.messageBubbleThem,
@@ -379,13 +445,26 @@ export default function ChatScreen({ route, navigation }: any) {
             item.localStatus === 'failed' && styles.messageBubbleFailed,
           ]}
         >
+        <Pressable accessibilityRole="button" accessibilityLabel={item.content || (item.media_kind ? 'Attachment options' : 'Ping options')}
+          onLongPress={() => setSelectedMsg(item)}
+          onPress={() => {
+            if (item.localStatus === 'failed') {
+              handleRetry(item);
+              return;
+            }
+            const current = Date.now();
+            if (lastTap.current?.id === item.id && current - lastTap.current.time < 300) {
+              lastTap.current = undefined;
+              void handleReaction('❤️', item);
+            } else lastTap.current = { id: item.id, time: current };
+          }}>
           {repliedMessage ? (
             <View style={[styles.replyPreview, isMe && styles.replyPreviewMe]}>
               <Text style={styles.replyName}>
                 {String(repliedMessage.sender_id) === String(userData?.user_id) ? 'You' : `@${otherUsername}`}
               </Text>
               <Text style={styles.replyText} numberOfLines={1}>
-                {repliedMessage.content}
+                {repliedMessage.content || (repliedMessage.media_kind ? 'Attachment' : 'Shared link')}
               </Text>
             </View>
           ) : null}
@@ -413,14 +492,23 @@ export default function ChatScreen({ route, navigation }: any) {
             ) : null}
           </View>
 
-          {item.reaction ? (
+        </Pressable>
+          {!!item.media_kind && !pingState?.incoming && <PingMediaBubble message={item} mine={isMe}
+            opened={() => setMessages(previous => previous.map(row => row.id === item.id ? { ...row, viewed: true } : row))} />}
+          {!!item.shared_preview && !pingState?.incoming && <TouchableOpacity accessibilityLabel={item.shared_preview.title} onPress={() => {
+            const preview = item.shared_preview!;
+            if (preview.type === 'post') navigation.navigate('PostDetails', { postId: preview.id });
+            else navigation.navigate('Deals', { dealId: preview.id });
+          }}><Text style={{ fontWeight: '800' }}>{item.shared_preview.title}</Text>
+            {!!item.shared_preview.subtitle && <Text>{item.shared_preview.subtitle}</Text>}</TouchableOpacity>}
+          {(item.reactions?.length || item.reaction) ? (
             <View style={[styles.reactionBadge, isMe ? styles.reactionBadgeMe : styles.reactionBadgeThem]}>
-              <Text style={styles.reactionText}>{item.reaction}</Text>
+              <Text style={styles.reactionText}>{item.reactions?.length ? item.reactions.map(entry => entry.reaction).join(' ') : item.reaction}</Text>
             </View>
           ) : null}
-        </TouchableOpacity>
+        </View>
 
-        {showSeen ? <Text style={styles.seenText}>Seen</Text> : null}
+        {showSeen ? <Text style={styles.seenText}>Seen</Text> : isMe && typeof item.id === 'number' && !item.is_read ? <Text style={styles.seenText}>Sent</Text> : null}
       </View>
     );
   };
@@ -440,7 +528,7 @@ export default function ChatScreen({ route, navigation }: any) {
           <View style={styles.headerCopy}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={styles.headerTitle}>@{otherUsername}</Text><AccountCategoryIcon userId={Number(otherUserId)} /></View>
             <Text style={styles.headerSubtitle}>
-              {socketState === 'live'
+              {typing ? 'typing…' : pingState?.streak ? `🔥 ${pingState.streak}d` : socketState === 'live'
                 ? 'Connected'
                 : syncing
                 ? 'Updating messages…'
@@ -490,6 +578,17 @@ export default function ChatScreen({ route, navigation }: any) {
           />
 
           <View style={styles.footer}>
+            {pingState?.incoming ? <Button title="Accept Ping" onPress={() => void updatePing('accept')} /> : <>
+            {pingState?.state === 'accepted' && <TouchableOpacity accessibilityLabel="Vanish mode" onPress={() => void updatePing('vanish')}>
+              <Text style={{ color: colors.link }}>{pingState.vanish_mode ? 'Vanish · On' : 'Vanish · Off'}</Text>
+            </TouchableOpacity>}
+            {sharePing && <TouchableOpacity accessibilityLabel="Remove shared link" onPress={() => setSharePing(undefined)}>
+              <Text>Shared {sharePing.shared_post_id ? 'post' : 'deal'} · ×</Text>
+            </TouchableOpacity>}
+            <PingMediaComposer send={async attachment => {
+              await sendMessage(draft, typeof replyingTo?.id === 'number' ? replyingTo.id : null, undefined, attachment);
+              setDraft(''); setReplyingTo(null); void fetchPingState();
+            }} />
             {replyingTo ? (
               <View style={styles.replyBar}>
                 <View style={styles.replyBarAccent} />
@@ -511,18 +610,26 @@ export default function ChatScreen({ route, navigation }: any) {
                 placeholder="Message…"
                 placeholderTextColor={colors.muted}
                 value={draft}
-                onChangeText={setDraft}
+                onChangeText={value => {
+                  setDraft(value);
+                  const socket = socketRef.current;
+                  if (value && socket?.readyState === WebSocket.OPEN && Date.now() - lastTyped.current > 1500) {
+                    lastTyped.current = Date.now();
+                    socket.send(JSON.stringify({ type: 'typing', other_user_id: otherUserId }));
+                  }
+                }}
                 multiline
               />
               <TouchableOpacity
                 accessibilityLabel="Send message"
                 onPress={handleSend}
-                style={[styles.sendButton, !draft.trim() && styles.sendButtonDisabled]}
-                disabled={!draft.trim()}
+                style={[styles.sendButton, !draft.trim() && !sharePing && styles.sendButtonDisabled]}
+                disabled={!draft.trim() && !sharePing}
               >
                 <Ionicons name="send" size={sizes.icon} color={colors.onAccent} />
               </TouchableOpacity>
             </View>
+            </>}
           </View>
         </KeyboardAvoidingView>
       )}
@@ -535,7 +642,7 @@ export default function ChatScreen({ route, navigation }: any) {
 
             {!!selectedMsg && selectedMsg.localStatus !== 'failed' ? (
               <View style={styles.emojiRow}>
-                {['❤️', '😂', '🔥', '😮', '😢', '👍'].map((emoji) => (
+                {['🔥', '❤️', '😂', '💀', '🙌'].map((emoji) => (
                   <TouchableOpacity key={emoji} onPress={() => handleReaction(emoji)} style={styles.emojiButton}>
                     <Text style={styles.emojiText}>{emoji}</Text>
                   </TouchableOpacity>

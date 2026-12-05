@@ -199,6 +199,7 @@ def test_gets_are_read_only_and_receipts_are_scoped(api, monkeypatch):
     client.post('/posts', headers=alice, json={'content': 'hello'})
     client.post('/community/entries', headers=alice, json={'title': 'Campus chat', 'body': 'Join us', 'kind': 'discussion'})
     incoming = client.post('/chat/2', headers=alice, json={'content': 'hi'}).json()['id']
+    assert client.post('/chat/requests/1/accept', headers=bob).status_code == 200
     outgoing = client.post('/chat/1', headers=bob, json={'content': 'hey'}).json()['id']
     def no_commit(*args):
         raise AssertionError('GET called commit')

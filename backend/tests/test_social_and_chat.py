@@ -56,6 +56,7 @@ def test_message_send_retry_is_idempotent_and_replies_are_scoped(api):
     assert client.post('/chat/3', headers=alice, json=payload).status_code == 409
     pid = first.json()['id']
     assert client.post('/chat/3', headers=alice, json={'content': 'leak', 'reply_to_id': pid}).status_code == 422
+    assert client.post('/chat/requests/1/accept', headers=bob).status_code == 200
     assert client.post('/chat/1', headers=bob, json={'content': 'reply', 'reply_to_id': pid}).status_code == 200
     assert client.get('/chat/2', headers=alice).json()[0]['timestamp'].endswith('+00:00')
     assert client.get('/chat/inbox', headers=alice).json()[0]['last_message'] == 'reply'
@@ -88,6 +89,8 @@ def test_socket_merge_events_read_receipts_reaction_clear_and_revocation(api):
         assert socket_bob.receive_json()['conversation_user_id'] == 1
         history = client.get('/chat/1', headers=bob).json()
         assert history[0]['is_read'] is False
+        assert client.post('/chat/requests/1/accept', headers=bob).status_code == 200
+        assert socket_alice.receive_json()['event'] == 'conversation.settings'
         assert client.post('/chat/conversations/1/read', headers=bob, json={'message_ids': [message['id']]}).status_code == 200
         read = socket_alice.receive_json()
         assert read['event'] == 'conversation.read' and read['message_ids'] == [message['id']]

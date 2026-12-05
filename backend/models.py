@@ -152,6 +152,7 @@ class UserSettings(Base):
     is_private = Column(Boolean, default=False, nullable=False)
     show_college_public = Column(Boolean, default=True, nullable=False)
     allow_message_requests = Column(Boolean, default=True, nullable=False)
+    ping_privacy = Column(String(16))
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -165,7 +166,14 @@ class Message(Base):
     content = Column(String, nullable=False)
     timestamp = Column(DateTime(timezone=True), server_default=func.now())
     is_read = Column(Boolean, default=False)
-    
+    expires_at = Column(DateTime(timezone=True), index=True)
+    media_key = Column(String(100), ForeignKey('media_assets.filename'), unique=True)
+    media_kind = Column(String(10))
+    view_once = Column(Boolean, nullable=False, server_default=false())
+    viewed_at = Column(DateTime(timezone=True))
+    shared_post_id = Column(Integer, ForeignKey('posts.id'))
+    shared_deal_id = Column(Integer, ForeignKey('deals.id'))
+
     sender_id = Column(Integer, ForeignKey("users.id"))
     receiver_id = Column(Integer, ForeignKey("users.id"))
     
@@ -177,16 +185,16 @@ class Message(Base):
     
     reply_to_id = Column(Integer, ForeignKey("messages.id"), nullable=True)
     reply_to = relationship("Message", remote_side=[id])
-    reaction_entry = relationship("MessageReaction", back_populates="message", uselist=False, cascade="all, delete-orphan")
+    reactions = relationship("MessageReaction", back_populates="message", cascade="all, delete-orphan")
 
 class MessageReaction(Base):
     __tablename__ = "message_reactions"
     message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     reaction = Column(String, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-    message = relationship("Message", back_populates="reaction_entry")
+    message = relationship("Message", back_populates="reactions")
     user = relationship("User")
 
 class Notification(Base):
@@ -537,3 +545,13 @@ class PostAnswer(Base):
     user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
     content = Column(String(600), nullable=False)
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class PingThread(Base):
+    __tablename__ = 'ping_threads'
+    low_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    high_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
+    requester_id = Column(Integer, ForeignKey('users.id'))
+    state = Column(String(10), nullable=False)
+    vanish_mode = Column(Boolean, nullable=False, server_default=false())
+    __table_args__ = (CheckConstraint('low_id < high_id', name='ck_ping_thread_order'),)

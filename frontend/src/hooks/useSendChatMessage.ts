@@ -5,6 +5,10 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { mergeMessages } from '../utils/chatSync';
 
+export type PingAttachment = {
+  media_key?: string; voice_key?: string; view_once?: boolean; shared_post_id?: number; shared_deal_id?: number;
+};
+
 export type ChatMessage = {
   id: number | string;
   content: string;
@@ -14,6 +18,13 @@ export type ChatMessage = {
   client_id?: string | null;
   reply_to_id?: number | null;
   reaction?: string | null;
+  reactions?: { user_id: number; reaction: string }[];
+  expires_at?: string | null;
+  media_kind?: 'photo' | 'voice' | null;
+  view_once?: boolean;
+  viewed?: boolean;
+  shared_preview?: { type: 'post' | 'deal'; id: number; title: string; subtitle?: string };
+  attachment?: PingAttachment;
   is_read?: boolean;
   sender_username?: string;
   localStatus?: 'sending' | 'failed' | 'sent';
@@ -24,9 +35,9 @@ export function useSendChatMessage(otherUserId: number, setMessages: Dispatch<Se
   const toast = useToast();
   const pending = useRef(new Set<string>());
   return useCallback(
-    async (content: string, replyToId?: number | null, tempId?: string) => {
+    async (content: string, replyToId?: number | null, tempId?: string, attachment?: PingAttachment) => {
       const cleanContent = content.trim();
-      if (!cleanContent) return;
+      if (!cleanContent && !attachment) return;
 
       const optimisticId = tempId || `temp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       if (pending.current.has(optimisticId)) return;
@@ -42,6 +53,7 @@ export function useSendChatMessage(otherUserId: number, setMessages: Dispatch<Se
         reaction: null,
         is_read: false,
         sender_username: userData?.username,
+        attachment,
         localStatus: 'sending',
       };
 
@@ -52,8 +64,8 @@ export function useSendChatMessage(otherUserId: number, setMessages: Dispatch<Se
 
       try {
         const response = await axios.post(
-          `${API_URL}/chat/${otherUserId}`,
-          { content: cleanContent, reply_to_id: replyToId || null, client_id: optimisticId },
+          `${API_URL}/chats/ping`,
+          { content: cleanContent, reply_to_id: replyToId || null, client_id: optimisticId, receiver_id: otherUserId, ...attachment },
           { headers: { Authorization: `Bearer ${userToken}` } }
         );
 

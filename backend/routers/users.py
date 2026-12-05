@@ -1,3 +1,4 @@
+from services.ping import can_ping, privacy_mode
 from services.geo import active_city
 from services.engagement import record as record_activity
 from services.policy import accepted_follow_clause
@@ -93,6 +94,7 @@ def serialize_settings(settings: UserSettings):
         "is_private": settings.is_private,
         "show_college_public": settings.show_college_public,
         "allow_message_requests": settings.allow_message_requests,
+        "ping_privacy": privacy_mode(settings),
     }
 
 @router.get("/topics")
@@ -396,6 +398,10 @@ async def update_my_settings(
         settings.show_college_public = payload.show_college_public
     if payload.allow_message_requests is not None:
         settings.allow_message_requests = payload.allow_message_requests
+        settings.ping_privacy = None
+    if payload.ping_privacy is not None:
+        settings.ping_privacy = payload.ping_privacy
+        settings.allow_message_requests = payload.ping_privacy == 'everyone'
 
     db.commit()
     db.refresh(settings)
@@ -455,7 +461,7 @@ async def get_user_profile(user_id: int, db: Session = Depends(get_db), current_
     follows_you = db.query(Follow).filter(Follow.follower_id == user_id, Follow.followed_id == current_user.id, accepted_follow_clause()).first() is not None
     can_view_full_profile = is_self or (not settings.is_private) or is_following
     can_show_college = is_self or settings.show_college_public or is_following
-    can_message = is_self or settings.allow_message_requests or follows_you
+    can_message = is_self or can_ping(db, current_user, user, settings)
 
     posts = visible_posts(db, current_user).filter(Post.user_id == user_id).order_by(Post.created_at.desc()).all() if can_view_full_profile else []
     posts_data = [pack_post(post) for post in decorate_posts(posts, db, current_user)]

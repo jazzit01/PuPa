@@ -2,9 +2,9 @@ import { sizes, space, radius, typography } from '../design/tokens';
 import AccountCategoryIcon from '../identity/AccountCategoryIcon';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
-import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
+import { Button, SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import Image from '../components/MediaImage';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
@@ -13,11 +13,16 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import { timeAgo } from '../utils/timeAgo';
 
-export default function InboxScreen({ navigation }: any) {
+export default function InboxScreen({ navigation, route }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
 
   const { userToken, userData } = useAuth();
+  const sharePing = route.params?.sharePing;
+  const requestPending = useRef(new Set<number>());
+  const openChat = (item: any) => navigation.navigate('Chat', {
+    otherUserId: item.other_user_id, otherUsername: item.username, sharePing,
+  });
 
   const [squads, setSquads] = useState<{id: number; title: string; unread_count?: number; last_message?: string; timestamp?: string}[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
@@ -26,6 +31,19 @@ export default function InboxScreen({ navigation }: any) {
   const [error, setError] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [sharePeople, setSharePeople] = useState<{ id: number; username: string; full_name?: string }[]>([]);
+  useEffect(() => {
+    setSharePeople([]);
+    if (!sharePing || !query.trim()) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void axios.get(`${API_URL}/users/discovery/search/${encodeURIComponent(query.trim())}`, {
+        signal: controller.signal, headers: { Authorization: `Bearer ${userToken}` },
+      }).then(({ data }) => { if (!controller.signal.aborted) setSharePeople([...data.people, ...data.businesses]); }).catch(() => {});
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, sharePing, userToken]);
+
 
   const fetchInbox = useCallback(async (mode: 'initial' | 'refresh' | 'silent' = 'silent') => {
     if (mode === 'initial') setLoading(true);
@@ -80,7 +98,7 @@ export default function InboxScreen({ navigation }: any) {
 
   const filteredConversations = useMemo(() => {
     const cleanQuery = query.trim().toLowerCase();
-    let next = conversations;
+    let next = conversations.filter(item => !item.is_request);
     if (filter === 'unread') {
       next = next.filter(
         (item) => String(item.last_msg_sender_id) !== String(userData?.user_id) && !item.is_read
@@ -88,11 +106,14 @@ export default function InboxScreen({ navigation }: any) {
     }
     if (!cleanQuery) return next;
 
-    return next.filter((item) => {
+    const matched = next.filter((item) => {
       const haystack = `${item.username} ${item.full_name || ''} ${item.last_message || ''}`.toLowerCase();
       return haystack.includes(cleanQuery);
     });
-  }, [conversations, filter, query, userData?.user_id]);
+    const ids = new Set(conversations.map(item => Number(item.other_user_id)));
+    return [...matched, ...sharePeople.filter(person => !ids.has(person.id) && person.id !== Number(userData?.user_id))
+      .map(person => ({ other_user_id: person.id, username: person.username, full_name: person.full_name, is_read: true, last_message: '' }))];
+  }, [conversations, filter, query, sharePeople, userData?.user_id]);
 
   const unreadCount = useMemo(
     () =>
@@ -109,12 +130,7 @@ export default function InboxScreen({ navigation }: any) {
     return (
       <TouchableOpacity
         style={[styles.threadCard, isUnread && styles.threadCardUnread]}
-        onPress={() =>
-          navigation.navigate('Chat', {
-            otherUserId: item.other_user_id,
-            otherUsername: item.username,
-          })
-        }
+        onPress={() => openChat(item)}
         onLongPress={() => handleDeleteConversation(item)}
         activeOpacity={0.88}
       >
@@ -135,7 +151,7 @@ export default function InboxScreen({ navigation }: any) {
             <Text accessibilityRole="link" onPress={event => { event.stopPropagation(); navigation.navigate('UserProfile', { userId: item.other_user_id }); }} style={[styles.threadName, isUnread && styles.threadNameUnread]} numberOfLines={1}>
               {item.full_name || `@${item.username}`}
             </Text><AccountCategoryIcon userId={item.other_user_id} />
-            <Text style={[styles.threadTime, isUnread && styles.threadTimeUnread]}>{timeAgo(item.timestamp)}</Text>
+            <Text style={[styles.threadTime, isUnread && styles.threadTimeUnread]}>{item.timestamp ? timeAgo(item.timestamp) : ''}</Text>
           </View>
 
           <View style={styles.threadBottomRow}>
@@ -154,13 +170,29 @@ export default function InboxScreen({ navigation }: any) {
     );
   };
 
+  const resolveRequest = async (id: number, action: 'accept' | 'delete' | 'block') => {
+    if (requestPending.current.has(id)) return;
+    requestPending.current.add(id);
+    const options = { headers: { Authorization: `Bearer ${userToken}` } };
+    try {
+      if (action === 'block') await axios.put(`${API_URL}/safety/blocks/${id}`, undefined, options);
+      else await axios.post(`${API_URL}/chat/requests/${id}/${action}`, undefined, options);
+      setConversations(items => action === 'accept'
+        ? items.map(item => item.other_user_id === id ? { ...item, is_request: false } : item)
+        : items.filter(item => item.other_user_id !== id));
+      void fetchInbox();
+    } catch { Alert.alert('Ping Requests', 'Could not update this request.'); }
+    finally { requestPending.current.delete(id); }
+  };
+
+  const requests = conversations.filter(item => item.is_request);
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton} accessibilityLabel="Go back">
           <Ionicons name="arrow-back" size={sizes.icon} color={colors.text} />
         </TouchableOpacity>
-        <Text accessibilityRole="header" style={styles.headerTitle}>Pings</Text>
+        <Text accessibilityRole="header" style={styles.headerTitle}>{sharePing ? 'Share via Ping' : 'Pings'}</Text>
         <TouchableOpacity
           accessibilityLabel="Start a conversation" style={styles.iconButton}
           onPress={() => navigation.navigate('HomeTabs', { screen: 'Explore' })}
@@ -169,12 +201,25 @@ export default function InboxScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
 
+      {!!requests.length && <View style={{ paddingHorizontal: space.gutter, maxHeight: 220 }}>
+        <Text accessibilityRole="header" style={typography.section}>Ping Requests</Text>
+        <FlatList data={requests} keyExtractor={item => String(item.other_user_id)} renderItem={({ item }) =>
+          <View style={{ paddingVertical: space.sm }}>
+            <TouchableOpacity onPress={() => openChat(item)}><Text numberOfLines={2}>@{item.username} · {item.last_message}</Text></TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+              <Button title="Accept" onPress={() => void resolveRequest(item.other_user_id, 'accept')} />
+              <Button title="Delete" secondary onPress={() => void resolveRequest(item.other_user_id, 'delete')} />
+              <Button title="Block" secondary onPress={() => void resolveRequest(item.other_user_id, 'block')} />
+            </View>
+          </View>}
+        />
+      </View>}
       {squads.length > 0 && <View style={{ paddingHorizontal: space.gutter, maxHeight: 112 }}>
         <FlatList data={squads} horizontal keyExtractor={item => String(item.id)} renderItem={({ item }) =>
           <TouchableOpacity accessibilityLabel={`Squad: ${item.title}`} onPress={() => navigation.navigate('SquadChat', { squadId: item.id })} style={{ backgroundColor: colors.raised, borderRadius: radius.round, paddingHorizontal: space.md, marginRight: space.sm, maxWidth: 220 }}>
             <Text numberOfLines={1} style={typography.label}># {item.title}{item.unread_count ? ' · ' + item.unread_count : ''}</Text>
             {!!item.last_message && <Text numberOfLines={1}>{item.last_message}</Text>}
-            {!!item.timestamp && <Text style={{ ...typography.caption, color: colors.muted }}>{timeAgo(item.timestamp)}</Text>}
+            {!!item.timestamp && <Text style={{ ...typography.caption, color: colors.muted }}>{item.timestamp ? timeAgo(item.timestamp) : ''}</Text>}
           </TouchableOpacity>} />
       </View>}
       <FlatList

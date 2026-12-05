@@ -1,4 +1,6 @@
-from contextlib import asynccontextmanager
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -6,13 +8,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, ImageDraw 
 
 from config import CORS_ORIGINS, UPLOAD_DIR
-from database import engine
+from database import engine, SessionLocal
+from services.ping import purge_expired
 from models import Base
 
 from routers.auth import router as auth_router
 from routers.posts import router as posts_router
 from routers.users import router as users_router
-from routers.chat import router as chat_router, broker as chat_broker
+from routers.chat import router as chat_router, ping_router, broker as chat_broker
 from routers.notifications import router as notifications_router
 from routers.radar import router as radar_router
 from routers.deals import router as deals_router
@@ -25,10 +28,30 @@ from services.campus_buzz import buzz_lifespan
 
 print("\n\n STARTING PUPA SERVER \n\n")
 
+def sweep_pings():
+    with SessionLocal() as db:
+        purge_expired(db)
+
+
+async def ping_expiry_worker():
+    while True:
+        await asyncio.sleep(300)
+        try:
+            await asyncio.to_thread(sweep_pings)
+        except Exception:
+            logging.getLogger(__name__).exception('Ping expiry sweep failed')
+
+
 @asynccontextmanager
 async def lifespan(app):
     async with chat_broker.lifespan(), buzz_lifespan():
-        yield
+        worker = asyncio.create_task(ping_expiry_worker())
+        try:
+            yield
+        finally:
+            worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await worker
 
 
 app = FastAPI(title="WSON API", version="0.1.0", lifespan=lifespan)
@@ -83,6 +106,7 @@ from routers.posts import get_feed
 from schemas.post_schema import PostResponse
 app.add_api_route("/feed", get_feed, methods=["GET"], response_model=list[PostResponse], tags=["Posts"])
 app.include_router(chat_router)
+app.include_router(ping_router)
 from services import push  # Register transaction hooks for Expo delivery.
 app.include_router(notifications_router)
 app.include_router(radar_router)

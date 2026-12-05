@@ -25,7 +25,7 @@ def blocks(db: Session = Depends(get_db), user: User = Depends(get_current_user)
 
 
 @router.put('/blocks/{target_id}')
-def block(target_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+async def block(target_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     if target_id == user.id:
         raise HTTPException(400, 'Cannot block yourself')
     if not db.get(User, target_id):
@@ -39,6 +39,14 @@ def block(target_id: int, db: Session = Depends(get_db), user: User = Depends(ge
         and_(FollowRequest.requester_id == user.id, FollowRequest.target_id == target_id),
         and_(FollowRequest.requester_id == target_id, FollowRequest.target_id == user.id))).delete(synchronize_session=False)
     db.commit()
+    # Only peers with an existing conversation receive the generic revocation event.
+    from models import Message, PingThread
+    from routers.chat import broker
+    from services.ping import pair_clause, thread_key
+
+    if db.get(PingThread, thread_key(user.id, target_id)) or db.query(Message.id).filter(pair_clause(user.id, target_id)).first():
+        for viewer, peer in ((user.id, target_id), (target_id, user.id)):
+            await broker.publish(db, viewer, {'event': 'conversation.unavailable', 'conversation_user_id': peer})
     return {'status': 'blocked'}
 
 

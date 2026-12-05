@@ -2,13 +2,14 @@ import React, { createContext, useState, useContext, useEffect, useCallback, use
 import { AppState } from 'react-native';
 import axios from 'axios';
 import { useAuth } from './AuthContext';
-import { API_URL } from '../config';
-interface UnreadContextData { unreadChat: number; unreadNotif: number; refreshUnread: () => void; }
+import { API_URL, WS_URL } from '../config';
+interface UnreadContextData { unreadChat: number; unreadNotif: number; pingRevision: number; refreshUnread: () => void; }
 const UnreadContext = createContext<UnreadContextData>({} as UnreadContextData);
 export const UnreadProvider = ({ children }: { children: React.ReactNode }) => {
   const { userToken } = useAuth();
   const [unreadChat, setUnreadChat] = useState(0);
   const [unreadNotif, setUnreadNotif] = useState(0);
+  const [pingRevision, setPingRevision] = useState(0);
   const activityDay = useRef('');
   const pending = useRef(false);
   const currentToken = useRef(userToken); currentToken.current = userToken;
@@ -37,6 +38,45 @@ export const UnreadProvider = ({ children }: { children: React.ReactNode }) => {
     const listener = AppState.addEventListener('change', (state) => { if (state === 'active') fetchCounts(); });
     return () => { clearInterval(interval); listener.remove(); };
   }, [userToken, fetchCounts]);
-  return <UnreadContext.Provider value={{ unreadChat, unreadNotif, refreshUnread: fetchCounts }}>{children}</UnreadContext.Provider>;
+  useEffect(() => {
+    if (!userToken) return;
+    let disposed = false;
+    let socket: WebSocket | undefined;
+    let reconnect: ReturnType<typeof setTimeout> | undefined;
+
+    function connect() {
+      if (disposed) return;
+      const connection = new WebSocket(`${WS_URL}/chat/ws`);
+      socket = connection;
+      connection.onopen = () => connection.send(JSON.stringify({ token: userToken }));
+      connection.onmessage = message => {
+        if (disposed) return;
+        try {
+          const { event } = JSON.parse(message.data);
+          if (['message.new', 'message.deleted', 'conversation.deleted', 'conversation.read',
+            'conversation.settings', 'conversation.unavailable'].includes(event)) {
+            setPingRevision(revision => revision + 1);
+            void fetchCounts();
+          }
+        } catch { /* HTTP refresh remains available. */ }
+      };
+      connection.onclose = event => {
+        if (!disposed && event.code !== 4401) reconnect = setTimeout(connect, 5000);
+      };
+    }
+
+    connect();
+    const timer = setInterval(() => {
+      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'ping' }));
+    }, 25000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      clearTimeout(reconnect);
+      socket?.close();
+    };
+  }, [fetchCounts, userToken]);
+
+  return <UnreadContext.Provider value={{ unreadChat, unreadNotif, pingRevision, refreshUnread: fetchCounts }}>{children}</UnreadContext.Provider>;
 };
 export const useUnread = () => useContext(UnreadContext);

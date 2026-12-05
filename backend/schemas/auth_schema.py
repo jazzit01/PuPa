@@ -45,6 +45,7 @@ class TokenResponse(BaseModel):
     user: UserInfo
 
 class UserUpdate(GeoFields):
+    ping_privacy: Literal['everyone', 'synced', 'campus_only'] | None = None
     full_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     bio: Optional[str] = Field(default=None, max_length=1000)
     profile_image_url: Optional[str] = None

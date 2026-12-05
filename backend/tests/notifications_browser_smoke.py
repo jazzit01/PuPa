@@ -161,6 +161,7 @@ def main():
                     ping_page.get_by_role('button', name='Accept', exact=True).click()
                     expect(ping_page.get_by_role('heading', name='Ping Requests')).to_have_count(0)
                     ping_page.get_by_text('UI regression message', exact=True).click()
+                    expect(ping_page.get_by_text('Connected', exact=True)).to_be_visible()
                     ping_page.get_by_role('button', name='Vanish mode').click()
                     expect(ping_page.get_by_text('Vanish · On', exact=True)).to_be_visible()
                     ping_page.get_by_placeholder('Message…', exact=True).fill('A one-day ping')
@@ -168,8 +169,16 @@ def main():
                         ping_page.get_by_role('button', name='Send message').click()
                     expect(ping_page.get_by_text('A one-day ping', exact=True)).to_be_visible()
                     assert next(row for row in request('/chat/1', sender) if row['content'] == 'A one-day ping')['expires_at']
+                    recipient_auth = request('/auth/token', data={'username': 'recipient', 'password': 'BrowserTest123'}, form=True)['access_token']
+                    block_request = urllib.request.Request(api_url + '/safety/blocks/2', method='PUT',
+                                                          headers={'Authorization': 'Bearer ' + recipient_auth})
+                    with urllib.request.urlopen(block_request) as response:
+                        assert response.status == 200
+                    expect(ping_page.get_by_text('Ping unavailable', exact=True)).to_be_visible(timeout=4500)
+                    expect(ping_page.get_by_text('A one-day ping', exact=True)).to_have_count(0)
+                    expect(ping_page.get_by_placeholder('Message…', exact=True)).to_have_count(0)
                     ping_page.close()
-                    print('PASS: Ping Requests accept, chat opens, and Vanish applies to a new ping.')
+                    print('PASS: Ping Requests, Vanish, and live thread revocation on block.')
                     deal = request('/deals', business, {
                         'title': 'Coffee for friends', 'discount_label': '30% off', 'latitude': 18.5204,
                         'longitude': 73.8567, 'radius_km': 1, 'max_claims': 2,

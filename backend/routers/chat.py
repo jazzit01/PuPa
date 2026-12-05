@@ -47,7 +47,7 @@ class ChatConnectionManager:
             try:
                 viewer = get_user_from_token(self.tokens[socket], db)
                 peer = payload.get('conversation_user_id')
-                if peer is not None and payload.get('event') != 'conversation.deleted':
+                if peer is not None and payload.get('event') not in {'conversation.deleted', 'conversation.unavailable'}:
                     try:
                         require_user(db, viewer, peer)
                     except HTTPException:

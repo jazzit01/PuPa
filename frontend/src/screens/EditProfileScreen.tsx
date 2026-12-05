@@ -14,6 +14,9 @@ import { useAuth } from '../context/AuthContext';
 import { uploadMedia } from '../api/media';
 import { API_URL } from '../config';
 
+const pingModes = [['everyone', 'Everyone'], ['synced', 'Synced'], ['campus_only', 'Campus only']] as const;
+type PingPrivacy = typeof pingModes[number][0];
+
 const COLLEGES = ["MIT Pune", "COEP", "Symbiosis", "Sinhgad", "PICT", "VIIT", "Modern College", "Other"];
 
 export default function EditProfileScreen({ route, navigation }: any) {
@@ -30,6 +33,8 @@ export default function EditProfileScreen({ route, navigation }: any) {
   const [username, setUsername] = useState(existingProfile?.username || '');
   const [bio, setBio] = useState(existingProfile?.bio || '');
   const [college, setCollege] = useState(existingProfile?.college_name || 'Select Campus'); // Fixed: college_name
+  const [pingPrivacy, setPingPrivacy] = useState<PingPrivacy | undefined>(existingProfile?.settings?.ping_privacy);
+  const [privacyChanged, setPrivacyChanged] = useState(false);
   const [course, setCourse] = useState(existingProfile?.partner_details || '');
   const isBusiness = existingProfile?.user_type === 'partner';
   const [contactDetails, setContactDetails] = useState(existingProfile?.contact_details || '');
@@ -43,6 +48,17 @@ export default function EditProfileScreen({ route, navigation }: any) {
   const [coverAsset, setCoverAsset] = useState<ImagePicker.ImagePickerAsset>();
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
+
+  useEffect(() => {
+    if (existingProfile?.settings?.ping_privacy || !userToken) return;
+    const controller = new AbortController();
+    void axios.get(`${API_URL}/users/me/settings`, {
+      headers: { Authorization: `Bearer ${userToken}` }, signal: controller.signal,
+    }).then(({ data }) => {
+      if (!controller.signal.aborted) setPingPrivacy(current => current ?? data.ping_privacy);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [existingProfile?.settings?.ping_privacy, userToken]);
 
   // Username Logic
   const [isCheckingUser, setIsCheckingUser] = useState(false);
@@ -95,6 +111,7 @@ export default function EditProfileScreen({ route, navigation }: any) {
         full_name: fullName,
         username: username,
         bio: bio,
+        ping_privacy: privacyChanged ? pingPrivacy : undefined,
         ...(!existingProfile?.student_verified ? { college_name: college === 'Select Campus' ? null : college } : {}),
         partner_details: course,
         ...(isBusiness ? { address, contact_details: contactDetails } : {}),
@@ -209,6 +226,18 @@ export default function EditProfileScreen({ route, navigation }: any) {
 
             {isBusiness && <View style={styles.inputGroup}><Text style={styles.label}>Public business contact (optional)</Text><TextInput accessibilityLabel="Public business contact" style={styles.input} value={contactDetails} onChangeText={setContactDetails} maxLength={300} placeholder="Phone, email or website students may use" multiline /><Text>Shown to people who can view your business profile.</Text></View>}
             {isBusiness && <View style={styles.inputGroup}><Text style={styles.label}>Business address</Text><TextInput accessibilityLabel="Business address" style={styles.input} value={address} onChangeText={setAddress} maxLength={500} placeholder="Address students can visit" multiline /></View>}
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Ping privacy</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                {pingModes.map(([value, label]) => <TouchableOpacity key={value} disabled={loading}
+                  accessibilityState={{ selected: pingPrivacy === value }} onPress={() => { setPingPrivacy(value); setPrivacyChanged(true); }}
+                  style={{ paddingHorizontal: space.md, borderRadius: radius.round,
+                    backgroundColor: pingPrivacy === value ? colors.accent : colors.raised }}>
+                  <Text style={{ color: pingPrivacy === value ? colors.onAccent : colors.text }}>{label}</Text>
+                </TouchableOpacity>)}
+              </View>
+            </View>
 
             {/* STATUS */}
             <View style={styles.inputGroup}>

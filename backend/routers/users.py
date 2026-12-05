@@ -89,6 +89,11 @@ def user_settings(db: Session, user_id: int):
 
     return UserSettings(user_id=user_id, is_private=False, show_college_public=True, allow_message_requests=True)
 
+def set_ping_privacy(settings: UserSettings, mode: str):
+    settings.ping_privacy = mode
+    settings.allow_message_requests = mode == 'everyone'
+
+
 def serialize_settings(settings: UserSettings):
     return {
         "is_private": settings.is_private,
@@ -400,8 +405,7 @@ async def update_my_settings(
         settings.allow_message_requests = payload.allow_message_requests
         settings.ping_privacy = None
     if payload.ping_privacy is not None:
-        settings.ping_privacy = payload.ping_privacy
-        settings.allow_message_requests = payload.ping_privacy == 'everyone'
+        set_ping_privacy(settings, payload.ping_privacy)
 
     db.commit()
     db.refresh(settings)
@@ -570,6 +574,10 @@ async def update_user_me(
 
     prepared = []
     try:
+        if user_update.ping_privacy is not None:
+            settings = user_settings(db, current_user.id)
+            set_ping_privacy(settings, user_update.ping_privacy)
+            db.add(settings)
         for key, field in ((user_update.avatar_media_key, 'profile_image_url'), (user_update.cover_media_key, 'cover_image_url')):
             if not key:
                 continue

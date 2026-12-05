@@ -74,6 +74,19 @@ export default function ChatScreen({ route, navigation }: any) {
 
   const flatListRef = useRef<FlatList>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const accessVersion = useRef(0);
+  const [unavailable, setUnavailable] = useState(false);
+  const revokeConversation = useCallback(() => {
+    accessVersion.current += 1;
+    setUnavailable(true);
+    setMessages([]);
+    setDraft('');
+    setSharePing(undefined);
+    setReplyingTo(null);
+    setSelectedMsg(null);
+    setTyping(false);
+    setPingState(undefined);
+  }, []);
   const [pingState, setPingState] = useState<{ state: string; incoming: boolean; vanish_mode: boolean; streak: number }>();
   const [sharePing, setSharePing] = useState<PingAttachment | undefined>(route.params?.sharePing);
   const [typing, setTyping] = useState(false);
@@ -133,6 +146,7 @@ export default function ChatScreen({ route, navigation }: any) {
 
   const fetchMessages = useCallback(
     async (mode: 'initial' | 'refresh' | 'silent' = 'silent') => {
+      const version = accessVersion.current;
       if (mode === 'initial') setLoading(true);
       if (mode === 'refresh') setRefreshing(true);
       if (mode === 'silent') setSyncing(true);
@@ -141,6 +155,8 @@ export default function ChatScreen({ route, navigation }: any) {
         const response = await axios.get(`${API_URL}/chat/${otherUserId}`, {
           headers: { Authorization: `Bearer ${userToken}` },
         });
+        if (version !== accessVersion.current) return;
+        setUnavailable(false);
         setMessages((prev) => mergeMessages(response.data || [], prev, 'snapshot', historyBoundary.current));
         setLastSyncedAt(new Date());
         setClock(Date.now());
@@ -148,6 +164,12 @@ export default function ChatScreen({ route, navigation }: any) {
         void markRead(response.data || []);
         refreshUnread();
       } catch (error) {
+        if (version !== accessVersion.current) return;
+        if (axios.isAxiosError(error) && [403, 404].includes(error.response?.status ?? 0)) {
+          revokeConversation();
+          refreshUnread();
+          return;
+        }
         console.log('Chat fetch error');
         if (mode !== 'silent') {
           Alert.alert('Chat Error', 'Could not load this conversation.');
@@ -158,7 +180,7 @@ export default function ChatScreen({ route, navigation }: any) {
         setSyncing(false);
       }
     },
-    [fetchPingState, markRead, otherUserId, refreshUnread, userToken]
+    [fetchPingState, markRead, otherUserId, refreshUnread, revokeConversation, userToken]
   );
 
   useFocusEffect(
@@ -200,6 +222,11 @@ export default function ChatScreen({ route, navigation }: any) {
             clearTimeout(remoteTyping.current);
             setTyping(true);
             remoteTyping.current = setTimeout(() => setTyping(false), 2600);
+            return;
+          }
+          if (payload.event === 'conversation.unavailable') {
+            revokeConversation();
+            refreshUnread();
             return;
           }
           if (payload.event === 'conversation.settings') { void fetchPingState(); return; }
@@ -253,7 +280,7 @@ export default function ChatScreen({ route, navigation }: any) {
           socketRef.current = null;
         }
       };
-    }, [fetchMessages, fetchPingState, connectionEpoch, markRead, otherUserId, refreshUnread, userToken])
+    }, [fetchMessages, fetchPingState, connectionEpoch, markRead, otherUserId, refreshUnread, revokeConversation, userToken])
   );
 
   const sendMessage = useSendChatMessage(otherUserId, setMessages, setLastSyncedAt);
@@ -546,7 +573,9 @@ export default function ChatScreen({ route, navigation }: any) {
         </TouchableOpacity>
       </View>
 
-      {loading ? (
+      {unavailable ? (
+        <View accessibilityLiveRegion="polite" style={styles.center}><Text>Ping unavailable</Text></View>
+      ) : loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.accent} />
         </View>

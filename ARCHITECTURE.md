@@ -224,7 +224,7 @@ The following maps all ORM tables from [models.py](backend/models.py). Composite
 
 ### 5.11 Ping privacy and media
 
-Direct Pings use a canonical participant pair. The recipient's privacy setting applies to both send routes. A new sender outside the recipient's accepted Sync circle starts a request. Accept moves it into the inbox, Delete declines it, and Block hides the pair and prevents further delivery. Existing legacy threads remain readable. Campus-only requires verified membership in the same campus.
+Direct Pings use a canonical participant pair. The recipient's privacy setting applies to both send routes. A new sender outside the recipient's accepted Sync circle starts a request. Accept moves it into the inbox, Delete declines it, and Block hides the pair, prevents further delivery, and broadcasts a generic revocation so an open thread clears immediately. HTTP polling revalidates access when the socket is unavailable. Ping privacy can be saved alongside other profile edits. Existing legacy threads remain readable. Campus-only requires verified membership in the same campus.
 
 Vanish Mode applies to new Pings. Those messages become inaccessible after 24 hours, and the background sweep removes expired contents and private media while preserving message IDs for retry deduplication. View-once photos are consumed atomically by the recipient and are unavailable through the regular media URL. Voice attachments are server-validated and capped at 15 seconds. The API keeps chat media private in R2, with local storage for development. Streaks count consecutive UTC days on which both participants sent a Ping.
 

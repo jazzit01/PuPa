@@ -145,3 +145,32 @@ def test_live_typing_and_ping_rate_limit(api, monkeypatch):
     monkeypatch.setattr(chat, 'throttle', lambda db, scope, subject, limit, seconds: throttle(db, scope, subject, 2, seconds))
     assert send(client, alice, 2, content='Second ping').status_code == 200
     assert send(client, alice, 2, content='Too fast').status_code == 429
+
+
+def test_block_revokes_live_conversation_for_both_peers(api):
+    client, _, alice, bob = pair(api)
+    message = send(client, alice, 2, content='A private ping').json()
+    assert client.post('/chat/requests/1/accept', headers=bob).status_code == 200
+
+    with client.websocket_connect('/chat/ws') as alice_ws, client.websocket_connect('/chat/ws') as bob_ws:
+        for socket, auth in ((alice_ws, alice), (bob_ws, bob)):
+            socket.send_json({'token': auth['Authorization'].split()[1]})
+            assert socket.receive_json()['event'] == 'chat.ready'
+        assert client.put('/safety/blocks/1', headers=bob).status_code == 200
+        assert alice_ws.receive_json() == {'event': 'conversation.unavailable', 'conversation_user_id': 2}
+        assert bob_ws.receive_json() == {'event': 'conversation.unavailable', 'conversation_user_id': 1}
+        assert client.get('/chat/2', headers=alice).status_code == 404
+        assert client.get('/chat/1', headers=bob).status_code == 404
+        assert client.post(f"/chat/message/{message['id']}/react", headers=alice, json={'reaction': '🔥'}).status_code == 404
+        assert send(client, alice, 2, content='Blocked').status_code == 404
+
+
+def test_edit_profile_saves_ping_privacy_with_profile_fields(api):
+    client, _, alice, bob = pair(api)
+    assert client.put('/users/me', headers=bob, json={'full_name': 'Bob Edited', 'ping_privacy': 'campus_only'}).status_code == 200
+    profile = client.get('/users/me', headers=bob).json()
+    assert profile['full_name'] == 'Bob Edited'
+    assert profile['settings']['ping_privacy'] == 'campus_only'
+    assert send(client, alice, 2, content='Wrong campus').status_code == 403
+    assert client.put('/users/me', headers=bob, json={'full_name': 'Ignored', 'ping_privacy': 'invalid'}).status_code == 422
+    assert client.get('/users/me', headers=bob).json()['full_name'] == 'Bob Edited'

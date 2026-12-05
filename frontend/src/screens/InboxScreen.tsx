@@ -8,7 +8,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import axios from 'axios';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useUnread } from '../context/UnreadContext';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import { timeAgo } from '../utils/timeAgo';
@@ -18,6 +19,8 @@ export default function InboxScreen({ navigation, route }: any) {
   const styles = useStyles(createStyles);
 
   const { userToken, userData } = useAuth();
+  const { pingRevision } = useUnread();
+  const focused = useIsFocused();
   const sharePing = route.params?.sharePing;
   const requestPending = useRef(new Set<number>());
   const openChat = (item: any) => navigation.navigate('Chat', {
@@ -75,6 +78,10 @@ export default function InboxScreen({ navigation, route }: any) {
       return () => clearInterval(interval);
     }, [fetchInbox])
   );
+
+  useEffect(() => {
+    if (focused && pingRevision) void fetchInbox('silent');
+  }, [fetchInbox, focused, pingRevision]);
 
   const handleDeleteConversation = (item: any) => {
     Alert.alert('Delete Conversation', `Delete all messages with ${item.username}?`, [

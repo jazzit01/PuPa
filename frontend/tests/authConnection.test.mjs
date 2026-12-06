@@ -5,7 +5,7 @@ import { AUTH_TIMEOUT_MS, authClient, authErrorMessage, retryAuthOnce } from '..
 import { resolveApiOrigin } from '../src/utils/apiOrigin.ts';
 
 test('release defaults to HTTPS Render and rejects explicit invalid origins', () => {
-  for (const value of ['http://api.wson.dev', 'https://localhost', 'https://127.0.0.1', 'https://[::1]', 'https://api.wson.dev@localhost']) {
+  for (const value of ['https://wson-api.invalid', 'http://api.wson.dev', 'https://localhost', 'https://127.0.0.1', 'https://[::1]', 'https://api.wson.dev@localhost']) {
     assert.equal(resolveApiOrigin(value, false, 'localhost'), null);
   }
   for (const value of [undefined, ' ']) {

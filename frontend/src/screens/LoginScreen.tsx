@@ -6,7 +6,7 @@ import React, { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, KeyboardAvoidingView, Platform } from 'react-native';
 import { authClient, authErrorMessage, retryAuthOnce } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
-import { API_CONFIGURED, API_HOST, API_URL } from '../config';
+import { API_URL } from '../config';
 
 // Fix: Remove onNavigate, only accept navigation
 interface Props {
@@ -28,10 +28,6 @@ export default function LoginScreen({ navigation }: Props) {
   const canSubmit = identifier.trim().length > 0 && password.length > 0;
   const handleLogin = async () => {
     if (submitting.current || !canSubmit) return;
-    if (!API_CONFIGURED) {
-      setErrorMessage('The API address is invalid. Check the app configuration.');
-      return;
-    }
     const cleanIdentifier = identifier.trim().replace(/^@(?=[a-z0-9_.]+$)/i, '');
 
     submitting.current = true;
@@ -114,9 +110,6 @@ export default function LoginScreen({ navigation }: Props) {
             New here? <Text style={{color: colors.link, fontWeight: 'bold'}}>Create an account</Text>
           </Text>
         </TouchableOpacity>
-        <Text style={styles.apiHost} testID="login-api-host">
-          {API_CONFIGURED ? `API · ${API_HOST}` : `API · ${API_HOST} · not configured`}
-        </Text>
       </View>
       </ScrollView>
     </KeyboardAvoidingView></SafeAreaView>
@@ -133,6 +126,5 @@ const createStyles = (colors: Palette) => StyleSheet.create({
   button: { minHeight: sizes.submit, backgroundColor: colors.accent, padding: space.gutter, borderRadius: radius.round, alignItems: 'center', marginTop: space.sm },
   buttonText: { color: colors.onAccent, fontSize: typography.body.fontSize, fontWeight: '600' },
   error: { ...typography.label, color: colors.danger, textAlign: 'center', marginTop: space.sm },
-  apiHost: { ...typography.caption, color: colors.muted, textAlign: 'center', marginTop: space.lg },
   footerText: { textAlign: 'center', color: colors.muted, fontSize: typography.body.fontSize },
 });

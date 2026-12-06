@@ -12,7 +12,7 @@ import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Icon as Ionicons } from '../design/Icon';
 import { authClient, authErrorMessage, retryAuthOnce } from '../api/auth';
-import { API_CONFIGURED, API_HOST, API_URL } from '../config';
+import { API_URL } from '../config';
 
 // Fix: Remove onNavigate
 interface Props {
@@ -119,13 +119,17 @@ export default function SignupScreen({ navigation }: Props) {
   const validatePassword = (pwd: string) => /^(?=.*[0-9])(?=.*[a-zA-Z]).{8,}$/.test(pwd);
   const validateEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
+  const canSubmit = Boolean(fullName.trim() && username.trim() && email.trim() && password && dobLabel &&
+    (isPartnerMode ? partnerCategory !== 'Select Category' && address.trim() : gender !== 'Select Gender'));
+
   const handleSignup = async () => {
+    if (submitting.current || !canSubmit) return;
     let newErrors: {[key: string]: boolean} = {};
     let hasError = false;
 
     if (!fullName) { newErrors.fullName = true; hasError = true; }
     if (!username) { newErrors.username = true; hasError = true; }
-    if (!email || !validateEmail(email)) { newErrors.email = true; hasError = true; }
+    if (!email || !validateEmail(email.trim())) { newErrors.email = true; hasError = true; }
     if (!password) { newErrors.password = true; hasError = true; }
     if (!dobLabel) { newErrors.dob = true; hasError = true; }
 
@@ -145,15 +149,15 @@ export default function SignupScreen({ navigation }: Props) {
     const formattedDOB = dob.toISOString().split('T')[0];
 
     const payload = {
-      email,
+      email: email.trim(),
       password,
-      username,
-      full_name: fullName,
+      username: username.trim(),
+      full_name: fullName.trim(),
       dob: formattedDOB,
       gender: isPartnerMode ? "Other" : (gender === 'Select Gender' ? "Prefer not to say" : gender),
       user_type: isPartnerMode ? "partner" : "normal",
       partner_details: isPartnerMode ? `Category: ${partnerCategory}` : null,
-      address: isPartnerMode ? address : null,
+      address: isPartnerMode ? address.trim() : null,
       latitude: isPartnerMode && location ? location.lat : null,
       longitude: isPartnerMode && location ? location.long : null,
       college_name: (!isPartnerMode && collegeName !== 'Select College') ? collegeName : null,
@@ -166,7 +170,7 @@ export default function SignupScreen({ navigation }: Props) {
   };
 
   const createAccountDirectly = async (payload: any) => {
-    if (submitting.current || !API_CONFIGURED) return;
+    if (submitting.current) return;
     submitting.current = true;
     setLoading(true);
     setSignupError('');
@@ -303,12 +307,11 @@ export default function SignupScreen({ navigation }: Props) {
             </View>
           )}
 
-          <TouchableOpacity style={styles.button} onPress={handleSignup} disabled={loading || !API_CONFIGURED}>
+          <TouchableOpacity style={styles.button} onPress={handleSignup} disabled={loading || !canSubmit} accessibilityState={{ busy: loading }}>
             <Text accessibilityLiveRegion="polite" style={styles.buttonText}>{loading ? 'Connecting to server...' : 'Create Account'}</Text>
           </TouchableOpacity>
 
           {!!signupError && <Text accessibilityRole="alert" style={styles.signupError}>{signupError}</Text>}
-          {!API_CONFIGURED && <Text style={styles.signupError}>API · {API_HOST} · not configured</Text>}
           {/* Fix: Use navigation.navigate */}
           <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.footer}>
             <Text style={styles.linkText}>Already have an account? <Text style={{color: colors.link, fontWeight: 'bold'}}>Login</Text></Text>

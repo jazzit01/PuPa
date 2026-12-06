@@ -4,7 +4,7 @@ import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, KeyboardAvoidingView, Platform } from 'react-native';
-import { authClient, authErrorMessage, retryAuthOnce } from '../api/auth';
+import { authErrorMessage, requestLogin } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
@@ -28,22 +28,14 @@ export default function LoginScreen({ navigation }: Props) {
   const canSubmit = identifier.trim().length > 0 && password.length > 0;
   const handleLogin = async () => {
     if (submitting.current || !canSubmit) return;
-    const cleanIdentifier = identifier.trim().replace(/^@(?=[a-z0-9_.]+$)/i, '');
 
     submitting.current = true;
     setLoading(true);
     setErrorMessage('');
 
     try {
-      // 2. Correct Backend Format (FormData for OAuth2)
-      const formData = new URLSearchParams();
-      formData.append('username', cleanIdentifier);
-      formData.append('password', password);
-
-      const response = await retryAuthOnce(() => authClient.post(`${API_URL}/auth/token`, formData.toString(), {
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      }));
-      await login(response.data.access_token, response.data.user);
+      const { access_token, user } = await requestLogin(API_URL, identifier, password);
+      await login(access_token, { ...user, user_id: String(user.user_id) });
     } catch (error) {
       setErrorMessage(authErrorMessage(error, 'Couldn’t sign in. Try again.'));
     } finally {

@@ -27,15 +27,35 @@ export async function retryAuthOnce<T>(request: () => Promise<T>): Promise<T> {
   }
 }
 
+type LoginResponse = {
+  access_token: string;
+  user: { user_id: number; username: string };
+};
+
+export async function requestLogin(origin: string, identifier: string, password: string): Promise<LoginResponse> {
+  const username = identifier.trim().replace(/^@(?=[a-z0-9_.]+$)/i, '');
+  const body = `username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
+  const { data } = await retryAuthOnce(() => authClient.post<LoginResponse>(`${origin}/auth/token`, body, {
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  }));
+  if (!data || typeof data.access_token !== 'string' || !data.access_token ||
+      !Number.isInteger(data.user?.user_id) || typeof data.user?.username !== 'string') {
+    throw new Error('The sign-in endpoint returned an unexpected response.');
+  }
+  return data;
+}
+
 export function authErrorMessage(error: unknown, fallback: string) {
   if (axios.isAxiosError(error) && (['ECONNABORTED', 'ETIMEDOUT'].includes(error.code ?? '') ||
       [408, 504].includes(error.response?.status ?? 0))) {
     return 'The server took too long to respond. Try again.';
   }
-  if (isTransient(error)) return 'Couldn’t reach the server. Try again in a moment.';
-  if (!axios.isAxiosError(error)) return fallback;
+  if (!axios.isAxiosError(error)) return error instanceof Error && error.message ? error.message : fallback;
+  if (error.code === 'ERR_NETWORK') return 'Network error. Could not reach the API server.';
+  if (error.code === 'ERR_AUTH_WAKE_PAGE') return 'The API returned a Render startup page. Try again in a moment.';
   const detail = error.response?.data?.detail;
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail) && typeof detail[0]?.msg === 'string') return detail[0].msg;
-  return fallback;
+  if (error.response) return `The API returned HTTP ${error.response.status}. Try again.`;
+  return error.message || fallback;
 }

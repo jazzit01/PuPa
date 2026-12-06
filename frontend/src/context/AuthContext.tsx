@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { API_URL } from '../config';
-import { authClient } from '../api/auth';
+import { authClient, retryAuthOnce } from '../api/auth';
 import { restoreWithinDeadline } from '../utils/sessionRestore';
 import { ensureApiReady, subscribeAvailability } from '../utils/apiAvailability';
 
@@ -87,9 +87,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const login = async (token: string, data: UserData) => {
-    const profile = await authClient.get(`${API_URL}/users/me`, { headers: { Authorization: `Bearer ${token}` } });
-    setOnboardingComplete(!!profile.data.onboarding_complete);
-    if (nativeStorage) await SecureStore.setItemAsync(tokenKey, token, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+    const { data: onboarding } = await retryAuthOnce(() => authClient.get<{ complete: boolean }>(`${API_URL}/users/me/onboarding`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }));
+    if (typeof onboarding?.complete !== 'boolean') {
+      throw new Error('Signed in, but the API returned an unexpected onboarding response.');
+    }
+    if (nativeStorage) {
+      try {
+        await SecureStore.setItemAsync(tokenKey, token, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+      } catch {
+        throw new Error('Signed in, but this device could not save the session securely.');
+      }
+    }
+    setOnboardingComplete(onboarding.complete);
     tokenRef.current = token; setUserToken(token); setUserData({ ...data, user_id: String(data.user_id) });
   };
   const refreshOnboarding = async () => {

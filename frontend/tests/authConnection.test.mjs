@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AxiosError } from 'axios';
-import { AUTH_TIMEOUT_MS, authClient, authErrorMessage, retryAuthOnce } from '../src/api/auth.ts';
+import { AUTH_TIMEOUT_MS, authClient, authErrorMessage, requestLogin, retryAuthOnce } from '../src/api/auth.ts';
 import { resolveApiOrigin } from '../src/utils/apiOrigin.ts';
 
 test('release defaults to HTTPS Render and rejects explicit invalid origins', () => {
@@ -62,4 +62,29 @@ test('auth errors give dedicated timeout and credential messages', () => {
   const badCredentials = new AxiosError('Unauthorized');
   badCredentials.response = { status: 401, data: { detail: 'Incorrect username or password' } };
   assert.equal(authErrorMessage(badCredentials, 'failed'), 'Incorrect username or password');
+});
+
+
+test('login sends the backend form contract for a handle or email', async () => {
+  const original = authClient.defaults.adapter;
+  authClient.defaults.adapter = async config => ({
+    config, status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' },
+    data: { access_token: 'test-token', user: { user_id: 1, username: 'test_student' } },
+  });
+  const interceptor = authClient.interceptors.request.use(config => {
+    assert.equal(config.url, 'https://example.com/auth/token');
+    assert.equal(config.headers.getContentType(), 'application/x-www-form-urlencoded');
+    const body = new URLSearchParams(config.data);
+    assert.equal(body.get('password'), ' a+b&c ');
+    assert.ok(['test_student', 'Student+test@example.com'].includes(body.get('username')));
+    return config;
+  });
+  try {
+    for (const identifier of [' @test_student ', ' Student+test@example.com ']) {
+      assert.equal((await requestLogin('https://example.com', identifier, ' a+b&c ')).access_token, 'test-token');
+    }
+  } finally {
+    authClient.interceptors.request.eject(interceptor);
+    authClient.defaults.adapter = original;
+  }
 });

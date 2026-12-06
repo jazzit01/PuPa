@@ -3,7 +3,7 @@ import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { ScrollView, StyleSheet, View, KeyboardAvoidingView, Platform } from 'react-native';
 import { authClient, authErrorMessage, retryAuthOnce } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import { API_CONFIGURED, API_HOST, API_URL } from '../config';
@@ -25,19 +25,14 @@ export default function LoginScreen({ navigation }: Props) {
 
   const { login } = useAuth();
 
+  const canSubmit = identifier.trim().length > 0 && password.length > 0;
   const handleLogin = async () => {
-    if (submitting.current || !API_CONFIGURED) return;
-    const cleanIdentifier = identifier.trim();
-
-    if (cleanIdentifier.includes(" ")) {
-      Alert.alert("Invalid Format", "Usernames and Emails cannot contain spaces.");
+    if (submitting.current || !canSubmit) return;
+    if (!API_CONFIGURED) {
+      setErrorMessage('The API address is invalid. Check the app configuration.');
       return;
     }
-
-    if (!cleanIdentifier || !password) {
-      Alert.alert("Hold up!", "Need your username/email and password.");
-      return;
-    }
+    const cleanIdentifier = identifier.trim().replace(/^@(?=[a-z0-9_.]+$)/i, '');
 
     submitting.current = true;
     setLoading(true);
@@ -77,7 +72,7 @@ export default function LoginScreen({ navigation }: Props) {
             placeholderTextColor={colors.muted}
             value={identifier}
             onChangeText={setIdentifier}
-            autoCapitalize="none"
+            autoCapitalize="none" autoCorrect={false}
           />
         </View>
 
@@ -89,6 +84,7 @@ export default function LoginScreen({ navigation }: Props) {
             placeholderTextColor={colors.muted}
             value={password}
             onChangeText={setPassword}
+            onSubmitEditing={() => void handleLogin()}
             autoComplete="current-password" secureTextEntry
           />
         </View>
@@ -102,7 +98,7 @@ export default function LoginScreen({ navigation }: Props) {
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading || !API_CONFIGURED}>
+        <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={loading || !canSubmit} accessibilityState={{ busy: loading }}>
           {loading ? (
             <Text accessibilityLiveRegion="polite" style={styles.buttonText}>Connecting to server...</Text>
           ) : (
@@ -110,13 +106,14 @@ export default function LoginScreen({ navigation }: Props) {
           )}
         </TouchableOpacity>
 
+        {!!errorMessage && <Text accessibilityRole="alert" style={styles.error}>{errorMessage}</Text>}
+
         {/* Fix: Use navigation.navigate instead of onNavigate */}
         <TouchableOpacity onPress={() => navigation.navigate('Signup')} style={{ marginTop: space.lg }}>
           <Text style={styles.footerText}>
             New here? <Text style={{color: colors.link, fontWeight: 'bold'}}>Create an account</Text>
           </Text>
         </TouchableOpacity>
-        {!!errorMessage && <Text accessibilityRole="alert" style={styles.error}>{errorMessage}</Text>}
         <Text style={styles.apiHost} testID="login-api-host">
           {API_CONFIGURED ? `API · ${API_HOST}` : `API · ${API_HOST} · not configured`}
         </Text>

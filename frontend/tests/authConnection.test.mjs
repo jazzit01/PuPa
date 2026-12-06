@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AxiosError } from 'axios';
-import { AUTH_TIMEOUT_MS, authClient, retryAuthOnce } from '../src/api/auth.ts';
+import { AUTH_TIMEOUT_MS, authClient, authErrorMessage, retryAuthOnce } from '../src/api/auth.ts';
 import { resolveApiOrigin } from '../src/utils/apiOrigin.ts';
 
-test('release cannot resolve to localhost or use an implicit development fallback', () => {
-  for (const value of [undefined, ' ', 'http://api.wson.dev', 'https://localhost', 'https://127.0.0.1', 'https://[::1]', 'https://api.wson.dev@localhost']) {
+test('release defaults to HTTPS Render and rejects explicit invalid origins', () => {
+  for (const value of ['http://api.wson.dev', 'https://localhost', 'https://127.0.0.1', 'https://[::1]', 'https://api.wson.dev@localhost']) {
     assert.equal(resolveApiOrigin(value, false, 'localhost'), null);
+  }
+  for (const value of [undefined, ' ']) {
+    assert.deepEqual(resolveApiOrigin(value, false, 'localhost'), {
+      origin: 'https://wson-staging-api.onrender.com', host: 'wson-staging-api.onrender.com',
+    });
   }
   assert.deepEqual(resolveApiOrigin('https://api.wson.dev/', false, 'localhost'), { origin: 'https://api.wson.dev', host: 'api.wson.dev' });
   assert.equal(resolveApiOrigin(undefined, true, 'localhost').origin, 'http://localhost:8000');
@@ -49,4 +54,12 @@ test('auth retries a successful HTTP response containing a wake page', async () 
   }));
   assert.equal(attempts, 2);
   assert.equal(result.data.access_token, 'synthetic');
+});
+
+
+test('auth errors give dedicated timeout and credential messages', () => {
+  assert.match(authErrorMessage(new AxiosError('timeout', 'ECONNABORTED'), 'failed'), /too long/);
+  const badCredentials = new AxiosError('Unauthorized');
+  badCredentials.response = { status: 401, data: { detail: 'Incorrect username or password' } };
+  assert.equal(authErrorMessage(badCredentials, 'failed'), 'Incorrect username or password');
 });

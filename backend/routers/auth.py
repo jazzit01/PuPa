@@ -115,7 +115,7 @@ async def signup(user: UserSignup, request: Request, db: Session = Depends(get_d
 @router.post("/token", response_model=TokenResponse)
 async def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     throttle(db, "login", client_ip(request), 30, 900)
-    identity = form_data.username.strip().lower()
+    identity = form_data.username.strip().lower().removeprefix('@')
     user = db.query(User).filter(
         or_(func.lower(User.username) == identity, func.lower(User.email) == identity)
     ).first()

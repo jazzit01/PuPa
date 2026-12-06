@@ -258,7 +258,7 @@ Process variables override the ignored `backend/.env`. Expo public variables are
 | `PORT` | Container launcher and health-check port | N | Port 8000 |
 | `RENDER_SERVICE_ID`, `RENDER_GIT_COMMIT` | Liveness service identity and readiness revision | Y for automated deployment proof | Fields are null without them; deployment automation cannot establish matching service/revision |
 | `WEB_CONCURRENCY` | Render Blueprint declaration | N for this launcher | Launcher passes `--workers 1` explicitly |
-| `EXPO_PUBLIC_API_URL` | Client HTTP origin and derived WebSocket origin | Y for release | Release requires explicit HTTPS; development falls back to host discovery and port 8000 |
+| `EXPO_PUBLIC_API_URL` | Client HTTP origin and derived WebSocket origin | Y for signed staging preflight | Release defaults to the Render staging HTTPS origin when omitted. Development falls back to host discovery and port 8000 |
 | `EXPO_PUBLIC_API_HOST` | Development API hostname fallback | N | Expo host URI or localhost |
 | `EXPO_PUBLIC_APP_ENV` | Staging wake/retry behavior | N if Expo extra sets staging | Otherwise staging behavior is disabled |
 | `GOOGLE_MAPS_ANDROID_API_KEY` | Native Android Google Maps setup | N | Falls back to an existing Expo config key or shows the standalone Android map fallback and disables pin selection |

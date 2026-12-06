@@ -17,9 +17,11 @@ def login(client, username='alice', password='StrongPass123'):
 def test_signup_login_and_password_change(api):
     client, _ = api
     assert signup(client).status_code == 200
-    for identity in ('alice', 'alice@example.com'):
+    for identity in ('alice', 'alice@example.com', '  @Alice  ', '  ALICE@example.com  '):
         response = login(client, identity)
         assert response.status_code == 200
+        assert response.json()['user']['username'] == 'alice'
+    assert login(client, '@alice', 'wrong').status_code == 401
     headers = {'Authorization': 'Bearer ' + response.json()['access_token']}
     assert client.put('/users/password', headers=headers, json={
         'old_password': 'wrong', 'new_password': 'Changed123'}).status_code == 400

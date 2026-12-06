@@ -1,5 +1,7 @@
+const RENDER_API_ORIGIN = 'https://wson-staging-api.onrender.com';
+
 export function resolveApiOrigin(configured: string | undefined, development: boolean, developmentHost: string) {
-  const value = configured?.trim() || (development ? `http://${developmentHost}:8000` : '');
+  const value = configured?.trim() || (development ? `http://${developmentHost}:8000` : RENDER_API_ORIGIN);
   const match = /^(https?):\/\/(\[[0-9a-f:.]+\]|[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(:\d{1,5})?\/?$/i.exec(value);
   if (!match) return null;
 

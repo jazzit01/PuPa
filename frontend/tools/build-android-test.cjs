@@ -6,10 +6,10 @@ const crypto = require('node:crypto');
 const { apiOrigin } = require('./staging-config.cjs');
 const root = path.resolve(__dirname, '..');
 const configuredOrigin = process.env.EXPO_PUBLIC_API_URL?.trim() || process.env.WSON_STAGING_API_URL?.trim();
-const origin = configuredOrigin ? apiOrigin(configuredOrigin) : 'https://wson-api.invalid';
+const origin = configuredOrigin ? apiOrigin(configuredOrigin) : '';
 const env = { ...process.env, WSON_ANDROID_TEST: '1', WSON_ANDROID_STAGING: '0',
   EXPO_PUBLIC_API_URL: origin, EXPO_NO_TELEMETRY: '1' };
-if (!configuredOrigin) console.warn('No test API configured. The APK will open, but sign-in requires a build with an HTTPS API origin.');
+if (!configuredOrigin) console.warn('No API override supplied. The APK will use the default Render API origin.');
 function run(command, args, cwd = root, capture = false) {
   const result = spawnSync(command, args, { cwd, env, stdio: capture ? 'pipe' : 'inherit', encoding: 'utf8', shell: false });
   if (result.error) throw result.error;

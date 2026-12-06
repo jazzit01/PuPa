@@ -28,6 +28,10 @@ export async function retryAuthOnce<T>(request: () => Promise<T>): Promise<T> {
 }
 
 export function authErrorMessage(error: unknown, fallback: string) {
+  if (axios.isAxiosError(error) && (['ECONNABORTED', 'ETIMEDOUT'].includes(error.code ?? '') ||
+      [408, 504].includes(error.response?.status ?? 0))) {
+    return 'The server took too long to respond. Try again.';
+  }
   if (isTransient(error)) return 'Couldn’t reach the server. Try again in a moment.';
   if (!axios.isAxiosError(error)) return fallback;
   const detail = error.response?.data?.detail;

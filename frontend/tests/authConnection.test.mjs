@@ -10,7 +10,7 @@ test('release defaults to HTTPS Render and rejects explicit invalid origins', ()
   }
   for (const value of [undefined, ' ']) {
     assert.deepEqual(resolveApiOrigin(value, false, 'localhost'), {
-      origin: 'https://wson-staging-api.onrender.com', host: 'wson-staging-api.onrender.com',
+      origin: 'https://wson.onrender.com', host: 'wson.onrender.com',
     });
   }
   assert.deepEqual(resolveApiOrigin('https://api.wson.dev/', false, 'localhost'), { origin: 'https://api.wson.dev', host: 'api.wson.dev' });

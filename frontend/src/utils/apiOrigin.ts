@@ -1,4 +1,4 @@
-export const RENDER_API_ORIGIN = 'https://wson-staging-api.onrender.com';
+export const RENDER_API_ORIGIN = 'https://wson.onrender.com';
 
 export function resolveApiOrigin(configured: string | undefined, development: boolean, developmentHost: string) {
   const value = configured?.trim() || (development ? `http://${developmentHost}:8000` : RENDER_API_ORIGIN);

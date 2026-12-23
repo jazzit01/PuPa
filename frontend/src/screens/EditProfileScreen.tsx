@@ -8,8 +8,9 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, View, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Modal, FlatList } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import { api, UPLOAD_TIMEOUT_MS } from '../api/client';
+import { api, UPLOAD_TIMEOUT_MS, apiErrorMessage } from '../api/client';
 import * as ImagePicker from 'expo-image-picker';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
@@ -18,6 +19,7 @@ const COLLEGES = ["MIT Pune", "COEP", "Symbiosis", "Sinhgad", "PICT", "VIIT", "M
 export default function EditProfileScreen({ route, navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
 
   // [PuPa FIX] 1. Match the name sent from ProfileScreen ('existingProfile')
   const { existingProfile } = route.params || {};
@@ -106,12 +108,12 @@ export default function EditProfileScreen({ route, navigation }: any) {
         profile_image_url: serverImageUrl
       });
 
-      Alert.alert("Glow Up ✨", "Profile updated successfully!");
+      show('Profile updated', 'success');
       navigation.goBack();
 
     } catch (error: any) {
       console.log(error);
-      Alert.alert("Error", "Could not save changes.");
+      show(apiErrorMessage(error, "Could not save changes."), 'error');
     } finally {
       setLoading(false);
     }

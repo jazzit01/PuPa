@@ -5,7 +5,7 @@ import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
 
 export default function ForgotPasswordScreen({ navigation }: any) {
   const { colors } = useTheme();
@@ -25,7 +25,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
       const result = await api.post('/auth/forgot-password', { email: email.trim() });
       setMessage(result.data.message); setRequested(true);
     } catch (error: any) {
-      setMessage(typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Could not request recovery. Please try again later.');
+      setMessage(apiErrorMessage(error, 'Could not request recovery. Please try again later.'));
     } finally { setBusy(false); }
   };
   const reset = async () => {
@@ -39,7 +39,7 @@ export default function ForgotPasswordScreen({ navigation }: any) {
       setCode(''); setPassword(''); setConfirm('');
       Alert.alert('Password updated', 'All existing sessions have been signed out. Log in with your new password.', [{ text: 'Log in', onPress: () => navigation.goBack() }]);
     } catch (error: any) {
-      setMessage(typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Could not reset password. Check the code and try again.');
+      setMessage(apiErrorMessage(error, 'Could not reset password. Check the code and try again.'));
     } finally { setBusy(false); }
   };
   return <SafeAreaView><KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>

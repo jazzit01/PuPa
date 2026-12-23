@@ -4,7 +4,7 @@ import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View, KeyboardAvoidingView, Platform, Alert, ActivityIndicator } from 'react-native';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 // Fix: Remove onNavigate, only accept navigation
@@ -50,22 +50,10 @@ export default function LoginScreen({ navigation }: Props) {
 
     } catch (error: any) {
       setLoading(false);
-      let msg = "Login Failed";
+      const msg = apiErrorMessage(error, "Login failed. Please try again.");
 
-      // Handle different error structures
-      if (error.response) {
-          const detail = error.response.data?.detail;
-          if (Array.isArray(detail)) {
-            msg = detail[0]?.msg || "Invalid data";
-          } else if (typeof detail === 'string') {
-            msg = detail;
-          }
-      } else if (error.message) {
-          msg = "Network Error. Check your connection.";
-      }
-
-      // 3. Refresh Logic: Clear password on OK
-      Alert.alert("Oof...", msg, [
+      // Clear the password on OK so it can be re-typed immediately.
+      Alert.alert("Couldn't log in", msg, [
         {
           text: "OK",
           onPress: () => {

@@ -8,7 +8,8 @@ import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, View, FlatList, ActivityIndicator, KeyboardAvoidingView, Platform, Alert, Keyboard, Share } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
 import { timeAgo } from '../utils/timeAgo';
@@ -17,6 +18,7 @@ import { API_URL } from '../config';
 export default function PostDetailsScreen({ route, navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
 
   const { userToken, userData } = useAuth();
 
@@ -48,7 +50,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       setComments(commentsRes.data);
     } catch (error) {
       console.log("Error loading post");
-      Alert.alert("Error", "Could not load post details.");
+      show(apiErrorMessage(error, "Could not load post details."), 'error');
       navigation.goBack();
     } finally {
       setLoading(false);
@@ -76,7 +78,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       Keyboard.dismiss();
       fetchData(); // Refresh list
     } catch (error) {
-      Alert.alert("Error", "Failed to comment.");
+      show(apiErrorMessage(error, "Couldn't post your comment."), 'error');
     } finally {
       setSending(false);
     }
@@ -92,7 +94,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
       await api.post(`/posts/${post.id}/save`, {});
     } catch (e) {
       setPost((prev: any) => ({ ...prev, is_saved: !newStatus }));
-      Alert.alert("Error", "Could not save post.");
+      show(apiErrorMessage(e, "Could not save post."), 'error');
     }
   };
 
@@ -114,7 +116,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
         is_liked: wasLiked,
         likes_count: wasLiked ? prev.likes_count + 1 : prev.likes_count - 1,
       }) : prev);
-      Alert.alert("Error", "Could not update praise.");
+      show(apiErrorMessage(error, "Couldn't update your like."), 'error');
     }
   };
 
@@ -130,7 +132,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
             await api.post(`/posts/${post.id}/shoutout`, {});
             setPost((prev: any) => prev ? ({ ...prev, shoutouts_count: prev.shoutouts_count + 1 }) : prev);
           } catch (error) {
-            Alert.alert("Error", "Could not create shoutout.");
+            show(apiErrorMessage(error, "Couldn't repost this."), 'error');
           }
         }
       }
@@ -156,7 +158,7 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                     await api.delete(`/posts/${post.id}`);
                     navigation.goBack();
                   } catch (error: any) {
-                    Alert.alert("Error", error.response?.data?.detail || "Could not delete post.");
+                    show(apiErrorMessage(error, "Could not delete post."), 'error');
                   }
                 }
               }
@@ -303,8 +305,8 @@ export default function PostDetailsScreen({ route, navigation }: any) {
                           await api.post(`/posts/comments/${item.id}/praise`, {});
                         }
                         fetchData();
-                      } catch {
-                        Alert.alert("Error", "Could not praise this comment");
+                      } catch (error) {
+                        show(apiErrorMessage(error, "Couldn't like this comment."), 'error');
                       }
                     }}
                   >

@@ -23,8 +23,9 @@ import {
   Settings,
   Sparkles,
 } from 'lucide-react-native';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 
@@ -39,6 +40,7 @@ function getInitials(name?: string, username?: string) {
 export default function ProfileScreen({ route }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
   const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
   const profileWidth = Math.min(width, layout.contentWidth);
@@ -135,7 +137,7 @@ export default function ProfileScreen({ route }: any) {
     try {
       await api.post(`/users/${targetUserId}/follow`, {});
       await fetchProfile();
-    } catch { Alert.alert('Follow', 'Could not update follow status.'); }
+    } catch (error) { show(apiErrorMessage(error, 'Could not update follow status.'), 'error'); }
   };
 
   const profilePosts = profile?.posts || [];

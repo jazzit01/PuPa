@@ -7,7 +7,7 @@ import { useCatalog } from '../hooks/useCatalog';
 import React, { useState, useEffect } from 'react';
 import {
   StyleSheet, View, KeyboardAvoidingView, Platform, Alert, ScrollView, ActivityIndicator, Modal, FlatList } from 'react-native';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
 import * as Location from 'expo-location';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Icon as Ionicons } from '../design/Icon';
@@ -171,8 +171,7 @@ export default function SignupScreen({ navigation }: Props) {
         navigation.navigate('Login');
     } catch (error: any) {
         setLoading(false);
-        const msg = error.response?.data?.detail || "Signup Failed";
-        Alert.alert("Error", Array.isArray(msg) ? msg[0].msg : msg);
+        Alert.alert("Couldn't create your account", apiErrorMessage(error, "Signup failed. Please try again."));
     }
   };
 

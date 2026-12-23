@@ -8,13 +8,15 @@ import { Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Linking, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 import { CommunityEntry } from '../types/community';
 type Reply = { id: number; body: string; created_at: string; author: { id: number; username: string } };
 export default function CommunityDetailScreen({ route, navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
 
   const { userToken, userData } = useAuth();
   const id = route.params.entryId;
@@ -36,7 +38,7 @@ export default function CommunityDetailScreen({ route, navigation }: any) {
   const perform = async (operation: () => Promise<unknown>) => {
     if (busy) return; setBusy(true);
     try { await operation(); await load(); }
-    catch (error: any) { Alert.alert('Community', typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Could not save that change.'); }
+    catch (error: any) { show(apiErrorMessage(error, 'Could not save that change.'), 'error'); }
     finally { setBusy(false); }
   };
   const own = String(entry?.author.id) === String(userData?.user_id);

@@ -84,7 +84,7 @@ def main():
                 post = request('/posts/', recipient, {'content': 'Notification browser regression'})['id']
                 request(f'/posts/{post}/reaction', sender, {'reaction': 'like'})
                 request(f'/posts/{post}/comment', sender, {'content': 'Hello from another account'})
-                from ui_redesign_checks import prepare_ui_fixtures, run_redesign_checks, run_account_checks
+                from ui_redesign_checks import prepare_ui_fixtures, run_redesign_checks, run_account_checks, run_reliability_checks
                 media_url = prepare_ui_fixtures(request, recipient, api_url)
                 business = request('/auth/token', data={'username': 'business', 'password': 'BrowserTest123'}, form=True)['access_token']
                 request('/posts/', business, {'content': 'Business category icon regression'})
@@ -107,6 +107,7 @@ def main():
                     bell = page.get_by_role('button', name='Activity notifications', exact=True)
                     expect(bell).to_be_visible(timeout=60000)
                     run_redesign_checks(page, request, recipient, sender, media_url)
+                    run_reliability_checks(page, api_url)
                     # A network failure must show Retry, never a false empty state.
                     def fail_list(route):
                         route.fulfill(status=503, content_type='application/json', body='{"detail":"Unavailable"}',

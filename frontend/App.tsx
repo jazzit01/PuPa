@@ -1,18 +1,19 @@
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountMetadataProvider } from './src/identity/AccountCategoryIcon';
 import { SafeAreaView, Text, TouchableOpacity } from './src/design/primitives';
-import { Palette, sizes, space, typography } from './src/design/tokens';
+import { Palette, space, typography } from './src/design/tokens';
 import { ThemeProvider, useTheme, useStyles } from './src/design/Theme';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 
 // Contexts
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { UnreadProvider } from './src/context/UnreadContext';
+import { FeedbackProvider } from './src/feedback/Feedback';
+import { ErrorBoundary } from './src/feedback/ErrorBoundary';
 
 // Screens
 import LoginScreen from './src/screens/LoginScreen';
@@ -28,7 +29,6 @@ function ThemedStatusBar() {
 function AppNavigator() {
   const { colors, dark } = useTheme();
   const styles = useStyles(createStyles);
-  const insets = useSafeAreaInsets();
   const { userToken, isLoading, onboardingComplete, connectionMessage, connectionError, retryConnection } = useAuth();
 
   if (isLoading || connectionError) {
@@ -43,8 +43,6 @@ function AppNavigator() {
   }
 
   return (
-    <>
-    {connectionMessage && <View pointerEvents="none" style={{ position: 'absolute', bottom: insets.bottom + sizes.navigation + space.gutter, left: space.gutter, right: space.gutter, padding: space.gutter, borderRadius: 12, backgroundColor: colors.raised, zIndex: 1000 }}><Text accessibilityLiveRegion="polite">{connectionMessage}</Text></View>}
     <NavigationContainer theme={{ dark, colors: { primary: colors.accent, background: colors.background, card: colors.surface, text: colors.text, border: colors.line, notification: colors.danger }, fonts: { regular: { fontFamily: 'System', fontWeight: '400' }, medium: { fontFamily: 'System', fontWeight: '500' }, bold: { fontFamily: 'System', fontWeight: '700' }, heavy: { fontFamily: 'System', fontWeight: '800' } } }}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {userToken == null ? (
@@ -82,8 +80,14 @@ function AppNavigator() {
         )}
       </Stack.Navigator>
     </NavigationContainer>
-    </>
   );
+}
+
+/** Toasts, offline notice and the free-host wake-up message share one bottom stack. */
+function FeedbackHost({ children }: { children: React.ReactNode }) {
+  const { isLoading, connectionError, connectionMessage } = useAuth();
+  // The startup screen already shows the wake-up message itself.
+  return <FeedbackProvider statusMessage={isLoading || connectionError ? null : connectionMessage}>{children}</FeedbackProvider>;
 }
 
 // --- 3. Root App Component ---
@@ -91,7 +95,7 @@ export default function App() {
   return (
     <SafeAreaProvider><ThemeProvider><ThemedStatusBar /><AuthProvider>
       <AccountMetadataProvider><UnreadProvider>
-        <AppNavigator />
+        <FeedbackHost><ErrorBoundary><AppNavigator /></ErrorBoundary></FeedbackHost>
       </UnreadProvider></AccountMetadataProvider>
     </AuthProvider></ThemeProvider></SafeAreaProvider>
   );

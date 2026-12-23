@@ -7,8 +7,9 @@ import { SafeAreaView, Text, TextInput, TouchableOpacity } from '../design/primi
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { ActivityIndicator, AppState, Alert, Clipboard, FlatList, KeyboardAvoidingView, Modal, Platform, RefreshControl, StyleSheet, View, ScrollView, useWindowDimensions } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
 import { useFocusEffect } from '@react-navigation/native';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 import { WS_URL } from '../config';
 import { useUnread } from '../context/UnreadContext';
@@ -57,6 +58,7 @@ function formatClock(rawDate: string) {
 export default function ChatScreen({ route, navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
 
@@ -100,7 +102,7 @@ export default function ChatScreen({ route, navigation }: any) {
       } catch (error) {
         console.log('Chat fetch error');
         if (mode !== 'silent') {
-          Alert.alert('Chat Error', 'Could not load this conversation.');
+          show(apiErrorMessage(error, 'Could not load this conversation.'), 'error');
         }
       } finally {
         setLoading(false);
@@ -228,14 +230,13 @@ export default function ChatScreen({ route, navigation }: any) {
         );
         setLastSyncedAt(new Date());
       } catch (error: any) {
-        const detail =
-          error.response?.data?.detail || 'Message could not be sent right now.';
+        const detail = apiErrorMessage(error, 'Message could not be sent right now.');
         setMessages((prev) =>
           prev.map((message) =>
             message.id === optimisticId ? { ...message, localStatus: 'failed' } : message
           )
         );
-        Alert.alert('Send Failed', detail);
+        show(`${detail} Tap the message to retry.`, 'error');
       }
     },
     [otherUserId, userData?.user_id, userData?.username, userToken]
@@ -249,7 +250,7 @@ export default function ChatScreen({ route, navigation }: any) {
     try {
       const result = await api.get(`/chat/${otherUserId}?before_id=${Math.min(...ids)}&limit=100`);
       setMessages((prev) => mergeMessages(result.data, prev)); setHasOlder(result.data.length === 100);
-    } catch { Alert.alert('Chat', 'Could not load older messages.'); }
+    } catch (error) { show(apiErrorMessage(error, 'Could not load older messages.'), 'error'); }
     finally { setOlderLoading(false); }
   };
 
@@ -298,7 +299,7 @@ export default function ChatScreen({ route, navigation }: any) {
     if (!selectedMsg) return;
     Clipboard.setString(selectedMsg.content);
     setSelectedMsg(null);
-    Alert.alert('Copied', 'Message copied to clipboard.');
+    show('Message copied', 'success');
   };
 
   const handleDelete = async () => {
@@ -313,7 +314,7 @@ export default function ChatScreen({ route, navigation }: any) {
       await api.delete(`/chat/message/${messageId}`);
     } catch (error) {
       setMessages(previousMessages);
-      Alert.alert('Error', 'Could not delete this message.');
+      show(apiErrorMessage(error, 'Could not delete this message.'), 'error');
     }
   };
 

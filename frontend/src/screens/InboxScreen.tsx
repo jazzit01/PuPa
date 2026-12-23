@@ -7,8 +7,9 @@ import Image from '../components/MediaImage';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
 import { useFocusEffect } from '@react-navigation/native';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import { timeAgo } from '../utils/timeAgo';
@@ -16,6 +17,7 @@ import { timeAgo } from '../utils/timeAgo';
 export default function InboxScreen({ navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
 
   const { userToken, userData } = useAuth();
 
@@ -37,7 +39,7 @@ export default function InboxScreen({ navigation }: any) {
     } catch (error) {
       setError(true);
       if (mode !== 'silent') {
-        Alert.alert('Inbox Error', 'Could not load your conversations.');
+        show(apiErrorMessage(error, 'Could not load your conversations.'), 'error');
       }
     } finally {
       setLoading(false);
@@ -64,7 +66,7 @@ export default function InboxScreen({ navigation }: any) {
             await api.delete(`/chat/conversation/${item.other_user_id}`);
             fetchInbox('silent');
           } catch (error) {
-            Alert.alert('Error', 'Could not delete this chat.');
+            show(apiErrorMessage(error, 'Could not delete this chat.'), 'error');
           }
         },
       },

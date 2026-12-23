@@ -7,13 +7,15 @@ import { Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 
 type Person = { id: number; username: string };
 export default function SafetyScreen({ route, navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
 
   const { userToken } = useAuth();
   const target = route.params?.target as { type: 'user' | 'post' | 'entry'; id: number; label: string } | undefined;
@@ -29,14 +31,14 @@ export default function SafetyScreen({ route, navigation }: any) {
         api.get('/safety/blocks'),
       ]);
       setRequests(a.data); setBlocked(b.data);
-    } catch { Alert.alert('Safety', 'Could not load safety settings.'); }
+    } catch (error) { show(apiErrorMessage(error, 'Could not load safety settings.'), 'error'); }
     finally { setLoading(false); }
   }, [userToken]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const perform = async (operation: () => Promise<unknown>, message?: string) => {
     if (busy) return; setBusy(true);
-    try { await operation(); await load(); if (message) Alert.alert('Safety', message); }
-    catch (error: any) { Alert.alert('Safety', typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Could not save your change.'); }
+    try { await operation(); await load(); if (message) show(message, 'success'); }
+    catch (error: any) { show(apiErrorMessage(error, 'Could not save your change.'), 'error'); }
     finally { setBusy(false); }
   };
   const report = () => {

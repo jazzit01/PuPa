@@ -8,7 +8,7 @@ import { Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { CommunityEntry, CatalogItem, ENTRY_KINDS, EntryKind } from '../types/community';
 import { CatalogChoice, DateField } from '../components/CommunityFields';
@@ -68,7 +68,7 @@ export default function CommunityScreen({ navigation, route }: any) {
     try {
       if (editing) { await api.put(`/community/entries/${editing.id}`, payload); navigation.goBack(); }
       else { await api.post(`/community/entries`, payload); setTitle(''); setBody(''); setShowForm(false); await load(); }
-    } catch (error: any) { Alert.alert('Publish', typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Check your details. Links need HTTPS; offers require a business account.'); }
+    } catch (error: any) { Alert.alert("Couldn't publish", apiErrorMessage(error, 'Check your details. Links need HTTPS; offers require a business account.')); }
     finally { setSaving(false); }
   };
   const header = <View style={styles.header}>

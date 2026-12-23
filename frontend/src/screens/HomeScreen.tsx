@@ -3,13 +3,14 @@ import { Skeleton } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TouchableOpacity, SafeAreaView } from '../design/primitives';
-import { usePostReaction } from '../hooks/usePostReaction';
+import { usePostActions } from '../hooks/usePostActions';
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  StyleSheet, View, FlatList, Platform, Alert, RefreshControl, ActivityIndicator, Share } from 'react-native';
+  StyleSheet, View, FlatList, Alert, RefreshControl, ActivityIndicator } from 'react-native';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 import { Heart, MessageCircle, PenSquare, Image as ImageIcon, Sparkles } from 'lucide-react-native';
-import { api } from '../api/client';
+import { api, apiErrorMessage } from '../api/client';
 import PostCard from '../components/PostCard';
 import TrendingPill from '../components/TrendingPill';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -20,8 +21,9 @@ import { useUnread } from '../context/UnreadContext';
 export default function HomeScreen() {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
 
-  const { userData, userToken } = useAuth();
+  const { userToken } = useAuth();
   const navigation = useNavigation<any>();
 
   // Get Badge Counts
@@ -52,7 +54,7 @@ export default function HomeScreen() {
     }
   }, [userToken, mode]);
 
-  const handleReaction = usePostReaction(updated => setPosts(current => current.map(post => post.id === updated.id ? updated : post)));
+  const actions = usePostActions({ update: (updater) => setPosts(updater), refresh: () => fetchPosts() });
 
   useFocusEffect(useCallback(() => { fetchPosts(); return () => { generation.current += 1; }; }, [fetchPosts]));
 
@@ -67,93 +69,11 @@ export default function HomeScreen() {
       if (request !== generation.current) return;
       setPosts(previous => [...previous, ...result.data.filter((post: any) => !previous.some(item => item.id === post.id))]);
       setHasMore(result.data.length === 30);
-    } catch { Alert.alert('Feed', 'Could not load more posts.'); }
+    } catch (error) { show(apiErrorMessage(error, "Couldn't load more posts."), 'error'); }
     finally { pendingMore.current = false; setLoadingMore(false); }
   };
 
   // --- HANDLERS ---
-  const handlePraise = async (postId: number) => {
-    const targetPost = posts.find(p => p.id === postId);
-    if (!targetPost) return;
-
-    const wasLiked = !!targetPost.is_liked;
-    const previousLikesCount = targetPost.likes_count;
-
-    try {
-      setPosts(currentPosts =>
-        currentPosts.map(p =>
-          p.id === postId ? { ...p, is_liked: !wasLiked, likes_count: wasLiked ? previousLikesCount - 1 : previousLikesCount + 1 } : p
-        )
-      );
-      await api.post(`/posts/${postId}/praise`, {});
-    } catch (e) {
-      setPosts(currentPosts =>
-        currentPosts.map(p =>
-          p.id === postId ? { ...p, is_liked: wasLiked, likes_count: previousLikesCount } : p
-        )
-      );
-      Alert.alert("Error", "Could not update praise.");
-    }
-  };
-
-  const handleShoutout = async (postId: number) => {
-    Alert.alert("Shoutout", "Repost this?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Yes", onPress: async () => {
-          try {
-            await api.post(`/posts/${postId}/shoutout`, {});
-            onRefresh();
-          } catch (e) { Alert.alert("Error", "Failed"); }
-        }
-      }
-    ]);
-  };
-
-  const handleDelete = async (postId: number) => {
-    try {
-      setPosts(prev => prev.filter(p => p.id !== postId));
-      await api.delete(`/posts/${postId}`);
-    } catch (e) { onRefresh(); }
-  };
-
-  const handleSave = async (postId: number) => {
-    // Optimistic Update
-    setPosts(current => current.map(p =>
-      p.id === postId ? { ...p, is_saved: !p.is_saved } : p
-    ));
-
-    try {
-      await api.post(`/posts/${postId}/save`, {});
-    } catch (e) {
-      // Revert on failure
-      setPosts(current => current.map(p =>
-        p.id === postId ? { ...p, is_saved: !p.is_saved } : p
-      ));
-      Alert.alert("Error", "Could not save post.");
-    }
-  };
-
-  const handleOptions = (post: any) => {
-    const isOwner = String(userData?.user_id) === String(post.owner.id);
-    if (isOwner) {
-      Alert.alert("Options", "", [
-        { text: "Delete", style: "destructive", onPress: () => handleDelete(post.id) },
-        { text: "Save", onPress: () => handleSave(post.id) },
-        { text: "Cancel", style: "cancel" }
-      ]);
-    } else {
-      Alert.alert("Options", "", [
-        { text: "Report", onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
-        { text: "Save", onPress: () => handleSave(post.id) },
-        { text: "Cancel", style: "cancel" }
-      ]);
-    }
-  };
-
-  const handleShare = async (content: string) => {
-    try { await Share.share({ message: `Check this out: ${content}` }); } catch (e) {}
-  };
 
   const handleInboxPress = () => {
     // @ts-ignore
@@ -286,7 +206,7 @@ export default function HomeScreen() {
                 comments={post.comments_count}
                 shoutouts={post.shoutouts_count}
                 isLiked={post.is_liked}
-        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => handleReaction(post.id, reaction)}
+        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => actions.react(post.id, reaction)}
                 isSaved={post.is_saved}
                 videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
         hasImage={!!post.image_url}
@@ -297,13 +217,13 @@ export default function HomeScreen() {
                     // @ts-ignore
                     navigation.navigate('UserProfile', { userId: post.owner.id })
                 }}
-                onOptions={() => handleOptions(post)}
-                onPraise={() => handlePraise(post.id)}
+                onOptions={() => actions.options(post)}
+                onPraise={() => actions.praise(post)}
                 // @ts-ignore
                 onComment={() => navigation.navigate('PostDetails', { postId: post.id })}
-                onShoutout={() => handleShoutout(post.id)}
-                onShare={() => handleShare(post.content || "Check this out!")}
-                onSave={() => handleSave(post.id)}
+                onShoutout={() => actions.shoutout(post)}
+                onShare={() => actions.share(post)}
+                onSave={() => actions.save(post)}
               />
             );
           }}

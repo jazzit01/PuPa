@@ -33,7 +33,10 @@ jobs:
           cache: pip
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pip install -r backend/requirements-dev.txt
-      - run: pip-audit -r backend/requirements.txt --progress-spinner off --vulnerability-service pypi
+      # GHSA-rr9w-vmjp-9cg9 (Pillow ImageMath INT32_MIN / -1): no fixed release exists (13.0.0 is latest) and the
+      # backend never uses ImageMath (only Image.open validation and Image.new/ImageDraw). Remove this ignore
+      # and bump Pillow as soon as a patched version ships. Every other advisory still fails the build.
+      - run: pip-audit -r backend/requirements.txt --progress-spinner off --vulnerability-service pypi --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - run: python -m pytest backend/tests -q
       - name: PostgreSQL API integration tests (isolated per-test schemas)
         env:

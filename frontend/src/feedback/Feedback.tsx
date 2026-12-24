@@ -6,6 +6,7 @@ import { useTheme } from '../design/Theme';
 import { radius, sizes, space, typography } from '../design/tokens';
 import { api } from '../api/client';
 import { isOnline, subscribeConnectivity } from '../api/connectivity';
+import { getBottomBarHeight, subscribeBottomBar } from './bottomInset';
 
 export type ToastTone = 'info' | 'success' | 'error';
 type Toast = { id: number; message: string; tone: ToastTone };
@@ -21,6 +22,12 @@ function announce(message: string) {
   if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
 }
 
+function useBottomBarHeight() {
+  const [barHeight, setBarHeight] = useState(getBottomBarHeight());
+  useEffect(() => subscribeBottomBar(setBarHeight), []);
+  return barHeight;
+}
+
 export function useConnectivity() {
   const [online, setOnline] = useState(isOnline());
   useEffect(() => subscribeConnectivity(setOnline), []);
@@ -34,6 +41,7 @@ export function useConnectivity() {
 export function FeedbackProvider({ children, statusMessage }: { children: React.ReactNode; statusMessage?: string | null }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const barHeight = useBottomBarHeight();
   const [toast, setToast] = useState<Toast | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const online = useConnectivity();
@@ -70,7 +78,7 @@ export function FeedbackProvider({ children, statusMessage }: { children: React.
   return (
     <FeedbackContext.Provider value={value}>
       {children}
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: space.gutter, right: space.gutter, bottom: insets.bottom + sizes.navigation + space.gutter, gap: space.sm, zIndex: 1000, alignItems: 'center' }}>
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: space.gutter, right: space.gutter, bottom: (barHeight || insets.bottom) + space.gutter, gap: space.sm, zIndex: 1000, alignItems: 'center' }}>
         {toast && (
           <TouchableOpacity key={toast.id} testID="wson-toast" accessibilityRole="alert" accessibilityLiveRegion="polite" accessibilityHint="Dismisses this message"
             onPress={dismiss} style={[card, { borderLeftWidth: 4, borderLeftColor: toneColor, width: '100%', maxWidth: 480 }]}>

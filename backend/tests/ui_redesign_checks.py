@@ -75,9 +75,9 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     toast = page.get_by_test_id('wson-toast')
     expect(toast).to_have_text('Saved')
     toast_box = toast.bounding_box()
-    tabs_top = min(item.bounding_box()['y'] for item in page.get_by_role('tab').all())
+    tabs_top = max(item.bounding_box()['y'] for item in page.get_by_role('tab').all() if item.bounding_box())  # bottom navigation, not feed filters
     assert toast_box['x'] >= 0 and toast_box['x'] + toast_box['width'] <= 321, 'toast overflows horizontally'
-    assert toast_box['y'] + toast_box['height'] <= tabs_top, 'toast overlaps the tab bar'
+    assert toast_box['y'] + toast_box['height'] <= tabs_top, f'toast overlaps the tab bar: toast={toast_box} tabs_top={tabs_top} viewport={page.viewport_size}'
     toast.click()
     expect(toast).to_have_count(0)
     page.set_viewport_size({'width': 320, 'height': 480})
@@ -249,7 +249,7 @@ def run_reliability_checks(page, api_url):
         page.get_by_role('tab', name=re.compile('^' + name)).click()
     blocked = lambda route: route.abort('internetdisconnected')
     page.route(api_url + '/**', blocked)
-    tab('Explore')
+    tab('Search')
     notice = page.get_by_test_id('wson-offline')
     expect(notice).to_be_visible(timeout=30000)
     expect(notice).to_contain_text("You're offline or WSON can't be reached")

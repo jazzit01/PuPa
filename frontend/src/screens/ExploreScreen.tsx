@@ -5,11 +5,11 @@ import { StateView } from '../design/primitives';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { Text, TextInput, TouchableOpacity, SafeAreaView } from '../design/primitives';
-import { usePostReaction } from '../hooks/usePostReaction';
+import { usePostActions } from '../hooks/usePostActions';
 import Image from '../components/MediaImage';
 import React, { useState, useCallback, useRef } from 'react';
 import {
-  StyleSheet, View, FlatList, Platform, ActivityIndicator, ScrollView, RefreshControl, Alert, Share } from 'react-native';
+  StyleSheet, View, FlatList, ActivityIndicator, ScrollView, RefreshControl, Alert } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import {
   Search,
@@ -22,8 +22,9 @@ import {
   Flame,
   Clock3,
 } from 'lucide-react-native';
-import axios from 'axios';
+import { api, apiErrorMessage } from '../api/client';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import PostCard from '../components/PostCard';
@@ -49,8 +50,9 @@ type DiscoverySearch = {
 export default function ExploreScreen() {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
 
-  const { userToken, userData } = useAuth();
+  const { userToken } = useAuth();
   const navigation = useNavigation<any>();
 
   const [query, setQuery] = useState('');
@@ -81,12 +83,8 @@ export default function ExploreScreen() {
     setLoadError('');
     try {
       const [overviewRes, postsRes] = await Promise.all([
-        axios.get(`${API_URL}/users/discovery/overview`, {
-          headers: { Authorization: `Bearer ${userToken}` },
-        }),
-        axios.get(`${API_URL}/posts/explore/discovery`, {
-          headers: { Authorization: `Bearer ${userToken}` },
-        }),
+        api.get('/users/discovery/overview'),
+        api.get('/posts/explore/discovery'),
       ]);
 
       setOverview(overviewRes.data);
@@ -101,7 +99,7 @@ export default function ExploreScreen() {
     }
   }, [userToken]);
 
-  const handleReaction = usePostReaction(fetchExplore);
+  const actions = usePostActions({ update: (updater) => syncPosts(updater), refresh: () => fetchExplore() });
 
   useFocusEffect(
     useCallback(() => {
@@ -124,9 +122,7 @@ export default function ExploreScreen() {
 
     setSearching(true);
     try {
-      const response = await axios.get(`${API_URL}/users/discovery/search/${encodeURIComponent(trimmed)}`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
+      const response = await api.get(`/users/discovery/search/${encodeURIComponent(trimmed)}`);
       if (version !== searchVersion.current) return;
       setSearchResults(response.data || { people: [], topics: [], colleges: [], businesses: [] });
     } catch (error) {
@@ -173,17 +169,13 @@ export default function ExploreScreen() {
     syncOverviewList(key, (items) => items.filter((item) => item.id !== userId));
 
     try {
-      await axios.post(
-        `${API_URL}/users/${userId}/follow`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/users/${userId}/follow`, {});
     } catch (error) {
       setOverview((prev) => ({
         ...prev,
         [key]: previousItems,
       }));
-      Alert.alert('Error', 'Could not follow this account right now.');
+      show(apiErrorMessage(error, 'Could not follow this account right now.'), 'error');
     }
   };
 
@@ -201,126 +193,16 @@ export default function ExploreScreen() {
     );
 
     try {
-      await axios.post(
-        `${API_URL}/users/topics/${encodeURIComponent(normalized)}/follow`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.post(`/users/topics/${encodeURIComponent(normalized)}/follow`, {});
     } catch (error) {
       setOverview((prev) => ({
         ...prev,
         topic_catalog: previousTopics,
       }));
-      Alert.alert('Error', `Could not ${nextFollowing ? 'follow' : 'unfollow'} ${topicName}.`);
+      show(apiErrorMessage(error, `Could not ${nextFollowing ? 'follow' : 'unfollow'} ${topicName}.`), 'error');
     }
   };
 
-  const handlePraise = async (postId: number) => {
-    const allPosts = [...trendingPosts, ...latestPosts];
-    const targetPost = allPosts.find((post) => post.id === postId);
-    if (!targetPost) return;
-
-    const wasLiked = !!targetPost.is_liked;
-    const likesCount = targetPost.likes_count;
-
-    syncPosts((posts) =>
-      posts.map((post) =>
-        post.id === postId
-          ? { ...post, is_liked: !wasLiked, likes_count: wasLiked ? likesCount - 1 : likesCount + 1 }
-          : post
-      )
-    );
-
-    try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/praise`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
-    } catch (error) {
-      syncPosts((posts) =>
-        posts.map((post) =>
-          post.id === postId ? { ...post, is_liked: wasLiked, likes_count: likesCount } : post
-        )
-      );
-      Alert.alert('Error', 'Could not update praise.');
-    }
-  };
-
-  const handleSave = async (postId: number) => {
-    syncPosts((posts) =>
-      posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post))
-    );
-
-    try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/save`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
-    } catch (error) {
-      syncPosts((posts) =>
-        posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post))
-      );
-      Alert.alert('Error', 'Could not save post.');
-    }
-  };
-
-  const handleDelete = async (postId: number) => {
-    syncPosts((posts) => posts.filter((post) => post.id !== postId));
-    try {
-      await axios.delete(`${API_URL}/posts/${postId}`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
-    } catch (error) {
-      fetchExplore();
-    }
-  };
-
-  const handleShoutout = async (postId: number) => {
-    Alert.alert('Shoutout', 'Repost this?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Yes',
-        onPress: async () => {
-          try {
-            await axios.post(
-              `${API_URL}/posts/${postId}/shoutout`,
-              {},
-              { headers: { Authorization: `Bearer ${userToken}` } }
-            );
-            fetchExplore();
-          } catch (error) {
-            Alert.alert('Error', 'Could not repost this.');
-          }
-        },
-      },
-    ]);
-  };
-
-  const handleOptions = (post: any) => {
-    const isOwner = String(userData?.user_id) === String(post.owner?.id);
-    if (isOwner) {
-      Alert.alert('Options', '', [
-        { text: 'Delete', style: 'destructive', onPress: () => handleDelete(post.id) },
-        { text: 'Save', onPress: () => handleSave(post.id) },
-        { text: 'Cancel', style: 'cancel' },
-      ]);
-      return;
-    }
-
-    Alert.alert('Options', '', [
-      { text: 'Save', onPress: () => handleSave(post.id) },
-      { text: 'Report', onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  };
-
-  const handleShare = async (content: string) => {
-    try {
-      await Share.share({ message: `Check this out: ${content}` });
-    } catch {}
-  };
 
   const buildHighlightReason = (owner: any) => {
     if (owner?.is_verified_partner) return 'Verified partner spotlight';
@@ -364,7 +246,7 @@ export default function ExploreScreen() {
         comments={post.comments_count}
         shoutouts={post.shoutouts_count}
         isLiked={post.is_liked}
-        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => handleReaction(post.id, reaction)}
+        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => actions.react(post.id, reaction)}
         isSaved={post.is_saved}
         videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
         hasImage={!!post.image_url}
@@ -375,13 +257,13 @@ export default function ExploreScreen() {
           // @ts-ignore
           navigation.navigate('UserProfile', { userId: post.owner.id });
         }}
-        onOptions={() => handleOptions(post)}
-        onPraise={() => handlePraise(post.id)}
+        onOptions={() => actions.options(post)}
+        onPraise={() => actions.praise(post)}
         // @ts-ignore
         onComment={() => navigation.navigate('PostDetails', { post })}
-        onShoutout={() => handleShoutout(post.id)}
-        onShare={() => handleShare(post.content || 'Check this out!')}
-        onSave={() => handleSave(post.id)}
+        onShoutout={() => actions.shoutout(post)}
+        onShare={() => actions.share(post)}
+        onSave={() => actions.save(post)}
       />
     );
   };

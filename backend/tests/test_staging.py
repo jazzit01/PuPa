@@ -73,3 +73,21 @@ def test_apk_verifier_rejects_metro_only_or_missing_native_assets(tmp_path):
             module.verify(path)
         else:
             with pytest.raises((ValueError, KeyError)): module.verify(path)
+
+
+def test_postgres_sessions_are_pinned_to_utc_even_when_server_default_differs():
+    import os
+    import pytest
+    from sqlalchemy import create_engine, text
+    from database import use_utc_sessions
+    url = os.getenv('WSON_TEST_DATABASE_URL')
+    if not url:
+        pytest.skip('PostgreSQL-only check')
+    # Simulate a database whose default timezone is not UTC.
+    engine = use_utc_sessions(create_engine(url, connect_args={'options': '-c timezone=Asia/Kolkata'}))
+    try:
+        with engine.connect() as connection:
+            assert connection.execute(text('SHOW timezone')).scalar() == 'UTC'
+            assert connection.execute(text('SELECT now()')).scalar().utcoffset().total_seconds() == 0
+    finally:
+        engine.dispose()

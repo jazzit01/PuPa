@@ -5,8 +5,7 @@ import { Text } from '../design/primitives';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet, Animated, Easing } from 'react-native';
 import { GraduationCap, TrendingUp } from 'lucide-react-native';
-import axios from 'axios';
-import { API_URL } from '../config';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function TrendingPill({ compact = false }: { compact?: boolean }) {
@@ -20,9 +19,7 @@ export default function TrendingPill({ compact = false }: { compact?: boolean })
   useEffect(() => {
     const fetchTrend = async () => {
       try {
-        const response = await axios.get(`${API_URL}/posts/trending`, {
-          headers: { Authorization: `Bearer ${userToken}` },
-        });
+        const response = await api.get('/posts/trending');
         setCollegeName(response.data?.college || null);
       } catch (error) {
         console.log('Trending college error');

@@ -7,14 +7,15 @@ import { Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import axios from 'axios';
-import { API_URL } from '../config';
+import { api, apiErrorMessage } from '../api/client';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 
 type Person = { id: number; username: string };
 export default function SafetyScreen({ route, navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
 
   const { userToken } = useAuth();
   const target = route.params?.target as { type: 'user' | 'post' | 'entry'; id: number; label: string } | undefined;
@@ -23,28 +24,27 @@ export default function SafetyScreen({ route, navigation }: any) {
   const [blocked, setBlocked] = useState<Person[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const options = { headers: { Authorization: `Bearer ${userToken}` } };
   const load = useCallback(async () => {
     try {
       const [a, b] = await Promise.all([
-        axios.get(`${API_URL}/safety/follow-requests`, { headers: { Authorization: `Bearer ${userToken}` } }),
-        axios.get(`${API_URL}/safety/blocks`, { headers: { Authorization: `Bearer ${userToken}` } }),
+        api.get('/safety/follow-requests'),
+        api.get('/safety/blocks'),
       ]);
       setRequests(a.data); setBlocked(b.data);
-    } catch { Alert.alert('Safety', 'Could not load safety settings.'); }
+    } catch (error) { show(apiErrorMessage(error, 'Could not load safety settings.'), 'error'); }
     finally { setLoading(false); }
   }, [userToken]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const perform = async (operation: () => Promise<unknown>, message?: string) => {
     if (busy) return; setBusy(true);
-    try { await operation(); await load(); if (message) Alert.alert('Safety', message); }
-    catch (error: any) { Alert.alert('Safety', typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Could not save your change.'); }
+    try { await operation(); await load(); if (message) show(message, 'success'); }
+    catch (error: any) { show(apiErrorMessage(error, 'Could not save your change.'), 'error'); }
     finally { setBusy(false); }
   };
   const report = () => {
     if (!target || reason.trim().length < 3) { Alert.alert('Report', 'Please describe what happened.'); return; }
     perform(async () => {
-      await axios.post(`${API_URL}/safety/reports`, { target_type: target.type, target_id: target.id, reason: reason.trim() }, options);
+      await api.post(`/safety/reports`, { target_type: target.type, target_id: target.id, reason: reason.trim() });
       setReason('');
     }, 'Your report was submitted to the moderation queue.');
   };
@@ -54,18 +54,18 @@ export default function SafetyScreen({ route, navigation }: any) {
     {target && <View style={styles.card}><Text style={styles.heading}>Report {target.label}</Text>
       <TextInput accessibilityLabel="Report reason" placeholder="Describe what happened" multiline maxLength={1000} value={reason} onChangeText={setReason} style={styles.input} />
       <TouchableOpacity disabled={busy} style={styles.button} onPress={report}><Text style={styles.buttonText}>Submit report</Text></TouchableOpacity>
-      {target.type === 'user' && <TouchableOpacity disabled={busy} onPress={() => Alert.alert('Block account?', 'This removes follows and prevents messages and content access in both directions.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Block', style: 'destructive', onPress: () => perform(() => axios.put(`${API_URL}/safety/blocks/${target.id}`, {}, options), 'Account blocked. You can unblock it below.') }])}><Text style={styles.danger}>Block this account</Text></TouchableOpacity>}
+      {target.type === 'user' && <TouchableOpacity disabled={busy} onPress={() => Alert.alert('Block account?', 'This removes follows and prevents messages and content access in both directions.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Block', style: 'destructive', onPress: () => perform(() => api.put(`/safety/blocks/${target.id}`, {}), 'Account blocked. You can unblock it below.') }])}><Text style={styles.danger}>Block this account</Text></TouchableOpacity>}
     </View>}
     {(busy || loading) && <ActivityIndicator color={colors.accent} />}
     <Text style={styles.heading}>Follow requests</Text><Text style={styles.help}>Private posts stay hidden until you approve a request.</Text>
     {!requests.length && <Text style={styles.help}>No pending follow requests.</Text>}
     {requests.map((person) => <View key={person.id} style={styles.card}><Text>@{person.username}</Text><View style={styles.row}>
-      <TouchableOpacity disabled={busy} style={styles.button} onPress={() => perform(() => axios.put(`${API_URL}/safety/follow-requests/${person.id}`, {}, options))}><Text style={styles.buttonText}>Approve</Text></TouchableOpacity>
-      <TouchableOpacity disabled={busy} onPress={() => perform(() => axios.delete(`${API_URL}/safety/follow-requests/${person.id}`, options))}><Text style={styles.link}>Decline</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy} style={styles.button} onPress={() => perform(() => api.put(`/safety/follow-requests/${person.id}`, {}))}><Text style={styles.buttonText}>Approve</Text></TouchableOpacity>
+      <TouchableOpacity disabled={busy} onPress={() => perform(() => api.delete(`/safety/follow-requests/${person.id}`))}><Text style={styles.link}>Decline</Text></TouchableOpacity>
     </View></View>)}
     <Text style={styles.heading}>Blocked accounts</Text>
     {!blocked.length && <Text style={styles.help}>No blocked accounts.</Text>}
-    {blocked.map((person) => <View key={person.id} style={styles.card}><Text>@{person.username}</Text><TouchableOpacity disabled={busy} onPress={() => perform(() => axios.delete(`${API_URL}/safety/blocks/${person.id}`, options))}><Text style={styles.link}>Unblock</Text></TouchableOpacity></View>)}
+    {blocked.map((person) => <View key={person.id} style={styles.card}><Text>@{person.username}</Text><TouchableOpacity disabled={busy} onPress={() => perform(() => api.delete(`/safety/blocks/${person.id}`))}><Text style={styles.link}>Unblock</Text></TouchableOpacity></View>)}
   </ScrollView></KeyboardScreen>;
 }
 const createStyles = (colors: Palette) => StyleSheet.create({

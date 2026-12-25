@@ -71,6 +71,15 @@ def run_redesign_checks(page, request, recipient, sender, media_url):
     page.get_by_role('button', name='Save post', exact=True).first.click()
     expect(page.get_by_role('button', name='Unsave post', exact=True).first).to_be_visible()
     assert request('/posts/saved', recipient)
+    # Non-blocking confirmation sits above the tab bar, inside the narrow viewport.
+    toast = page.get_by_test_id('wson-toast')
+    expect(toast).to_have_text('Saved')
+    toast_box = toast.bounding_box()
+    tabs_top = max(item.bounding_box()['y'] for item in page.get_by_role('tab').all() if item.bounding_box())  # bottom navigation, not feed filters
+    assert toast_box['x'] >= 0 and toast_box['x'] + toast_box['width'] <= 321, 'toast overflows horizontally'
+    assert toast_box['y'] + toast_box['height'] <= tabs_top, f'toast overlaps the tab bar: toast={toast_box} tabs_top={tabs_top} viewport={page.viewport_size}'
+    toast.click()
+    expect(toast).to_have_count(0)
     page.set_viewport_size({'width': 320, 'height': 480})
     page.get_by_role('button', name='Choose a reaction', exact=True).first.click()
     page.get_by_role('button', name='Cancel', exact=True).scroll_into_view_if_needed()
@@ -232,3 +241,22 @@ def run_account_checks(page):
     expect(page.get_by_role('img', name='Account category: Food & Cafe', exact=True)).to_be_visible()
     expect(page.get_by_text('Business Account', exact=True)).to_have_count(0)
     print('PASS: logout, recovery navigation, free business signup UI and business-account login/profile.')
+
+
+def run_reliability_checks(page, api_url):
+    """Unreachable API: an honest offline notice appears, then clears once the server answers again."""
+    def tab(name):
+        page.get_by_role('tab', name=re.compile('^' + name)).click()
+    blocked = lambda route: route.abort('internetdisconnected')
+    page.route(api_url + '/**', blocked)
+    tab('Search')
+    notice = page.get_by_test_id('wson-offline')
+    expect(notice).to_be_visible(timeout=30000)
+    expect(notice).to_contain_text("You're offline or WSON can't be reached")
+    artifacts = Path(os.getenv('WSON_UI_ARTIFACT_DIR', '/tmp/wson-ui-artifacts'))
+    page.screenshot(path=str(artifacts / 'offline-notice-320.png'))
+    page.unroute(api_url + '/**', blocked)
+    page.get_by_role('button', name='Check connection again', exact=True).click()
+    expect(notice).to_have_count(0, timeout=15000)
+    tab('Home')
+    print('PASS: unreachable API shows the offline notice; Retry clears it once the server answers.')

@@ -8,8 +8,7 @@ import { Text, TextInput, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import axios from 'axios';
-import { API_URL } from '../config';
+import { api, apiErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { CommunityEntry, CatalogItem, ENTRY_KINDS, EntryKind } from '../types/community';
 import { CatalogChoice, DateField } from '../components/CommunityFields';
@@ -43,13 +42,12 @@ export default function CommunityScreen({ navigation, route }: any) {
   const [expires, setExpires] = useState<Date | undefined>(editing?.expires_at ? new Date(editing.expires_at) : undefined);
   const [link, setLink] = useState(editing?.external_url || '');
   const generation = useRef(0);
-  const options = { headers: { Authorization: `Bearer ${userToken}` } };
   const load = useCallback(async (append = false, before?: number) => {
     const version = append ? generation.current : ++generation.current;
     setLoading(true);
     try {
       const params = new URLSearchParams({ limit: '30', saved_only: String(savedOnly), ...(route.params?.authorId ? { author_id: String(route.params.authorId) } : {}), ...(kind ? { kind } : {}), ...(college ? { college_id: String(college) } : {}), ...(query ? { q: query } : {}), ...(route.params?.placeId ? { place_id: String(route.params.placeId) } : {}), ...(before ? { before_id: String(before) } : {}) });
-      const result = await axios.get(`${API_URL}/community/entries?${params}`, { headers: { Authorization: `Bearer ${userToken}` } });
+      const result = await api.get(`/community/entries?${params}`);
       if (version !== generation.current) return;
       setEntries((current) => append ? [...current, ...result.data.filter((entry: CommunityEntry) => !current.some((item) => item.id === entry.id))] : result.data);
       setHasMore(result.data.length === 30);
@@ -58,7 +56,7 @@ export default function CommunityScreen({ navigation, route }: any) {
   }, [savedOnly, kind, college, query, userToken, route.params?.placeId, route.params?.authorId]);
   useFocusEffect(useCallback(() => { load(); return () => { generation.current += 1; }; }, [load]));
   useEffect(() => {
-    Promise.all([axios.get(`${API_URL}/community/catalog`, options), axios.get(`${API_URL}/community/config`)]).then(([a, b]) => { setCatalog(a.data); setBanner(b.data.banner_message); setPublishing(b.data.community_posting_enabled); }).catch(() => {});
+    Promise.all([api.get(`/community/catalog`), api.get('/community/config')]).then(([a, b]) => { setCatalog(a.data); setBanner(b.data.banner_message); setPublishing(b.data.community_posting_enabled); }).catch(() => {});
   }, [userToken]);
   const save = async () => {
     if (saving || title.trim().length < 3 || !body.trim()) { Alert.alert('Publish', 'Add a title and details first.'); return; }
@@ -68,9 +66,9 @@ export default function CommunityScreen({ navigation, route }: any) {
     const payload = { kind: formKind, title: title.trim(), body: body.trim(), college_id: formCollege, category_id: category, place_id: place,
       rating: formKind === 'review' ? rating : null, starts_at: formKind === 'event' ? starts?.toISOString() || null : null, expires_at: ['offer', 'opportunity', 'event'].includes(formKind) ? expires?.toISOString() || null : null, external_url: link.trim() || null, status: editing?.status || 'open' };
     try {
-      if (editing) { await axios.put(`${API_URL}/community/entries/${editing.id}`, payload, options); navigation.goBack(); }
-      else { await axios.post(`${API_URL}/community/entries`, payload, options); setTitle(''); setBody(''); setShowForm(false); await load(); }
-    } catch (error: any) { Alert.alert('Publish', typeof error.response?.data?.detail === 'string' ? error.response.data.detail : 'Check your details. Links need HTTPS; offers require a business account.'); }
+      if (editing) { await api.put(`/community/entries/${editing.id}`, payload); navigation.goBack(); }
+      else { await api.post(`/community/entries`, payload); setTitle(''); setBody(''); setShowForm(false); await load(); }
+    } catch (error: any) { Alert.alert("Couldn't publish", apiErrorMessage(error, 'Check your details. Links need HTTPS; offers require a business account.')); }
     finally { setSaving(false); }
   };
   const header = <View style={styles.header}>

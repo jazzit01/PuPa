@@ -16,7 +16,8 @@ def prepare():
     if url.database != 'wson_staging':
         raise RuntimeError('Staging requires its separate wson_staging database')
     # External staging database uses configured verified TLS (Neon: verify-full).
-    engine = create_engine(url, pool_pre_ping=True, connect_args={'connect_timeout': 15})
+    from database import use_utc_sessions
+    engine = use_utc_sessions(create_engine(url, pool_pre_ping=True, connect_args={'connect_timeout': 15}))
     media = config.UPLOAD_DIR
     if config.MEDIA_STORAGE != 'database':
         raise RuntimeError('Staging media must persist in PostgreSQL, not ephemeral disk')

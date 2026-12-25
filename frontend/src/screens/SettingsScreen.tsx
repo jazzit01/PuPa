@@ -7,9 +7,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
 import { Lock, LogOut, ShieldCheck, Sparkles, UserRound } from 'lucide-react-native';
-import axios from 'axios';
+import { api, apiErrorMessage } from '../api/client';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
-import { API_URL } from '../config';
 
 type SettingsState = {
   is_private: boolean;
@@ -26,6 +26,7 @@ const DEFAULT_SETTINGS: SettingsState = {
 export default function SettingsScreen({ navigation, route }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
 
   const { logout, userToken } = useAuth();
   const [profile, setProfile] = useState<any>(route?.params?.existingProfile || null);
@@ -43,19 +44,15 @@ export default function SettingsScreen({ navigation, route }: any) {
     setScreenLoading(true);
     try {
       const [profileRes, settingsRes] = await Promise.all([
-        axios.get(`${API_URL}/users/me`, {
-          headers: { Authorization: `Bearer ${userToken}` },
-        }),
-        axios.get(`${API_URL}/users/me/settings`, {
-          headers: { Authorization: `Bearer ${userToken}` },
-        }),
+        api.get('/users/me'),
+        api.get('/users/me/settings'),
       ]);
 
       setProfile(profileRes.data);
       setSettings(settingsRes.data);
     } catch (error) {
       console.log('Settings load error');
-      Alert.alert('Error', 'Could not load your settings.');
+      show(apiErrorMessage(error, 'Could not load your settings.'), 'error');
     } finally {
       setScreenLoading(false);
     }
@@ -71,16 +68,12 @@ export default function SettingsScreen({ navigation, route }: any) {
     setSavingKey(key);
 
     try {
-      const response = await axios.put(
-        `${API_URL}/users/me/settings`,
-        { [key]: value },
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      const response = await api.put('/users/me/settings', { [key]: value });
       setSettings(response.data);
     } catch (error) {
       console.log('Settings update error');
       setSettings((prev) => ({ ...prev, [key]: previous }));
-      Alert.alert('Error', 'Could not update this setting.');
+      show(apiErrorMessage(error, 'Could not update this setting.'), 'error');
     } finally {
       setSavingKey('');
     }
@@ -106,15 +99,11 @@ export default function SettingsScreen({ navigation, route }: any) {
 
     setPasswordLoading(true);
     try {
-      await axios.put(
-        `${API_URL}/users/password`,
-        { old_password: oldPassword, new_password: newPassword },
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      await api.put('/users/password', { old_password: oldPassword, new_password: newPassword });
       Alert.alert('Password Updated', 'Please log in again with your new password.');
       logout();
     } catch (error: any) {
-      const message = error.response?.data?.detail || 'Failed to update password.';
+      const message = apiErrorMessage(error, "Couldn't update your password.");
       Alert.alert('Error', message);
     } finally {
       setPasswordLoading(false);
@@ -132,13 +121,11 @@ export default function SettingsScreen({ navigation, route }: any) {
           style: 'destructive',
           onPress: async () => {
             try {
-              await axios.delete(`${API_URL}/users/me`, {
-                headers: { Authorization: `Bearer ${userToken}` },
-              });
+              await api.delete('/users/me');
               logout();
               Alert.alert('Account Deleted', 'Your account has been removed.');
             } catch (error) {
-              Alert.alert('Error', 'Could not delete your account.');
+              show(apiErrorMessage(error, 'Could not delete your account.'), 'error');
             }
           },
         },

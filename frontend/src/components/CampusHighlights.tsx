@@ -5,8 +5,7 @@ import { Text, TouchableOpacity } from '../design/primitives';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import axios from 'axios';
-import { API_URL } from '../config';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { CommunityEntry } from '../types/community';
 type Highlights = { college_name: string | null; discussions: CommunityEntry[]; useful: CommunityEntry[] };
@@ -24,7 +23,7 @@ export default function CampusHighlights({ compact = false }: { compact?: boolea
   useFocusEffect(useCallback(() => {
     let active = true;
     setLoading(true); setError(false); setData(null);
-    axios.get(`${API_URL}/community/highlights`, { headers: { Authorization: `Bearer ${userToken}` }, timeout: 10000 })
+    api.get('/community/highlights', { timeout: 10000 })
       .then(({ data }) => { if (active) setData(data); })
       .catch(() => { if (active) setError(true); })
       .finally(() => { if (active) setLoading(false); });

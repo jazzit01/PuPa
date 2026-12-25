@@ -2,12 +2,12 @@ import { sizes, space, radius, typography } from '../design/tokens';
 import { useTheme, useStyles } from '../design/Theme';
 import { Palette } from '../design/tokens';
 import { SafeAreaView, Text, TouchableOpacity } from '../design/primitives';
-import { usePostReaction } from '../hooks/usePostReaction';
+import { usePostActions } from '../hooks/usePostActions';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Alert, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
+  ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
-import axios from 'axios';
+import { api } from '../api/client';
 import { ArrowLeft, Flame, MapPin, Sparkles, TrendingUp } from 'lucide-react-native';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
@@ -27,7 +27,7 @@ export default function HotspotAreaScreen() {
 
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { userToken, userData } = useAuth();
+  const { userToken } = useAuth();
   const locationName = route.params?.locationName || '';
 
   const [loading, setLoading] = useState(true);
@@ -43,10 +43,7 @@ export default function HotspotAreaScreen() {
   const fetchArea = useCallback(async () => {
     setError('');
     try {
-      const response = await axios.get(
-        `${API_URL}/posts/hotspots/${encodeURIComponent(locationName)}`,
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
+      const response = await api.get(`/posts/hotspots/${encodeURIComponent(locationName)}`);
       setArea(response.data);
     } catch (fetchError) {
       console.log('Hotspot area error', fetchError);
@@ -57,7 +54,7 @@ export default function HotspotAreaScreen() {
     }
   }, [locationName, userToken]);
 
-  const handleReaction = usePostReaction(fetchArea);
+  const actions = usePostActions({ update: (updater) => syncPosts(updater), refresh: () => fetchArea() });
 
   useFocusEffect(
     useCallback(() => {
@@ -81,107 +78,6 @@ export default function HotspotAreaScreen() {
     return [...counts.values()].sort((a, b) => b.count - a.count)[0] || null;
   }, [area.posts]);
 
-  const handlePraise = async (postId: number) => {
-    const targetPost = area.posts.find((post) => post.id === postId);
-    if (!targetPost) return;
-
-    const wasLiked = !!targetPost.is_liked;
-    const previousLikes = targetPost.likes_count;
-
-    syncPosts((posts) =>
-      posts.map((post) =>
-        post.id === postId
-          ? { ...post, is_liked: !wasLiked, likes_count: wasLiked ? previousLikes - 1 : previousLikes + 1 }
-          : post
-      )
-    );
-
-    try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/praise`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
-    } catch {
-      syncPosts((posts) =>
-        posts.map((post) =>
-          post.id === postId ? { ...post, is_liked: wasLiked, likes_count: previousLikes } : post
-        )
-      );
-      Alert.alert('Error', 'Could not update praise.');
-    }
-  };
-
-  const handleSave = async (postId: number) => {
-    syncPosts((posts) => posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post)));
-    try {
-      await axios.post(
-        `${API_URL}/posts/${postId}/save`,
-        {},
-        { headers: { Authorization: `Bearer ${userToken}` } }
-      );
-    } catch {
-      syncPosts((posts) => posts.map((post) => (post.id === postId ? { ...post, is_saved: !post.is_saved } : post)));
-      Alert.alert('Error', 'Could not save post.');
-    }
-  };
-
-  const handleDelete = async (postId: number) => {
-    const previousPosts = area.posts;
-    syncPosts((posts) => posts.filter((post) => post.id !== postId));
-    try {
-      await axios.delete(`${API_URL}/posts/${postId}`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
-    } catch {
-      setArea((prev) => ({ ...prev, posts: previousPosts }));
-    }
-  };
-
-  const handleShoutout = async (postId: number) => {
-    Alert.alert('Shoutout', 'Repost this?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Yes',
-        onPress: async () => {
-          try {
-            await axios.post(
-              `${API_URL}/posts/${postId}/shoutout`,
-              {},
-              { headers: { Authorization: `Bearer ${userToken}` } }
-            );
-            fetchArea();
-          } catch {
-            Alert.alert('Error', 'Could not repost this.');
-          }
-        },
-      },
-    ]);
-  };
-
-  const handleOptions = (post: any) => {
-    const isOwner = String(userData?.user_id) === String(post.owner?.id);
-    if (isOwner) {
-      Alert.alert('Options', '', [
-        { text: 'Delete', style: 'destructive', onPress: () => handleDelete(post.id) },
-        { text: 'Save', onPress: () => handleSave(post.id) },
-        { text: 'Cancel', style: 'cancel' },
-      ]);
-      return;
-    }
-
-    Alert.alert('Options', '', [
-      { text: 'Save', onPress: () => handleSave(post.id) },
-      { text: 'Report', onPress: () => navigation.navigate('Safety' as never, { target: { type: 'post', id: post.id, label: `post #${post.id}` } } as never) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  };
-
-  const handleShare = async (content: string) => {
-    try {
-      await Share.share({ message: `Check this out: ${content}` });
-    } catch {}
-  };
 
   const buildHighlightReason = (post: any) => {
     if (post.matched_topics?.length) return `Because you follow ${post.matched_topics[0]}`;
@@ -216,7 +112,7 @@ export default function HotspotAreaScreen() {
         comments={post.comments_count}
         shoutouts={post.shoutouts_count}
         isLiked={post.is_liked}
-        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => handleReaction(post.id, reaction)}
+        myReaction={post.my_reaction} reactionCounts={post.reaction_counts} onReact={reaction => actions.react(post.id, reaction)}
         isSaved={post.is_saved}
         videoUrl={post.video_url ? `${API_URL}${post.video_url}` : undefined}
         hasImage={!!post.image_url}
@@ -227,15 +123,15 @@ export default function HotspotAreaScreen() {
           // @ts-ignore
           navigation.navigate('UserProfile', { userId: post.owner.id });
         }}
-        onOptions={() => handleOptions(post)}
-        onPraise={() => handlePraise(post.id)}
+        onOptions={() => actions.options(post)}
+        onPraise={() => actions.praise(post)}
         onComment={() => {
           // @ts-ignore
           navigation.navigate('PostDetails', { post });
         }}
-        onShoutout={() => handleShoutout(post.id)}
-        onShare={() => handleShare(post.content || 'Check this out!')}
-        onSave={() => handleSave(post.id)}
+        onShoutout={() => actions.shoutout(post)}
+        onShare={() => actions.share(post)}
+        onSave={() => actions.save(post)}
       />
     );
   };

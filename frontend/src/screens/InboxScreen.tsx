@@ -7,8 +7,9 @@ import Image from '../components/MediaImage';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { Icon as Ionicons } from '../design/Icon';
-import axios from 'axios';
+import { api, apiErrorMessage } from '../api/client';
 import { useFocusEffect } from '@react-navigation/native';
+import { useToast } from '../feedback/Feedback';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import { timeAgo } from '../utils/timeAgo';
@@ -16,6 +17,7 @@ import { timeAgo } from '../utils/timeAgo';
 export default function InboxScreen({ navigation }: any) {
   const { colors } = useTheme();
   const styles = useStyles(createStyles);
+  const { show } = useToast();
 
   const { userToken, userData } = useAuth();
 
@@ -31,15 +33,13 @@ export default function InboxScreen({ navigation }: any) {
     if (mode === 'refresh') setRefreshing(true);
 
     try {
-      const response = await axios.get(`${API_URL}/chat/inbox`, {
-        headers: { Authorization: `Bearer ${userToken}` },
-      });
+      const response = await api.get('/chat/inbox');
       setConversations(response.data || []);
       setError(false);
     } catch (error) {
       setError(true);
       if (mode !== 'silent') {
-        Alert.alert('Inbox Error', 'Could not load your conversations.');
+        show(apiErrorMessage(error, 'Could not load your conversations.'), 'error');
       }
     } finally {
       setLoading(false);
@@ -63,12 +63,10 @@ export default function InboxScreen({ navigation }: any) {
         style: 'destructive',
         onPress: async () => {
           try {
-            await axios.delete(`${API_URL}/chat/conversation/${item.other_user_id}`, {
-              headers: { Authorization: `Bearer ${userToken}` },
-            });
+            await api.delete(`/chat/conversation/${item.other_user_id}`);
             fetchInbox('silent');
           } catch (error) {
-            Alert.alert('Error', 'Could not delete this chat.');
+            show(apiErrorMessage(error, 'Could not delete this chat.'), 'error');
           }
         },
       },
